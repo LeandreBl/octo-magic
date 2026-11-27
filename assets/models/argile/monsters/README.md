@@ -11,4 +11,4 @@ joints its skeleton was fitted to, to regenerate them.
   KayKit animation library (`assets/models/kaykit/anims_medium.res`). The
   forge's own rig task failed on every try (Nov 2026).
 - grave_maw and wraith are unrigged: the game moves their whole body.
-- Textures are shrunk by `tools/glb_shrink.py` (base color only, JPEG).
+- Textures are shrunk by `tools/shrink_glb.py` (JPEG files beside the GLB).

@@ -7,7 +7,7 @@ skinned with Blender's automatic weights. The forge's own rig task is the
 other way, when it works.
 
     blender -b --python tools/rig_monster.py -- model.glb assets/models/kaykit/Skeleton_Minion.glb joints.json out.glb
-    python3 tools/glb_shrink.py out.glb assets/models/argile/monsters/<name>.glb
+    python3 tools/shrink_glb.py out.glb assets/models/argile/monsters/<name>.glb
 
 joints.json: {name: [x, z]} in the model's front view (Blender: x right of the
 viewer = the monster's left, z up), for pelvis, spine, chest, neck, head_top
