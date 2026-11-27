@@ -20,13 +20,15 @@ const SAMPLE := 6.0  # s
 const GRACE := 4.0  # s after a run starts (its warm-up, the loading screen) not judged
 ## shadows: 0 none, 1 one map (orthogonal), 2 two cascades; grass, particles,
 ## lights: shares of the tufts, of each emitter's particles, of each pool's
-## lights; scale: of the 3D resolution; icons: the HUD's spell icons play live.
+## lights; scale: of the 3D resolution; ratio: the most screen pixels per
+## CSS pixel on the web (a phone's 2.6 costs 7 times the pixels of 1);
+## icons: the HUD's spell icons play live.
 const SETS := {
-	"low": {"shadows": 0, "grass": 0.0, "particles": 0.35, "lights": 0.4, "scale": 0.7, "msaa": false,
+	"low": {"shadows": 0, "grass": 0.0, "particles": 0.35, "lights": 0.4, "scale": 0.7, "ratio": 1.0, "msaa": false,
 		"glow": false, "icons": false},
-	"medium": {"shadows": 1, "grass": 0.5, "particles": 0.6, "lights": 0.7, "scale": 0.85, "msaa": false,
+	"medium": {"shadows": 1, "grass": 0.5, "particles": 0.6, "lights": 0.7, "scale": 0.85, "ratio": 1.5, "msaa": false,
 		"glow": true, "icons": true},
-	"high": {"shadows": 2, "grass": 1.0, "particles": 1.0, "lights": 1.0, "scale": 1.0, "msaa": true,
+	"high": {"shadows": 2, "grass": 1.0, "particles": 1.0, "lights": 1.0, "scale": 1.0, "ratio": 2.0, "msaa": true,
 		"glow": true, "icons": true},
 }
 
@@ -64,6 +66,8 @@ static func set_level(l: String) -> void:
 	if tree:
 		tree.root.scaling_3d_scale = s.scale
 		tree.root.msaa_3d = Viewport.MSAA_2X if s.msaa else Viewport.MSAA_DISABLED
+	if OS.has_feature("web"):  # web/godot-shell.html caps devicePixelRatio with it
+		JavaScriptBridge.eval("window.octoPixelRatio = %f" % s.ratio)
 	hub.changed.emit()
 
 
