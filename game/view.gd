@@ -25,7 +25,7 @@ const CASTLE_FADE := 450.0
 const CASTLE_HALF := 650.0
 const CASTLE_BACK := 0.55
 const CASTLE_LIFT := 6.0
-const WARM_FRAMES := 3  # frames the monsters' looks are drawn at a run's start (warm)
+const WARM_FRAMES := 6  # frames what a run draws is drawn at its start (warm)
 const FOLLOW := 10.0  # how fast the camera catches up with its mage, per second
 const MOON := Color(0.6, 0.66, 0.85)
 const AMBIENT := Color(0.24, 0.27, 0.38)
@@ -34,6 +34,7 @@ const EDGE := 128.0  # world px beyond the arena the camera may show (the wall, 
 const SIDES := 0.75  # of the seen box's width held in: the view is a trapezoid, its far corners may see farther out
 
 const FLASHES_MAX := 8  # flash lights at once: each lit object pays a pass per light (Compatibility)
+const Pickup := preload("res://game/pickup.gd")
 static var world: View  # the one in the tree, or null (tests)
 
 var camera := Camera3D.new()
@@ -136,17 +137,34 @@ func _held(m: Vector2) -> Vector2:
 	return out
 
 
-## Every monster look drawn once, tiny, just in front of the camera, for
-## WARM_FRAMES frames: the web build (WebGL) compiles a shader at its first
-## draw and builds a look's body at its first spawn, a freeze a new kind of
-## monster would cost mid-wave; at the start of a run instead.
+## What a run will draw, drawn once at its start, under the ground at the
+## local mage (hidden, but lit by its light and in the moon's shadows): the web
+## build (WebGL) compiles a shader variant at its first draw (by material, lit
+## or not by a lamp, a spell...) and builds a monster's body at its first spawn,
+## freezes that would come mid-wave; here they come under the loading screen.
+## Every monster look, its shots, ground zones, drops, and the spells' bursts.
 func warm() -> void:
+	var p: Node2D = get_parent().local_player() if get_parent() and get_parent().has_method("local_player") else null
 	var holder := Node3D.new()
-	holder.position = Vector3(0.0, 0.0, -2.0)
-	holder.scale = Vector3.ONE * 0.01
-	camera.add_child(holder)
+	holder.position = at(p.global_position if p else Arena.START, -1.5)
+	add_child(holder)
+	var light := OmniLight3D.new()  # as a lamp or a spell: the lit variants
+	light.omni_range = 6.0
+	light.position = Vector3(0.0, 1.0, 0.0)
+	holder.add_child(light)
 	for look in Monster3D.LOOKS:
 		holder.add_child(Monster3D.make(look, 16.0))
+	for fx in MonsterFx.SHOTS:
+		holder.add_child(MonsterFx.shot(fx))
+	for mode in MonsterFx.ZONE_MODES.values() + [0]:
+		holder.add_child(MonsterFx.zone_plane(1.0, Color.RED, mode))
+	for fx in MonsterFx.ZONE_MODES.keys() + ["shadow"]:
+		MonsterFx.zone_burst(fx, holder, Vector3.ZERO, 1.0, Color.RED)
+	MonsterFx.explosion(holder, Vector3.ZERO, 1.0)
+	for k in Pickup.GLOW:
+		holder.add_child(Pickup._build(k, 10))
+	for el in ["fire", "ice", "lightning", "poison", "arcane"]:
+		SpellVfx.burst(holder, Vector3.ZERO, Color.WHITE, el)
 	for i in WARM_FRAMES:
 		await get_tree().process_frame
 	holder.queue_free()
