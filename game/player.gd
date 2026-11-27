@@ -391,7 +391,7 @@ func _animate_cast(s: Dictionary) -> void:
 ## The staff's crystal, in global coordinates, where it is now (the 3D
 ## crystal over the ground): spells leave from it.
 func gem() -> Vector2:
-	var c := Mage3D.crystal_at(_swing(), _channel_t > 0.0).rotated(Vector3.UP, View.yaw(_angle))
+	var c := Mage3D.crystal_at(_swing(), _channel_t > 0.0, mage.hand).rotated(Vector3.UP, View.yaw(_angle))
 	return global_position + View.flat(c)
 
 

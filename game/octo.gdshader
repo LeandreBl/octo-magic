@@ -124,7 +124,8 @@ void fragment() {
 	ROUGHNESS = mix(arm ? 0.45 : 0.7, 0.12, frost);  // painted, a little wet on the arms; glossy frozen
 	SPECULAR = arm ? 0.55 : 0.4;
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	vec3 rim = mix(c, vec3(1.0, 0.6, 0.75), 0.4) * 0.5 * (1.0 - dead);  // light through the skin's edge, off the dark ground
-	EMISSION = rim * fres + ice * frost * fres * 1.5 + vec3(0.75, 0.3, 1.0) * quad * fres * 2.5
+	vec3 rim = mix(c, vec3(1.0, 0.6, 0.75), 0.4) * 0.5 * (1.0 - dead);  // light through the skin's edge
+	vec3 moon = vec3(0.45, 0.55, 0.9) * (1.0 - dead);  // a moonlit edge (as monster.gdshader's edge_glow): pops off the dark ground
+	EMISSION = rim * fres + moon * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0) * 0.6 + c * 0.25 * (1.0 - dead) + ice * frost * fres * 1.5 + vec3(0.75, 0.3, 1.0) * quad * fres * 2.5
 		+ vec3(1.0, 0.25, 0.2) * hurt * (0.6 + fres);
 }

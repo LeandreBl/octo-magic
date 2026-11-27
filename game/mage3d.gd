@@ -18,6 +18,9 @@ const ARMS := 8
 ## (assets/models/argile/mage/), without its tentacles (they are physics).
 const BODY_MODEL := "res://assets/models/argile/mage/octo.glb"
 const BODY_SIZE := 1.6  # m: the model's tallest side, hat included
+const LEAN_BACK := 0.2  # rad: the body leans back, its face turned up
+const FACE_TURN := 0.7  # rad: at most, the body (not the arms) turned from its heading toward the camera: its face shows
+const TILT := 0.35  # rad: and away from the camera (world -z), whatever its heading: seen more from the side than from the top
 const HAT_Y := 1.0  # m: above it, a triangle is the hat's
 const BASE_HUE := 0.72  # the paint's violet, turned to the dye's hue
 const SKIN_PAINT := Color("#34307c")  # the body's skin as painted: the arms' color
@@ -30,7 +33,7 @@ const STAFF_MODEL := "res://assets/models/argile/items/%s.glb"
 ## The staff, held at GRIP (body space, m): it turns about it to strike, the
 ## crystal STAFF_TOP above it. Player.gem() is where the crystal is over the
 ## ground: spells leave from there.
-const GRIP := Vector3(0.68, 0.72, -0.3)
+const GRIP := Vector3(0.85, 0.72, -0.2)
 const STAFF_TOP := 1.05  # m from the grip to the crystal
 const STAFF_LOW := 0.68  # m from the grip down to the staff's foot
 const STRIKE := 1.15  # rad: the staff swung forward at the height of a strike
@@ -49,6 +52,9 @@ var status_tint := Color.TRANSPARENT  # Player.STATUS_FILTERS of the first statu
 var shield := 0.0  # 0 to 1: the shield's hp left (0: none)
 var dead := false
 var arrows: Array = []  # Vector2 headings: weird_eye arrows to drops far away
+## The staff's hand: 1 right, -1 left, swapped (smoothly) to the one away from
+## the camera, so the staff never crosses the body on screen.
+var hand := 1.0
 
 var arms: Array = []  # Tentacle: their physics
 var skin := ShaderMaterial.new()  # the body's; each arm has its own (its points)
@@ -121,6 +127,8 @@ func step(center: Vector2, heading: float, delta: float, t: float,
 	if delta > 0.0:
 		_speed = lerpf(_speed, (position - _last).length() / delta, minf(1.0, 6.0 * delta))
 	_last = position
+	var away := -signf(cos(heading)) if absf(cos(heading)) > 0.25 else signf(hand)  # facing east, the right hand is toward the camera
+	hand = move_toward(hand, away, delta * 6.0)
 	_pose(delta)
 	_lay_arms()
 	_effects(delta)
@@ -141,9 +149,10 @@ static func tilt(cast_k: float, channeling: bool) -> float:
 	return lerpf(STRIKE, 0.0, ease((p - 0.45) / 0.55, -1.8))
 
 
-## The crystal in body space (m, facing -z) for that swing.
-static func crystal_at(cast_k: float, channeling: bool) -> Vector3:
-	return GRIP + Vector3(0.0, STAFF_TOP, 0.0).rotated(Vector3.RIGHT, -tilt(cast_k, channeling))
+## The crystal in body space (m, facing -z) for that swing, the staff in the
+## `side` hand (1 right, -1 left: `hand`).
+static func crystal_at(cast_k: float, channeling: bool, side := 1.0) -> Vector3:
+	return GRIP * Vector3(side, 1.0, 1.0) + Vector3(0.0, STAFF_TOP, 0.0).rotated(Vector3.RIGHT, -tilt(cast_k, channeling))
 
 
 ## A hit: the skin flashes red.
@@ -181,7 +190,10 @@ func _pose(delta: float) -> void:
 	_down = move_toward(_down, 1.0 if dead else 0.0, delta * 1.5)
 	var breathe := sin(_clock * 2.2)
 	body.position.y = 0.025 * breathe * (1.0 - moving) + 0.05 * absf(sin(_clock * 9.0)) * moving - 0.15 * _down
-	body.rotation.x = -0.2 * moving  # leans into its run
+	var to_cam := Vector3.RIGHT.rotated(Vector3.UP, -rotation.y)  # the world's x axis, in the body's turn
+	var turn := clampf(angle_difference(rotation.y, PI) * 0.5, -FACE_TURN, FACE_TURN)  # PI: facing the camera
+	body.basis = Basis(to_cam, -TILT * (1.0 - _down)) * Basis(Vector3.UP, turn) \
+			* Basis(Vector3.RIGHT, LEAN_BACK * (1.0 - _down) - 0.2 * moving)  # leans into its run
 	body.scale = Vector3(1.0 + 0.03 * breathe + 0.15 * _down, 1.0 - 0.02 * breathe - 0.5 * _down, 1.0 + 0.15 * _down)
 	hat.rotation.z = 1.1 * _down  # knocked off its head
 	hat.position.x = 0.35 * _down
@@ -191,8 +203,9 @@ func _pose(delta: float) -> void:
 		_blink = randf_range(2.0, 6.0)
 	for e in _eyes:
 		e.scale.y = 0.15 if _blink < 0.0 or dead else 1.0
+	staff.position = GRIP * Vector3(hand, 1.0, 1.0)
 	staff.rotation.x = -tilt(cast, channel) * (1.0 - _down)
-	staff.rotation.z = -1.2 * _down  # dropped
+	staff.rotation.z = -1.2 * _down * signf(hand)  # dropped, outward
 	var glow := 0.0
 	if channel:
 		glow = 0.75 + 0.25 * sin(_clock * 25.0)
@@ -222,10 +235,11 @@ func _lay_arms() -> void:
 		_arm_mats[i].set_shader_parameter("pts", pts)
 	# The arm holding the staff: from the body's side, up and around the grip.
 	var g := GRIP
-	var grip := PackedVector3Array([Vector3(0.36, 0.3, -0.1), Vector3(0.52, 0.4, -0.18), Vector3(0.64, 0.55, -0.26),
+	var grip := PackedVector3Array([Vector3(0.4, 0.3, -0.15), Vector3(0.6, 0.4, -0.2), Vector3(0.78, 0.55, -0.2),
 		g + Vector3(-0.07, 0.0, 0.03), g + Vector3(0.02, 0.06, 0.08), g + Vector3(0.08, 0.12, -0.02)])
 	var to_world := global_transform if is_inside_tree() else transform
 	for k in grip.size():
+		grip[k].x *= hand  # in the staff's hand
 		grip[k] = to_world * (body.transform * grip[k] if k < 3 else grip[k])
 	_grip_mat.set_shader_parameter("pts", grip)
 
