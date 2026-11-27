@@ -74,7 +74,7 @@ static func bodies(emit: Dictionary, out: Array) -> Array:
 
 
 ## A PNG of the spell's bundle; base spells (game/spells.json) point their
-## bundle at a res:// folder (tools/make_spells.py), loaded on first use.
+## bundle at a res:// folder (their recorded sounds), loaded on first use.
 static func sheet(spell: Dictionary, file: String) -> Texture2D:
 	var key: String = spell.get("bundle", "") + "/" + file
 	if file and key.begins_with("res://") and not _sheets.has(key):
