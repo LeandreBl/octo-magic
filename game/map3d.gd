@@ -16,17 +16,24 @@ const OUT := 40.0  # m of ground and woods around the arena, as far as the camer
 const CHUNK := 6.0  # m: the ground's tiles, so each one is lit by the few lamps near it (8 lights an object at most)
 const LAMP_COLOR := Color(1.0, 0.6, 0.28)
 const LAMP_RANGE := 9.0  # m
-const LAMP_ENERGY := 4.5
+const LAMP_ENERGY := 6.0
 const WALL_HEIGHT := 2.4  # m
 const SEE_RADIUS := 2.4  # m around the mage, at its distance, where what is in front turns see-through
 const MIST := Color(0.42, 0.5, 0.68)
 const CHAPEL := Rect2(470, 0, 600, 312)  # picture px: the wall's notch at the top, where the chapel stands
 const PILLAR_EVERY := 7.0  # m along the wall
+const MAGES_LIT := 8
+const MAGE_LIGHT := Color(0.6, 0.7, 1.0)
+const TUFTS := 10.0  # grass tufts per square meter of grass
 
 static var _meshes := {}  # model path -> its Mesh
 static var _mats := {}  # [texture, tint] -> the shared see-through material
 
 var lamps: Array[OmniLight3D] = []
+var _mage_lights: Array[OmniLight3D] = []
+var _grass_mat := ShaderMaterial.new()
+var _flowers: Array[Vector2] = []  # world m: the angel's flower bed, besides the mask's flowers
+static var _halo_mesh := _make_halo()
 var reticle := MeshInstance3D.new()
 var _props: Array = JSON.parse_string(FileAccess.get_file_as_string(ART + "props.json"))
 var _holes := PackedVector4Array()  # open graves' pits, world m: center x, z, half sizes, for the ground to open
@@ -44,6 +51,8 @@ func _ready() -> void:
 	_wall()
 	_woods()
 	_ground()
+	_grass()
+	_blossoms()
 	_mist()
 	reticle.mesh = TorusMesh.new()
 	reticle.mesh.inner_radius = 0.32
@@ -65,6 +74,20 @@ func _process(_delta: float) -> void:
 	var mage := View.at(p.global_position) if p else Vector3(0, -100, 0)
 	for m in _mats.values():
 		m.set_shader_parameter("mage", mage)
+	_grass_mat.set_shader_parameter("mage", mage)
+	var mages := get_tree().get_nodes_in_group("players")
+	for i in MAGES_LIT:  # a soft cold light over every mage: the night never swallows them
+		if i >= _mage_lights.size():
+			var l := OmniLight3D.new()
+			l.light_color = MAGE_LIGHT
+			l.omni_range = 6.0
+			l.omni_attenuation = 1.4
+			l.light_energy = 1.1
+			add_child(l)
+			_mage_lights.append(l)
+		_mage_lights[i].visible = i < mages.size()
+		if i < mages.size():
+			_mage_lights[i].position = View.at(mages[i].global_position, 2.6)
 	reticle.visible = p != null and not Settings.pad and View.world != null
 	if reticle.visible:
 		reticle.position = View.at(View.world.ground(), 0.04)
@@ -94,7 +117,7 @@ static func material(tex: Texture2D, tint := Color.WHITE, sway := 0.0, desat := 
 		m.set_shader_parameter("grain", 0.0 if tex else 0.35)
 		m.set_shader_parameter("sway", sway)
 		m.set_shader_parameter("desat", desat)
-		m.set_shader_parameter("radius", SEE_RADIUS)
+		m.set_shader_parameter("radius", SEE_RADIUS * (2.6 if sway > 0.0 else 1.0))  # trees clear a wider way: their limbs slash across the view
 		_mats[key] = m
 	return _mats[key]
 
@@ -155,19 +178,24 @@ func light(pos: Vector3) -> void:
 	add_child(l)
 	lamps.append(l)
 	var glass := MeshInstance3D.new()
-	glass.mesh = box(Vector3(0.28, 0.38, 0.28))
+	glass.mesh = box(Vector3(0.34, 0.46, 0.34))
 	glass.material_override = View.glow(LAMP_COLOR, 3.0, 1.0, false)
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	glass.position = pos
 	add_child(glass)
 	var iron := Color(0.1, 0.1, 0.11)
-	block(box(Vector3(0.36, 0.06, 0.36)), pos - Vector3(0, 0.22, 0), PI / 4.0, iron)
+	block(box(Vector3(0.44, 0.07, 0.44)), pos - Vector3(0, 0.26, 0), PI / 4.0, iron)
+	var halo := MeshInstance3D.new()  # the glow around it, a soft disc facing the camera
+	halo.mesh = _halo_mesh
+	halo.position = pos
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(halo)
 	var cap := CylinderMesh.new()
 	cap.top_radius = 0.02
-	cap.bottom_radius = 0.28
+	cap.bottom_radius = 0.32
 	cap.height = 0.22
 	cap.radial_segments = 4
-	block(cap, pos + Vector3(0, 0.3, 0), PI / 4.0, iron)
+	block(cap, pos + Vector3(0, 0.34, 0), PI / 4.0, iron)
 
 
 # --- props.json, by kind ---------------------------------------------------
@@ -214,8 +242,8 @@ func _grave(e: Dictionary) -> void:
 		block(box(Vector3(pit.x, depth, 0.05)), pc + Vector3(0, -depth / 2.0, 0) + dir.rotated(Vector3.UP, PI / 2.0) * s * pit.y / 2.0, turn, deep)
 		block(box(Vector3(0.05, depth, pit.y)), pc + Vector3(0, -depth / 2.0, 0) + dir * s * pit.x / 2.0, turn, deep)
 	block(box(Vector3(pit.x, 0.05, pit.y)), pc + Vector3(0, -depth, 0), turn, Color(0.05, 0.035, 0.03))
-	var lid := block(box(Vector3(size.x * 0.5, 0.22, size.y * 0.45)), c + dir * size.x * 0.27 + Vector3(0, 0.2, 0), turn)
-	lid.rotation.z = 0.12
+	var lid := block(box(Vector3(size.x * 0.5, 0.14, size.y * 0.45)), c + dir * size.x * 0.27 + Vector3(0, 0.12, 0), turn)
+	lid.rotation.z = 0.08
 	var heap := block(SphereMesh.new(), c - dir * size.x * 0.1 + dir.rotated(Vector3.UP, PI / 2.0) * size.y * 0.42 + Vector3(0, 0.05, 0), turn, dirt)
 	heap.scale = Vector3(size.x * 0.6, 0.6, size.y * 0.35)
 	var glow := OmniLight3D.new()  # what crawls out glows a little green, deep down
@@ -229,7 +257,7 @@ func _grave(e: Dictionary) -> void:
 func _dead_tree(e: Dictionary) -> void:
 	var big: float = e.size
 	var model := "tree_dead_large" if big > 70 else "tree_dead_medium" if big > 50 else "tree_dead_small"
-	put(KAYKIT + model + ".gltf", e.at, float(absi(hash(e.at)) % 360), 2.0 + big / 100.0, Color(0.75, 0.7, 0.7), 0.015)
+	put(KAYKIT + model + ".gltf", e.at, float(absi(hash(e.at)) % 360), 1.6 + big / 120.0, Color(0.75, 0.7, 0.7), 0.015)
 
 
 func _tree(e: Dictionary) -> void:
@@ -243,8 +271,16 @@ func _cypress(e: Dictionary) -> void:
 
 ## A lamp post: an iron post, a lantern on top, its light.
 func _lamp(e: Dictionary) -> void:
-	block(CylinderMesh.new(), at(e.at, 1.2), 0.0, Color(0.12, 0.12, 0.14)).scale = Vector3(0.12, 1.2, 0.12)
-	light(at(e.at, 2.6))
+	var iron := Color(0.1, 0.1, 0.12)
+	var post := CylinderMesh.new()
+	post.top_radius = 0.07
+	post.bottom_radius = 0.11
+	post.height = 2.3
+	post.radial_segments = 8
+	block(post, at(e.at, 1.15), 0.0, iron)
+	block(box(Vector3(0.42, 0.3, 0.42)), at(e.at, 0.15), 0.0, iron)
+	block(box(Vector3(0.3, 0.08, 0.3)), at(e.at, 2.3), PI / 4.0, iron)
+	light(at(e.at, 2.62))
 
 
 ## A lantern hung on a building or a pillar (its light only, at its height).
@@ -266,6 +302,12 @@ func _angel(e: Dictionary) -> void:
 	var w: float = e.size[0] * M
 	block(box(Vector3(w, 0.5, e.size[1] * M)), c + Vector3(0, 0.25, 0))
 	block(box(Vector3(w * 0.6, 1.0, e.size[1] * M * 0.6)), c + Vector3(0, 1.0, 0), 0.0, Color(0.5, 0.5, 0.55))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	for k in 140:  # the flower bed around the pedestal
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(w * 0.62, w * 0.62 + 1.1)
+		_flowers.append(Vector2(c.x, c.z) + Vector2.from_angle(a) * Vector2(r, r * 0.8))
 	var stone := Color(0.62, 0.62, 0.66)
 	var robe := CylinderMesh.new()
 	robe.top_radius = 0.28
@@ -537,6 +579,117 @@ func _ground() -> void:
 		x += CHUNK
 
 
+## Tufts of grass blades where the mask is grass (not on paths, dirt nor
+## under the obstacles), one MultiMesh per ground tile; they sway, and bend
+## away from the local mage.
+func _grass() -> void:
+	_grass_mat.shader = _GRASS
+	var tuft := _tuft()
+	var mask: Image = load(ART + "ground_mask.png").get_image()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var arena := Rect2(Vector2.ZERO, Arena.RECT.size * View.PX)
+	var x := 0.0
+	while x < arena.size.x:
+		var z := 0.0
+		while z < arena.size.y:
+			var spots: Array[Transform3D] = []
+			for k in int(CHUNK * CHUNK * TUFTS):
+				var p := Vector2(x, z) + Vector2(rng.randf(), rng.randf()) * CHUNK
+				if not arena.has_point(p):
+					continue
+				var m := mask.get_pixelv(Vector2i(p / arena.size * Vector2(mask.get_size())).clamp(Vector2i.ZERO, mask.get_size() - Vector2i.ONE))
+				var w := p / View.PX
+				if m.r > 0.3 or m.g > 0.4 or rng.randf() < 0.25 or Arena.slide(w, Vector2.ZERO, 6.0) != w and Arena.boxes.any(func(b): return b.has_point(w)):
+					continue
+				if m.b > 0.3 and rng.randf() < 0.5:
+					_flowers.append(p)
+				var sc := rng.randf_range(0.7, 1.3) * (1.4 if m.b > 0.3 else 1.0)
+				spots.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.3), sc)), Vector3(p.x, 0.0, p.y)))
+			if spots:
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = tuft
+				mm.instance_count = spots.size()
+				for i in spots.size():
+					mm.set_instance_transform(i, spots[i])
+				var mmi := MultiMeshInstance3D.new()
+				mmi.multimesh = mm
+				mmi.material_override = _grass_mat
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(mmi)
+			z += CHUNK
+		x += CHUNK
+
+
+## Red blossoms over the grass: the mask's flower patches and the angel's bed.
+func _blossoms() -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var bud := SphereMesh.new()
+	bud.radius = 0.055
+	bud.height = 0.08
+	bud.radial_segments = 6
+	bud.rings = 3
+	mm.mesh = bud
+	mm.instance_count = _flowers.size() * 3
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for i in mm.instance_count:
+		var f := _flowers[i / 3] + Vector2(rng.randf_range(-0.15, 0.15), rng.randf_range(-0.15, 0.15))
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * rng.randf_range(0.7, 1.3)), Vector3(f.x, rng.randf_range(0.2, 0.4), f.y)))
+		mm.set_instance_color(i, Color(0.5, 0.03, 0.03).lerp(Color(0.75, 0.2, 0.06), rng.randf() * 0.5))
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.emission_enabled = true
+	m.emission = Color(0.1, 0.01, 0.005)  # they still read red under the moon
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = m
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+
+
+## A lamp's halo: a camera-facing disc, warm, fading out from its middle.
+static func _make_halo() -> QuadMesh:
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 2.2
+	var m := ShaderMaterial.new()
+	m.shader = _shader("""
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+}
+void fragment() {
+	float d = length(UV - 0.5) * 2.0;
+	float a = pow(max(0.0, 1.0 - d), 2.5) * (0.9 + 0.1 * sin(TIME * 9.0) * sin(TIME * 5.3));
+	ALBEDO = vec3(1.0, 0.55, 0.22) * a * 0.7;
+}
+""")
+	q.material = m
+	return q
+
+
+## A tuft: a few thin curved blades, their tips up (UV.y 0 at the tip).
+static func _tuft() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for b in 6:
+		var a := b * TAU / 6.0 + 0.4 * sin(b * 7.0)
+		var out := Vector3(cos(a), 0, sin(a))
+		var side := out.cross(Vector3.UP) * 0.04
+		var base := out * 0.06
+		var h := 0.36 + 0.12 * sin(b * 3.3)
+		var tip := base + out * 0.12 + Vector3(0, h, 0)
+		for v in [[base - side, 1.0], [base + side, 1.0], [tip, 0.0]]:
+			st.set_uv(Vector2(0.5, v[1]))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v[0])
+	return st.commit()
+
+
 ## Low drifting mist over the whole graveyard, lit by the lamps.
 func _mist() -> void:
 	var mi := MeshInstance3D.new()
@@ -645,7 +798,8 @@ void fragment() {
 	float dirt = smoothstep(0.3, 0.6, m.g + (n - 0.5) * 0.4);
 	// grass: dark patches, lighter tufts
 	float g = fbm(p * 0.35);
-	vec3 grass = mix(vec3(0.05, 0.1, 0.05), vec3(0.12, 0.2, 0.08), g);
+	vec3 grass = mix(vec3(0.04, 0.08, 0.045), vec3(0.14, 0.22, 0.08), smoothstep(0.25, 0.75, g));
+	grass = mix(grass, vec3(0.08, 0.16, 0.1), smoothstep(0.6, 0.8, fbm(p * 1.3 + 4.0)) * 0.6);  // moss
 	grass = mix(grass, vec3(0.12, 0.17, 0.07), smoothstep(0.6, 0.9, noise(p * 6.0)) * 0.5);
 	grass = mix(grass, vec3(0.06, 0.05, 0.04), smoothstep(0.55, 0.8, fbm(p * 0.15 + 7.0)) * (in_arena ? 0.4 : 0.8));  // leaf litter, thicker in the woods
 	vec3 soil = mix(vec3(0.13, 0.09, 0.06), vec3(0.2, 0.14, 0.09), noise(p * 3.0));
@@ -679,6 +833,33 @@ void fragment() {
 }
 """)
 
+static var _GRASS := _shader("""
+shader_type spatial;
+render_mode cull_disabled;
+uniform vec3 mage = vec3(0.0, -100.0, 0.0);
+varying float tip;
+varying vec3 wpos;
+#NOISE
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	tip = 1.0 - UV.y;
+	float h = tip * tip;
+	vec2 wind = vec2(sin(TIME * 1.4 + wpos.x * 0.6 + wpos.z * 0.4), cos(TIME * 1.1 + wpos.z * 0.5)) * 0.06;
+	vec2 away = wpos.xz - mage.xz;
+	float push = (1.0 - smoothstep(0.3, 0.9, length(away))) * 0.25;
+	vec2 bend = (wind + normalize(away + 0.001) * push) * h;
+	VERTEX += (inverse(MODEL_MATRIX) * vec4(bend.x, -length(bend) * 0.5, bend.y, 0.0)).xyz;
+}
+void fragment() {
+	float v = noise(wpos.xz * 0.7);
+	vec3 base = mix(vec3(0.04, 0.08, 0.04), vec3(0.07, 0.12, 0.05), v);
+	vec3 top = mix(vec3(0.18, 0.32, 0.1), vec3(0.28, 0.36, 0.12), v);
+	ALBEDO = mix(base, top, tip);
+	ROUGHNESS = 0.8;
+	BACKLIGHT = vec3(0.2, 0.3, 0.1);
+}
+""")
+
 static var _MIST := _shader("""
 shader_type spatial;
 render_mode depth_draw_never, cull_disabled, specular_disabled;
@@ -691,7 +872,8 @@ void fragment() {
 	float a = fbm(p * 0.06 + vec2(TIME * 0.015, TIME * 0.006));
 	a *= fbm(p * 0.13 - vec2(TIME * 0.02, -TIME * 0.01) + 3.0);
 	ALBEDO = color.rgb;
-	ALPHA = smoothstep(0.08, 0.3, a) * 0.55;
+	EMISSION = color.rgb * 0.08;
+	ALPHA = smoothstep(0.08, 0.3, a) * 0.6;
 }
 """)
 
