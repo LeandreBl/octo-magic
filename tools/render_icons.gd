@@ -438,8 +438,8 @@ static func sparks(parent: Node3D, count: int, r: float, y: float, color: Color,
 
 # --- the subjects --------------------------------------------------------------
 
-static var GOLD := mat(Color("#ffc94a"), 0.85, 0.28)
-static var GOLD_DEEP := mat(Color("#d8961c"), 0.9, 0.35)
+static var GOLD := mat(Color("#ffd257"), 0.65, 0.3)
+static var GOLD_DEEP := mat(Color("#eaa52a"), 0.7, 0.35)
 static var SILVER := mat(Color("#c8d2e0"), 0.9, 0.22)
 static var IRON := mat(Color("#5d6878"), 0.8, 0.45)
 static var WOOD := mat(Color("#7a5236"), 0.0, 0.85)

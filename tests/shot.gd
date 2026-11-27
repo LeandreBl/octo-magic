@@ -21,6 +21,7 @@ extends SceneTree
 ## god=1                        the mage takes no damage (monsters attacking it)
 ## estatus=freeze               the enemies take that status (freeze, stun, burn, poison, slow)
 ## slow=0.25                    game time that much slower (the software renderer drops frames)
+## grimoire=hero|spell          a grimoire opens: the level-up cards
 
 
 const RunState := preload("res://game/run.gd")
@@ -83,6 +84,10 @@ func _initialize() -> void:
 	if o.get("fire") == "1":
 		p.held = {"primary": true}
 	Engine.time_scale = float(o.get("slow", "1"))
+	if o.has("grimoire"):
+		var run := root.get_node("Run")
+		run.pending.append(o.grimoire)
+		run._offer()
 	var frames := int(o.frames)
 	var shots := int(o.shots)
 	for i in frames + (shots - 1) * int(o.every) + 1:
