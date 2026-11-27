@@ -28,6 +28,7 @@ var _next := {}  # event (or "bell") -> s until it plays
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS  # the night heard behind the title menu too (the world paused)
 	if DisplayServer.get_name() == "headless":
 		set_process(false)
 		return  # nobody listens (see Sfx)
