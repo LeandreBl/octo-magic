@@ -658,7 +658,7 @@ static func _make_halo() -> QuadMesh:
 	var m := ShaderMaterial.new()
 	m.shader = _shader("""
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;  // fog over an additive quad lights its whole square
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }

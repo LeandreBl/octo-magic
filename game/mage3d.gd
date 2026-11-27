@@ -528,6 +528,7 @@ static func spark() -> StandardMaterial3D:
 		_spark = StandardMaterial3D.new()
 		_spark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_spark.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_spark.disable_fog = true
 		_spark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_spark.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		_spark.vertex_color_use_as_albedo = true

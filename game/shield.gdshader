@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_back;
+render_mode unshaded, blend_add, depth_draw_never, cull_back, fog_disabled;
 // The mage's shield (Player "shield" passive): a bubble, bright at its rim
 // (fresnel), crossed by slow bands, rippling out from where it was hit.
 

@@ -176,6 +176,7 @@ static func glow(color: Color, energy := 2.0, alpha := 1.0, add := true) -> Stan
 	m.albedo_color = Color(color.r * energy, color.g * energy, color.b * energy, alpha * color.a)
 	if add:
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.disable_fog = true  # fog added over a quad lights its whole square
 	if alpha < 1.0 or add:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED

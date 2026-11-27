@@ -2,7 +2,7 @@ shader_type spatial;
 // A spell's mark on the ground (SpellVfx): a glowing disc of swirling noise
 // with a bright rim, optional rune ticks (arcane), or only a thin ring at
 // `progress` of its radius (shockwaves: a blast, the level-up halo).
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float energy = 2.0;
