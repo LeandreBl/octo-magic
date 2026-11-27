@@ -11,6 +11,7 @@ extends CanvasLayer
 ## characters screen game/characters.gd (after login, or without a character).
 
 const UITheme := preload("res://ui/theme.gd")
+const Tutorial := preload("res://ui/tutorial.gd")
 
 var main: Node  # game/main.gd
 var root: Control  # scaled by the UI size option
@@ -27,6 +28,8 @@ var _on_fullscreen: JavaScriptObject  # kept alive: the browser calls it on full
 var _halo: TextureRect  # light bloom behind the level-up cards
 var _time_tween: Tween  # time back to normal after a level-up
 var _toasts: VBoxContainer  # news top right, in the menus (main.toast)
+var _tutorial: Control  # ui/tutorial.gd while it plays, over the HUD
+var _pause_abandon: Button  # "Skip the tutorial" in the tutorial
 
 
 func _ready() -> void:
@@ -62,6 +65,7 @@ func _ready() -> void:
 	var options := preload("res://ui/options.gd").new()
 	options.closed.connect(back)
 	options.scale_changed.connect(_layout)
+	options.tutorial_requested.connect(_play.bind(true))
 	screens.options = add_screen(options)
 	screens.end = add_screen(_end_screen())
 	var lobby := preload("res://game/lobby.gd").new()
@@ -175,6 +179,8 @@ func show_screen(name: String) -> void:
 	for k in screens:
 		screens[k].visible = k == name
 	sticks.visible = name == ""
+	if _tutorial:
+		_tutorial.visible = name == ""
 	_toasts.visible = name not in ["", "levelup"]  # in the menus only
 	_dim.visible = name not in ["", "title", "shop", "forge", "end"]
 	_dim.color.a = 0.82 if Run.active else 1.0  # out of a run, only the idle mage would show: hide it
@@ -713,7 +719,8 @@ func _pause_screen() -> Control:
 	left.add_child(_button("Options", open.bind("options")))
 	_pause_quit = _button("Save and quit", _quit_run)
 	left.add_child(_pause_quit)
-	left.add_child(_button("Abandon run", main.abandon_run, "Danger"))
+	_pause_abandon = _button("Abandon run", main.abandon_run, "Danger")
+	left.add_child(_pause_abandon)
 	var well := PanelContainer.new()
 	well.theme_type_variation = "Well"
 	var sum := _vbox(10)
@@ -735,7 +742,8 @@ func _pause_screen() -> Control:
 
 
 func _refresh_pause() -> void:
-	_pause_quit.visible = main.solo()
+	_pause_quit.visible = main.solo() and not main.tutorial
+	_pause_abandon.text = "Skip the tutorial" if main.tutorial else "Abandon run"
 	_pause_rows.wave.text = str(Run.wave)
 	_pause_rows.level.text = str(Run.level)
 	_pause_rows.kills.text = str(Run.kills)
@@ -1140,7 +1148,9 @@ func _on_run_ended() -> void:
 
 
 ## The HUD shows on run_started (in coop only the host starts the run).
-func _play() -> void:
+## The first Play starts with the tutorial (Tutorial.due), then the run;
+## `tutorial`: replayed from the options, back to the menu after it.
+func _play(tutorial := false) -> void:
 	if not Online.logged_in() or Online.character.is_empty():
 		show_screen("title")
 		return
@@ -1152,7 +1162,17 @@ func _play() -> void:
 	var show_what := func(t: String): what.text = t
 	if View.world:
 		View.world.loading.connect(show_what)
-	if Profile.run.is_empty():
+	if tutorial or (Profile.run.is_empty() and Tutorial.due()):
+		_tutorial = Tutorial.new()
+		_tutorial.main = main
+		_tutorial.hud = hud
+		_tutorial.then_play = not tutorial
+		_tutorial.hide()  # shown with the HUD
+		_tutorial.finished.connect(_end_tutorial)
+		root.add_child(_tutorial)
+		root.move_child(_tutorial, hud.get_index() + 1)
+		main.start_tutorial(_tutorial)
+	elif Profile.run.is_empty():
 		main.start_run()
 	else:
 		main.resume_run()
@@ -1162,6 +1182,21 @@ func _play() -> void:
 	var tw := loader.create_tween().set_ignore_time_scale()
 	tw.tween_property(loader, "modulate:a", 0.0, 0.3)
 	tw.tween_callback(loader.queue_free)
+
+
+## The tutorial is over (done or skipped): not shown again on this device;
+## then the first run, or the menu when it was replayed.
+func _end_tutorial() -> void:
+	var then_play: bool = _tutorial.then_play
+	Settings.set_value("general", Tutorial.DONE_KEY, true)
+	Settings.save()
+	_tutorial.queue_free()
+	_tutorial = null
+	main.quit_run()
+	if then_play:
+		_play()
+	else:
+		show_screen("title")
 
 
 ## A black screen saying the run is loading, above every screen, until freed.

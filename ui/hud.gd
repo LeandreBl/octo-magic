@@ -320,6 +320,11 @@ func _process(_delta: float) -> void:
 		ui[5].add_theme_stylebox_override("panel", _ready_box if can and left <= 0.05 else _busy_box)
 
 
+## The panel of spell slot `slot` (the tutorial lights it up).
+func slot_panel(slot: String) -> Control:
+	return _slots[slot][5]
+
+
 ## HP and mana as wide as their max (XP a quarter of HP): SHARE of the screen
 ## at the base max, up to MAX_SHARE; the boss bar BOSS_WIDTH of the three.
 func _size_gauges(hp_max: float, mana_max: float) -> void:

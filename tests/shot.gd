@@ -81,7 +81,7 @@ func _initialize() -> void:
 			main.spawner.spawn({"kind": "enemy", "name": "E%d" % main.spawned, "type": kind, "stats": es, "pos": at})
 	var d := 0
 	for kind in (o.drops.split(",") if o.has("drops") else []):
-		main._drop(kind, 5, p.position + Vector2.from_angle(d * 0.9) * float(o.get("far", "60")))
+		main.drop(kind, 5, p.position + Vector2.from_angle(d * 0.9) * float(o.get("far", "60")))
 		d += 1
 	for e in main.get_children():
 		if e.is_in_group("enemies"):

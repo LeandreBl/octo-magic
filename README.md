@@ -45,6 +45,17 @@ and the spells are words you write on scrolls, forged by an AI.
   the cloud with the character: Play continues it on any device.
 - Score from kills, waves and bosses; local leaderboard (best 10).
 
+### Tutorial (`ui/tutorial.gd`)
+- A new player's first Play is a short guided solo run (replayable from
+  Options → Tutorial, skippable at any time): walk, aim and cast, pick up the
+  loot, open a grimoire, cast the secondary spell (the ring of fire, lent for
+  it) when surrounded, step out of telegraphed fire zones. One short hint at a
+  time for the device in use (keys and mouse, gamepad, touch), arrows on the
+  ground to the targets, the HUD slot it needs glowing. No waves, no save, no
+  score, the mage cannot die; once done or skipped it is not shown again on
+  that device (nor to a character that has played a run), and the first run
+  starts.
+
 ### Monsters (`Run.ENEMIES`, `game/enemy.gd`)
 - Undead only: skeletons, imps, archers and marksmen, zombies, skeletal
   warriors (helmet) and knights (gauntlets), wraiths, poison, frost, fire and

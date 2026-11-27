@@ -5,6 +5,7 @@ extends CenterContainer
 
 signal closed
 signal scale_changed
+signal tutorial_requested  # replay the tutorial (out of a run only)
 
 const UITheme := preload("res://ui/theme.gd")
 const SCHEME := "Mouse: aim · left click: cast the spell · right click or Space: secondary spell\n" \
@@ -81,6 +82,13 @@ func _ready() -> void:
 		full.button_pressed = Settings.get_value("display", "fullscreen", false)
 		full.toggled.connect(func(on): Settings.set_value("display", "fullscreen", on))
 		_row(display, "Fullscreen", full)
+	var tutorial := Button.new()
+	tutorial.text = "Play"
+	tutorial.custom_minimum_size.x = 160
+	tutorial.pressed.connect(tutorial_requested.emit)
+	_row(display, "Tutorial", tutorial)
+	var tutorial_row: Control = display.get_child(display.get_child_count() - 1)
+	visibility_changed.connect(func(): tutorial_row.visible = not Run.active)
 	var sound := _column(general, "SOUND")
 	for bus in [["Master", "Master volume"], ["Music", "Music"], ["SFX", "Effects"], ["UI", "Interface"]]:
 		var row := HBoxContainer.new()

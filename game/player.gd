@@ -78,6 +78,7 @@ var _heard_hp: float = stats.hp  # hosts and peers hear hurts on the synced hp
 var _touch_move := {}  # finger index -> [start, current]
 var _touch_aim := {}
 var mage := Mage3D.new(Color(look.hat), SIZE)  # its look
+var guide: Array = []  # world positions an arrow points to (the tutorial's targets)
 
 
 ## Full HP and mana with these stats, at the start of a run.
@@ -421,6 +422,9 @@ func _show() -> void:
 			break
 	mage.status_tint = tint
 	mage.arrows.clear()
+	for at in guide:
+		if at.distance_to(position) > radius * 3.0:
+			mage.arrows.append((at - position).normalized())
 	if "weird_eye" in passives and peer_id == multiplayer.get_unique_id():
 		for d in get_tree().get_nodes_in_group("pickups"):
 			var to: Vector2 = d.position - position

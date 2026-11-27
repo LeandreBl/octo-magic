@@ -1199,3 +1199,72 @@ msgstr "Trésors"
 
 msgid "The graveyard"
 msgstr "Le cimetière"
+
+msgid "Tutorial"
+msgstr "Tutoriel"
+
+msgid "Skip the tutorial"
+msgstr "Passer le tutoriel"
+
+msgid "Tutorial · %d/%d"
+msgstr "Tutoriel · %d/%d"
+
+msgid "Well done!"
+msgstr "Bravo !"
+
+msgid "You are ready!"
+msgstr "À vous de jouer !"
+
+msgid "Survive the waves, open grimoires, and find blank scrolls: between runs, the forge writes new spells on them."
+msgstr "Survivez aux vagues, ouvrez des grimoires et trouvez des parchemins vierges : entre deux runs, la forge y écrit de nouveaux sorts."
+
+msgid "Start my first run"
+msgstr "Lancer ma première run"
+
+msgid "Back to the menu"
+msgstr "Retour au menu"
+
+msgid "Walk with %s or the arrow keys"
+msgstr "Marchez avec %s ou les flèches"
+
+msgid "Walk with the left stick"
+msgstr "Marchez avec le stick gauche"
+
+msgid "Slide a finger on the left half of the screen to walk"
+msgstr "Glissez un doigt sur la moitié gauche de l'écran pour marcher"
+
+msgid "Aim with the mouse, hold left click to cast"
+msgstr "Visez à la souris, maintenez le clic gauche pour lancer"
+
+msgid "Aim with the right stick: your spell casts by itself"
+msgstr "Visez avec le stick droit : votre sort part tout seul"
+
+msgid "Slide a finger on the right half of the screen to aim and cast"
+msgstr "Glissez un doigt sur la moitié droite de l'écran pour viser et lancer"
+
+msgid "Walk over the loot to pick it up: gold, mana and life"
+msgstr "Passez sur le butin pour le ramasser : or, mana et vie"
+
+msgid "A grimoire! Pick it up, then choose a skill"
+msgstr "Un grimoire ! Ramassez-le, puis choisissez une compétence"
+
+msgid "Surrounded! Right click or Space: your secondary spell"
+msgstr "Encerclé ! Clic droit ou Espace : votre sort secondaire"
+
+msgid "Surrounded! %s: your secondary spell"
+msgstr "Encerclé ! %s : votre sort secondaire"
+
+msgid "Surrounded! Touch your secondary spell, top right"
+msgstr "Encerclé ! Touchez votre sort secondaire, en haut à droite"
+
+msgid "Well dodged! Now defeat the fire mage"
+msgstr "Bien esquivé ! Maintenant, battez le mage de feu"
+
+msgid "A circle fills up on the ground, then burns: step out before it is full!"
+msgstr "Un cercle se remplit au sol, puis brûle : sortez-en avant qu'il soit plein !"
+
+msgid "Too slow! Leave the circle before it fills up."
+msgstr "Trop lent ! Quittez le cercle avant qu'il se remplisse."
+
+msgid "Dodged: %d/%d"
+msgstr "Esquivés : %d/%d"

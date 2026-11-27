@@ -53,6 +53,9 @@ var forge_jobs: Array[Dictionary] = []
 var _forge_posting := false  # words sent, not taken yet: their scrolls are not counted off
 var forge_note := ""  # forge news, shown in the HUD and the forge (ui/forge.gd)
 var last_run := {}  # Run.finish() + "reached" achievements + "unlocked" spells
+## The tutorial playing (ui/tutorial.gd), solo: a run it scripts, with no
+## waves, no save, no score, and the mage cannot die.
+var tutorial: Node
 
 
 func _ready() -> void:
@@ -96,7 +99,7 @@ func solo() -> bool:
 func _process(delta: float) -> void:
 	if not Run.active or not local_player():
 		return
-	if not multiplayer.is_server():
+	if not multiplayer.is_server() or tutorial:
 		return
 	if to_spawn:
 		_spawn_in = maxf(_spawn_in - delta, -0.1)  # held back by ALIVE_MAX: no burst after
@@ -129,8 +132,18 @@ func resume_run() -> void:
 
 ## Solo, pause menu: the run stays saved as it was at the start of this wave.
 func quit_run() -> void:
+	tutorial = null
 	Run.finish()
 	leave()
+
+
+## The tutorial `t` (ui/tutorial.gd) starts: a solo run of its own, on the
+## profile's main spell and the ring of fire as the secondary.
+func start_tutorial(t: Node) -> void:
+	if not solo():
+		leave_game()
+	tutorial = t
+	_run_started(Sfx.TRACKS.pick_random())
 
 
 ## Every peer starts its own Run (progression, spells) on the host's map;
@@ -144,7 +157,8 @@ func _run_started(map: String, saved := {}) -> void:
 			n.free()
 	if saved.is_empty() or not Run.restore(saved):
 		saved = {}
-		Run.start(Profile.equipped_spells(), Profile.bonus_list(), Profile.slotted_augments(),
+		var augments: Array = [Profile.AUGMENTS.ring_of_fire.merged({"id": "ring_of_fire"})] if tutorial else Profile.slotted_augments()
+		Run.start(Profile.equipped_spells(), [] if tutorial else Profile.bonus_list(), augments,
 			Profile.base_of(Profile._entry(Profile.spells.primary, "primary")))
 	var p := local_player()
 	if p:
@@ -236,15 +250,19 @@ func _next_wave() -> void:
 ## One monster of the wave, at a random spot off every mage's screen. A
 ## window wider or taller than this one shows more (stretch aspect
 ## "expand"): up to 21:9 and 4:3.
-func _spawn_enemy(kind: String) -> void:
+func _spawn_enemy(kind: String) -> Node2D:
 	var box: Rect2 = View.world.seen(Vector2.ZERO, get_viewport_rect().size) if View.world else Rect2(-get_viewport_rect().size / Player.ZOOM / 2.0, get_viewport_rect().size / Player.ZOOM)
 	var view := 2.0 * Vector2(maxf(-box.position.x, box.end.x), maxf(-box.position.y, box.end.y))  # the camera leans: as far as it sees on either side
 	view = Vector2(maxf(view.x, view.y * 21.0 / 9.0), maxf(view.y, view.x * 3.0 / 4.0))
 	var seen := Arena.views(get_tree().get_nodes_in_group("players").map(func(p): return p.position), view)
 	var stats := Run.enemy_stats(kind, Run.wave)
+	return spawn_enemy_at(kind, stats, Arena.spawn_point(seen, stats.radius))
+
+
+## An enemy of `kind` with `stats` (Run.enemy_stats) at `pos`, on every peer.
+func spawn_enemy_at(kind: String, stats: Dictionary, pos: Vector2) -> Node2D:
 	spawned += 1
-	spawner.spawn({"kind": "enemy", "name": "E%d" % spawned, "type": kind,
-		"stats": stats, "pos": Arena.spawn_point(seen, stats.radius)})
+	return spawner.spawn({"kind": "enemy", "name": "E%d" % spawned, "type": kind, "stats": stats, "pos": pos})
 
 
 @rpc("authority", "call_local", "reliable")
@@ -273,23 +291,23 @@ func _on_killed(e: Node2D) -> void:
 	if Run.is_boss(e.kind):  # a shower of coins around it, its gold split among them
 		var n := mini(e.gold, BOSS_COINS)
 		for i in n:
-			_drop("gold", e.gold / n + int(i < e.gold % n), e.position + Vector2.from_angle(randf() * TAU) * randf_range(10, e.radius + 30))
+			drop("gold", e.gold / n + int(i < e.gold % n), e.position + Vector2.from_angle(randf() * TAU) * randf_range(10, e.radius + 30))
 	elif loot or randf() < 0.5:
-		_drop("gold", e.gold, e.position + Vector2(randf_range(-8, 8), randf_range(-8, 8)))
+		drop("gold", e.gold, e.position + Vector2(randf_range(-8, 8), randf_range(-8, 8)))
 	if randf() < (0.15 if loot else 0.04):
-		_drop("mana", 1, e.position + Vector2(randf_range(-10, 10), -10))
+		drop("mana", 1, e.position + Vector2(randf_range(-10, 10), -10))
 	if randf() < (0.1 if loot else 0.01):  # rarer than the rest
-		_drop("life", 1, e.position + Vector2(randf_range(-10, 10), 10))
+		drop("life", 1, e.position + Vector2(randf_range(-10, 10), 10))
 	if loot and randf() < QUAD_CHANCE:
-		_drop("quad", 1, e.position + Vector2(randf_range(-12, 12), 16))
+		drop("quad", 1, e.position + Vector2(randf_range(-12, 12), 16))
 	if Run.is_boss(e.kind):
 		for i in BOSS_GRIMOIRES:
 			if randf() < BOSS_GRIMOIRE_CHANCE * luck:
-				_drop("grimoire_" + Upgrades.KINDS.pick_random(), 1, e.position + Vector2.from_angle(TAU * i / BOSS_GRIMOIRES) * (e.radius + 20))
+				drop("grimoire_" + Upgrades.KINDS.pick_random(), 1, e.position + Vector2.from_angle(TAU * i / BOSS_GRIMOIRES) * (e.radius + 20))
 	elif randf() < GRIMOIRE_CHANCE * luck:
-		_drop("grimoire_" + Upgrades.KINDS.pick_random(), 1, e.position + Vector2(randf_range(-12, 12), -16))
+		drop("grimoire_" + Upgrades.KINDS.pick_random(), 1, e.position + Vector2(randf_range(-12, 12), -16))
 	if randf() < (0.05 if Run.is_boss(e.kind) else 0.0025) * luck:  # rare: ~1 boss in 20
-		_drop("scroll", 1, e.position + Vector2(0, 14))
+		drop("scroll", 1, e.position + Vector2(0, 14))
 
 
 ## Kills and drops are shared: every peer counts them in its own Run.
@@ -322,7 +340,7 @@ func _collected(kind: String, value: int) -> void:
 		forge_note = tr("Blank scroll found! You can write on it at the end of the run.")
 
 
-func _drop(kind: String, value: int, pos: Vector2) -> void:
+func drop(kind: String, value: int, pos: Vector2) -> void:
 	if multiplayer.is_server():
 		spawned += 1
 		spawner.spawn.call_deferred({"kind": "pickup", "name": "D%d" % spawned, "type": kind, "value": value, "pos": pos})
@@ -331,6 +349,10 @@ func _drop(kind: String, value: int, pos: Vector2) -> void:
 ## Permadeath: the run ends when every mage is down; its gold and scrolls are
 ## kept. Hub.
 func _on_player_died() -> void:
+	var p := local_player()
+	if tutorial and p:  # the tutorial: back on its feet
+		p.hp = p.stats.hp
+		return
 	if Run.active and get_tree().get_nodes_in_group("players").all(func(p): return p.hp <= 0.0):
 		_end_run.rpc()
 
@@ -352,7 +374,9 @@ func _end_run() -> void:
 
 ## Abandon (pause menu): solo ends the run; in coop this mage drops out.
 func abandon_run() -> void:
-	if solo():
+	if tutorial:
+		tutorial.skip()
+	elif solo():
 		_end_run()
 	else:
 		leave_game()
