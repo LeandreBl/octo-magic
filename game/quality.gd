@@ -38,6 +38,7 @@ static var s: Dictionary = SETS.high
 var _judged := 0.0  # s of the run sampled
 var _frames := 0
 var _since := 0.0  # s since the run started
+var _last := 0  # usec at the last frame
 
 
 ## The player's choice: "auto" or one of LEVELS.
@@ -65,7 +66,7 @@ static func set_level(l: String) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree:
 		tree.root.scaling_3d_scale = s.scale
-		tree.root.msaa_3d = Viewport.MSAA_2X if s.msaa else Viewport.MSAA_DISABLED
+		tree.root.msaa_3d = Viewport.MSAA_4X if s.msaa else Viewport.MSAA_DISABLED
 	if OS.has_feature("web"):  # web/godot-shell.html caps devicePixelRatio with it
 		JavaScriptBridge.eval("window.octoPixelRatio = %f" % s.ratio)
 	hub.changed.emit()
@@ -81,8 +82,12 @@ static func lights(n: int) -> int:
 	return maxi(1, roundi(n * s.lights))
 
 
-## Auto: a run played too slowly for SAMPLE s, a level down (kept).
-func _process(delta: float) -> void:
+## Auto: a run played too slowly for SAMPLE s, a level down (kept). In real
+## time: a level-up's slow motion scales the frame's delta.
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_usec()
+	var delta := minf((now - _last) / 1e6, 0.25)  # a hitch (a load) is not the frame rate
+	_last = now
 	if not get_node("/root/Run").active or get_tree().paused or choice() != "auto" or level == "low":
 		_since = 0.0
 		_judged = 0.0

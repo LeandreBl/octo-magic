@@ -182,6 +182,8 @@ test("the game's files come precompressed to who takes it", async () => {
     assert.equal(r.headers.get("content-encoding"), "br");
     assert.match(r.headers.get("content-type") ?? "", /application\/wasm/);
     assert.equal(await r.text(), "wasm");  // fetch decodes it
+    const refused = await api("/godot/test.wasm", null, { headers: { "Accept-Encoding": "br;q=0, gzip" } });
+    assert.equal(refused.headers.get("content-encoding"), null);
     const plain = await api("/godot/test.wasm", null, { headers: { "Accept-Encoding": "identity" } });
     assert.equal(plain.headers.get("content-encoding"), null);
     assert.equal(await plain.text(), "wasm");

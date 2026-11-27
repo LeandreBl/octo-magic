@@ -5,6 +5,12 @@ import { json, raw, type NextFunction, type Request, type Response } from "expre
 import { HttpExceptionFilter } from "./common/http-exception.filter";
 
 const MAX_JSON = "512kb";
+// The game's files the image precompresses (Dockerfile), by extension.
+const PRECOMPRESSED: Record<string, string> = {
+  ".wasm": "application/wasm",
+  ".pck": "application/octet-stream",
+  ".js": "text/javascript; charset=UTF-8",
+};
 const MAX_BUNDLE = "4mb";
 // Nest routes served outside the /api prefix.
 const ROOT_ROUTES = ["health", "api/config"];
@@ -34,13 +40,19 @@ export function setupApp(app: NestExpressApplication, webDir?: string) {
   // The game's files precompressed at build (Dockerfile: .br, .gz beside
   // them): served compressed to the browsers that take it, the wasm 39 -> 7 MB.
   app.use("/godot", (req: Request, res: Response, next: NextFunction) => {
-    if (req.method !== "GET" && req.method !== "HEAD") return next();
-    const accepts = String(req.headers["accept-encoding"] ?? "");
+    const type = PRECOMPRESSED[extname(req.path)];
+    if ((req.method !== "GET" && req.method !== "HEAD") || !type) return next();
+    // Accepted encodings, but those refused with q=0.
+    const accepts = String(req.headers["accept-encoding"] ?? "").split(",")
+      .map((e) => e.trim().split(/\s*;\s*q=/))
+      .filter(([, q]) => q === undefined || Number(q) > 0)
+      .map(([e]) => e);
     const root = join(web, "godot");
     for (const [encoding, ext] of [["br", ".br"], ["gzip", ".gz"]]) {
       if (!accepts.includes(encoding) || !existsSync(join(root, req.path + ext))) continue;
-      res.set({ "Content-Encoding": encoding, Vary: "Accept-Encoding" }).type(extname(req.path));
-      return res.sendFile(req.path + ext, { root });
+      // Headers set only when the file goes out (an error page is not compressed).
+      const headers = { "Content-Encoding": encoding, "Content-Type": type, Vary: "Accept-Encoding" };
+      return res.sendFile(req.path + ext, { root, headers }, (err) => err && next(err));
     }
     next();
   });

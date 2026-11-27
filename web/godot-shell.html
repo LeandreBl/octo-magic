@@ -24,9 +24,10 @@ import { runeGate } from "/runegate.js";
 
 // The canvas' pixels per CSS pixel, capped by the graphics quality
 // (game/quality.gd sets octoPixelRatio): Godot reads devicePixelRatio every frame.
-const realRatio = window.devicePixelRatio || 1;
-window.octoPixelRatio = realRatio;
-Object.defineProperty(window, "devicePixelRatio", { get: () => Math.min(realRatio, window.octoPixelRatio) });
+const ratio = Object.getOwnPropertyDescriptor(Window.prototype, "devicePixelRatio")?.get
+  ?? Object.getOwnPropertyDescriptor(window, "devicePixelRatio").get;  // the live one: zoom, another screen
+window.octoPixelRatio = Infinity;
+Object.defineProperty(window, "devicePixelRatio", { get: () => Math.min(ratio.call(window) || 1, window.octoPixelRatio) });
 
 const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
