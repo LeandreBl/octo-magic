@@ -78,8 +78,9 @@ and the spells are words you write on scrolls, forged by an AI.
   wave, accelerate, boomerang, orbit), effects (damage, burn, poison, slow,
   freeze, stun, knockback, heal, sub-casts up to 3 deep). The engine clamps
   everything and prices it in mana: the AI describes, the engine balances.
-- Sounds synthesized from the spell data (`spell/spell_sound.gd`), pixel art
-  from its grids or its PixelLab sheets.
+- Sounds synthesized from the spell data (`spell/spell_sound.gd`), its 3D look
+  (particles, lights, trails, arcs: `spell/spell_vfx.gd`) and its icon
+  (`spell/spell_icon.gd`) built from it too: element, color, shapes, `vfx` knobs.
 - 8 base spells (`game/spells.json`): 4 to start a character with, 4 unlocked
   by achievements.
 
@@ -88,7 +89,7 @@ and the spells are words you write on scrolls, forged by an AI.
   Norse, Sanskrit...); several scrolls at once. A meaningless or living-language
   word is cancelled and its scroll given back.
 - The server's forge (Claude, `server/forge.py`) rewrites the spell with the
-  words and PixelLab draws its projectile, impact and icon; the result is a
+  words (and how it looks, through its data); the result is a
   `.spell` bundle tied to the account. Several forges can run in parallel
   while you play; the new spell is equipped at the next run.
 
@@ -127,7 +128,7 @@ and the spells are words you write on scrolls, forged by an AI.
   in `user://profile.json`), `Online` (`online.gd`: account and server),
   `Sfx`. Data-only classes: `Stats`, `Upgrades` (grimoire skills).
 - `spell/`: the spell engine (`Spell`: sanitize, price, damage scaling;
-  `SpellBody`, `SpellArt`, `SpellSound`).
+  `SpellBody`, `SpellVfx`, `SpellIcon`, `SpellSound`).
 - `ui/`: every screen (entry `ui/ui.gd`), HUD, shop, forge, options
   (`user://settings.cfg`), theme.
 - `server/`: the spell forge (Python). `backend/`: the NestJS server. `web/`:

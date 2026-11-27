@@ -29,56 +29,9 @@
     ],
     "on_expire": [],
     "tick_interval": 0.5,
-    "on_tick": [],
-    "sprite": [
-     [
-      "..0110..",
-      ".012210.",
-      "01233210",
-      "12344321",
-      "12344321",
-      "01233210",
-      ".012210.",
-      "..0110.."
-     ],
-     [
-      "..0110..",
-      ".012210.",
-      "01234210",
-      "12343321",
-      "12334321",
-      "01243210",
-      ".012210.",
-      "..0110.."
-     ]
-    ],
-    "particle": [
-     "32",
-     "21"
-    ]
+    "on_tick": []
    }
-  },
-  "palette": [
-   "#3b1203",
-   "#a8320a",
-   "#ff7a1a",
-   "#ffd24a",
-   "#fff6c2"
-  ],
-  "icon": [
-   ".....2......",
-   "....232.....",
-   "....232..2..",
-   "...23432.2..",
-   "..2344432...",
-   "..2344432...",
-   ".123444321..",
-   ".123444321..",
-   ".12234321...",
-   "..1223221...",
-   "...11111....",
-   "............"
-  ]
+  }
  },
  {
   "name": "Étincelle orageuse",
@@ -119,46 +72,9 @@
     ],
     "on_expire": [],
     "tick_interval": 0.5,
-    "on_tick": [],
-    "sprite": [
-     [
-      "..2.....",
-      ".232.2..",
-      "23332332",
-      ".2..232."
-     ],
-     [
-      ".....2..",
-      "..2.232.",
-      "23323332",
-      ".232..2."
-     ]
-    ],
-    "particle": [
-     "3"
-    ]
+    "on_tick": []
    }
-  },
-  "palette": [
-   "#2a2a60",
-   "#4d7cff",
-   "#ffe14d",
-   "#ffffff"
-  ],
-  "icon": [
-   "......22....",
-   ".....232....",
-   "....232.....",
-   "...2332.....",
-   "..2333222...",
-   "...2223332..",
-   ".....2332...",
-   "....232.....",
-   "...232......",
-   "..22........",
-   "............",
-   "............"
-  ]
+  }
  },
  {
   "name": "Étincelle vampire",
@@ -276,6 +192,10 @@
   "description_fr": "Un éclat de glace qui laisse une tempête de neige gelante.",
   "element": "ice",
   "color": "#80d8ff",
+  "vfx": {
+   "color2": "#ffffff",
+   "particles": 1.6
+  },
   "cooldown": 1.5,
   "words": [
    "hiver"
@@ -390,6 +310,11 @@
   "description_fr": "Une sphère lente qui aspire les ennemis puis implose.",
   "element": "arcane",
   "color": "#7c4dff",
+  "vfx": {
+   "color2": "#2a0a4a",
+   "trail": 0.4,
+   "glow": 1.6
+  },
   "cooldown": 4,
   "words": [
    "vide"
@@ -491,6 +416,11 @@
   "description_fr": "Un projectile qui accélère et repousse tout sur son passage.",
   "element": "physical",
   "color": "#bdbdbd",
+  "vfx": {
+   "color2": "#ffd36b",
+   "trail": 2.0,
+   "glow": 1.4
+  },
   "cooldown": 0.7,
   "words": [
    "comète"

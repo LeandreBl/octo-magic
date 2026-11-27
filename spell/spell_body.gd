@@ -502,18 +502,3 @@ func _arc() -> void:
 				lit.append(from.lerp(to, float(j + 1) / k))
 			from = to
 
-
-## One-shot 2D sheet animation (the gold drop's glint, game/pickup.gd).
-class Burst extends Node2D:
-	var tex: Texture2D
-	var s: Dictionary
-	var age := 0.0
-
-	func _process(delta: float) -> void:
-		age += delta
-		if age * s.fps >= s.frames:
-			queue_free()
-		queue_redraw()
-
-	func _draw() -> void:
-		SpellArt.draw_sheet(self, tex, s, age, 0.0)

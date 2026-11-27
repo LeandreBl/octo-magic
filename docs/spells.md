@@ -14,12 +14,11 @@ This file is also sent to the AI as the format reference: keep it accurate.
   and the texture of the spell's sounds, synthesized by the engine from the
   element and each body's shape, size and speed: `spell/spell_sound.gd`)
 - `color`: `#rrggbb`, main color of the visuals
+- `vfx` (optional): how the spell looks, see **VFX**
 - `cooldown`: seconds between casts, 0.08 to 5
 - `words`: the words written on scrolls so far, oldest first
 - `origin`: set by the forge, the name of the base spell it was forged from
 - `emit`: an **Emit**, what happens when the spell is cast
-- `palette`: up to 8 `#rrggbb` colors used by all the pixel art of the spell
-- `icon`: **pixel grid**, up to 24x24, the spell's icon
 
 ## Emit: how bodies are launched
 
@@ -53,51 +52,30 @@ This file is also sent to the AI as the format reference: keep it accurate.
 - `on_hit`: **Effects** on each enemy a bolt touches
 - `on_expire`: **Effects** where the body ends (lifetime over or stopped)
 - `tick_interval`: seconds, 0.1 to 5; `on_tick`: **Effects** applied every interval
-- `sprite`: 1 to 4 animation frames (**pixel grids**, up to 16x16), played at
-  8 frames/s. A bolt sprite faces right (it is rotated to its direction); a
-  zone sprite is drawn as is, stretched over the zone.
-- `particle`: **pixel grid** up to 8x8, the particle trailing the body
+
+## VFX: how it looks
+
+The game is seen in 3D from above. It draws every spell from its data, there
+is no art to write: the `element` gives the flavour (fire: flames, smoke and
+embers; ice: frost mist and shards; lightning: jagged arcs and sparks;
+poison: bubbles, drips and a toxic haze; arcane: sparkles; physical: dust),
+`color` the light, each body its form (a bolt is a glowing core with a comet
+tail, a zone a swirling disc of light on the ground, a beam a lightning arc,
+a cone a gust of particles), `size`, `speed` and `motion` the rest. The
+optional `vfx` object tunes it (anything else is ignored):
+
+- `color2`: `#rrggbb`, the color trails and particles fade to (default: `color`)
+- `trail`: 0 to 2, the comet tail and particle trail of bolts (default 1, 0: none)
+- `particles`: 0 to 2, how many element particles (default 1, 0: a clean look)
+- `glow`: 0.5 to 2, the halo's size and the light it casts (default 1)
 
 ## Bundle format (version 1)
 
-The forge returns a `.spell` bundle, a zip:
-
-- `manifest.json`: this spell, plus `"format": 1`.
-- `icon.png`: 64x64 RGBA, drawing centered. Named by the spell's `icon_file`.
-- One PNG per animated **sheet**, named by a body's `sheet` (its looping
-  animation) or `burst_sheet` (its one-shot impact, played where it expires):
-  `{file, size, frames, fps, loop, scale}`.
-
-Every sheet follows the same convention, so the engine loads and plays them
-all the same way:
-
-- one horizontal strip of `frames` square frames of `size` x `size` pixels
-  (PNG `size * frames` x `size`), `size` a multiple of 8, RGBA, transparent;
-- the drawing centered in each frame: the engine anchors sheets on the body's
-  position; bolt sheets face right and are rotated to the body's direction;
-- 12 frames per second, at least 2 different frames;
-- drawn at `scale` screen pixels per sheet pixel (default 3, the art scale;
-  the forge asks PixelLab for twice the pixels and sets 1.5), never resized,
-  except a zone's looping sheet: stretched over the zone (`size * 2` wide),
-  so what burns is what is drawn.
-
-The forge enforces it (`server/sheet.py` normalizes what PixelLab draws and
-rejects still drawings); `python3 server/check_bundle.py file.spell` checks a
-bundle; the game drops a sheet that does not match its PNG and falls back to
-the body's pixel grids, which it turns into the same strip format.
-
-Art briefs: with the spell, write in English `icon_brief` on the spell and
-`look` (the moving body) and `burst` (its impact) on each body. PixelLab
-draws the first 2 bodies and the main body's impact from them.
-
-## Pixel art
-
-Everything is pixel art, scaled up without blur. A **pixel grid** is a list of
-strings of the same length, one per row, top to bottom: `.` is transparent,
-`0` to `7` is a color of the spell's `palette`. Draw with care: a clear
-silhouette, a dark outline or darker edge, highlights from the top-left,
-2 to 5 colors per sprite. Each body of the spell (including the ones of
-sub-casts) gets its own sprite matching what it is.
+The forge returns a `.spell` bundle, a zip holding `manifest.json`: this
+spell, plus `"format": 1`. Bundles forged when spells were pixel art also hold
+PNG sprite sheets and an icon, and their manifest pixel grids (`palette`,
+`icon`, `icon_file`, `sprite`, `particle`, `sheet`, `burst_sheet`): the game
+ignores them. `python3 server/check_bundle.py file.spell` checks a bundle.
 
 Screen size is 1280x720, an enemy has 20 HP at the start and a radius of 12.
 

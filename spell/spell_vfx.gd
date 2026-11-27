@@ -16,7 +16,7 @@ const MAX_LIGHTS := 16  # spell lights alive at once
 const MAX_BURSTS := 48  # one-shot bursts alive at once (impacts, hits)
 const LINGER := 1.0  # s: a vfx outlives its body this long, its particles fading
 const ARC_EVERY := 2  # frames between two redraws of a lightning arc's jags
-const TAIL := 0.07  # s: how far back in time a bolt's comet tail reaches
+const TAIL := 0.07  # s: how far back in time a bolt's comet tail reaches (times vfx.trail)
 const VIEW_DIR := Vector3(0.0, -0.866, -0.5)  # the camera's forward (View.PITCH 60): ribbons face it
 const BONE := Color(0.86, 0.82, 0.7)  # chips knocked off the undead by a hit
 
@@ -27,6 +27,10 @@ static var _cache := {}
 var body: SpellBody
 var color: Color
 var hot: Color  # the white-hot heart of the color
+var tint: Color  # what trails and particles fade to: the spell's vfx.color2, else its color
+var trail := 1.0  # the spell's vfx knobs (Spell._vfx): trail strength,
+var bits := 1.0  # element particles amount,
+var glow := 1.0  # glow size and light
 var element: String
 var shape: String
 var size := 0.1  # m: the body's radius
@@ -64,6 +68,11 @@ func _ready() -> void:
 		return
 	color = body.color
 	hot = color.lerp(Color.WHITE, 0.65)
+	var v: Dictionary = body.spell.get("vfx", {})
+	tint = Color.html(v.color2) if v.get("color2", "") else color
+	trail = v.get("trail", 1.0)
+	bits = v.get("particles", 1.0)
+	glow = v.get("glow", 1.0)
 	element = body.spell.get("element", "arcane")
 	shape = body.body.shape
 	size = maxf(body.body.size, 2.0) * View.PX
@@ -141,14 +150,15 @@ func _follow() -> void:
 ## A glowing core (white-hot heart, colored halo), a comet tail, a trail of
 ## particles and its element's flavour, a light while the pool allows.
 func _bolt() -> void:
-	_glow_quad(core, hot, 5.0, size * 3.0)
-	_glow_quad(core, color, 1.6, size * 7.5)
+	_glow_quad(core, hot, 5.0, size * 3.0 * sqrt(glow))
+	_glow_quad(core, color, 1.6, size * 7.5 * glow)
 	var fast: float = body.body.speed / 400.0
-	_add(_particles("dot", clampi(int(28 * fast), 16, 56), 0.3, _pm(hot, color,
-		{"vel": Vector2(0.0, 0.25), "scale": Vector2(size * 2.2, size * 3.2), "radius": size * 0.3})))
+	if trail > 0.0:
+		_add(_particles("dot", clampi(int(28 * fast * trail), 8, 80), 0.3 * sqrt(trail), _pm(hot, tint,
+			{"vel": Vector2(0.0, 0.25), "scale": Vector2(size * 2.2, size * 3.2), "radius": size * 0.3})))
 	if body.depth == 0:  # sub-casts come in numbers (radial bursts...): core, tail and trail only
 		_flavour(size * 0.5, 1.0, false)
-	light = _light(self, color, maxf(2.5, size * 14.0), 1.6)
+	light = _light(self, color, maxf(2.5, size * 14.0) * sqrt(glow), 1.6 * glow)
 	if body.depth == 0:  # the cast's flash at the staff
 		SpellVfx.burst(body.get_parent(), View.at(body.origin, H), color, element, 0.6, false)
 
@@ -165,7 +175,7 @@ func _zone() -> void:
 	core.add_child(disc)
 	_flavour(r, clampf(r * r * 3.0, 0.3, 3.0), true)
 	if r > 0.8:
-		light = _light(self, color, r * 2.5, 1.2)
+		light = _light(self, color, r * 2.5, 1.2 * glow)
 		if light:
 			light.position.y = 0.8
 
@@ -265,6 +275,9 @@ func _cone_mats() -> void:
 ## and a toxic haze; arcane sparkles; physical dust. `rate` scales the
 ## amounts (a big zone), `disc`: emitted over a ground disc, rising.
 func _flavour(r: float, rate: float, disc: bool) -> void:
+	rate *= bits
+	if rate <= 0.0:  # vfx.particles 0: a clean look, core and trail only
+		return
 	var n := func(x: int) -> int: return clampi(int(x * rate), 2, 64)
 	var at := {"ring": r} if disc else {"radius": r}
 	var s := size if not disc else clampf(r * 0.35, 0.12, 0.45)
@@ -310,23 +323,24 @@ func _flavour(r: float, rate: float, disc: bool) -> void:
 
 ## A bolt's comet tail: its last positions as a ribbon thinning out behind it.
 func _draw_tail() -> void:
-	while tail.size() > 2 and _clock - tail_t[-2] > TAIL:
+	var span := TAIL * trail
+	while tail.size() > 2 and _clock - tail_t[-2] > span:
 		tail.resize(tail.size() - 1)
 		tail_t.resize(tail.size())
 	var old := _clock - tail_t[-1]
-	if tail.size() > 1 and old > TAIL:  # its end cut at exactly TAIL ago, whatever the frame rate
+	if tail.size() > 1 and old > span:  # its end cut at exactly `span` ago, whatever the frame rate
 		var young := _clock - tail_t[-2]
-		tail[-1] = tail[-2].lerp(tail[-1], clampf((TAIL - young) / maxf(old - young, 1e-4), 0.0, 1.0))
-		tail_t[-1] = _clock - TAIL
-		if young >= TAIL:
+		tail[-1] = tail[-2].lerp(tail[-1], clampf((span - young) / maxf(old - young, 1e-4), 0.0, 1.0))
+		tail_t[-1] = _clock - span
+		if young >= span:
 			tail.resize(1)
 			tail_t.resize(1)
 	ribbons.clear_surfaces()
 	if tail.size() < 2:
 		return
-	var w := size * 1.7 * core.scale.x
+	var w := size * 1.7 * core.scale.x * minf(trail, 1.5)
 	ribbons.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	_strip(tail, w, Color(color, 0.35))
+	_strip(tail, w, Color(tint, 0.35))
 	_strip(tail, w * 0.35, Color(hot, 0.5))
 	ribbons.surface_end()
 	if element == "lightning" and not jags.is_empty():

@@ -50,9 +50,8 @@
 - Le sort est lié au compte, stocké en local, jouable hors ligne.
 
 ### Art des sorts
-- Claude écrit le sort et des **fiches artistiques** (`icon_brief`, et par projectile `look` et `burst`).
-- **PixelLab** dessine : VFX animé du projectile (2 premiers projectiles du sort), impact du projectile principal, icône. 2 à 4 générations par sort.
-- Repli : les grilles de pixels écrites par Claude, si PixelLab échoue ou n'a plus de crédits.
+- ~~Claude écrit des fiches artistiques (`icon_brief`, `look`, `burst`)~~.
+- ~~PixelLab dessine le projectile, l'impact et l'icône~~ (tâche #521) : le jeu est en 3D, l'aspect et l'icône d'un sort sont construits à partir de ses données (`spell/spell_vfx.gd`, `spell/spell_icon.gd`) ; Claude n'écrit que le sort, bloc `vfx` compris.
 - **Classement** : local pour l'instant. En ligne plus tard : le serveur signera chaque sort, un score ne sera accepté qu'avec des sorts signés.
 
 ## Direction artistique

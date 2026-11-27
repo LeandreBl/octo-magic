@@ -1,4 +1,3 @@
-import functools
 import io
 import json
 import unittest
@@ -111,14 +110,9 @@ class ForgeTest(unittest.TestCase):
         import tempfile
         steps = []
         with tempfile.TemporaryDirectory() as d, mock.patch.object(forge, "CACHE", forge.Path(d)), \
-                mock.patch.object(forge, "forge", lambda s, w, lang="en": {**BundleTest.SPELL, "words": w}), \
-                mock.patch.object(forge, "bundle", functools.partial(forge.bundle, draw=FakeArt())), \
-                mock.patch.object(forge.art, "token", return_value="t"):
+                mock.patch.object(forge, "forge", lambda s, w, lang="en": {**BundleTest.SPELL, "words": w}):
             forge.forge_bundle({"name": "x"}, ["ignis"], progress=steps.append)
-            self.assertEqual(steps[0], forge.MODEL_STEP)  # the model answered
-            self.assertEqual(len(steps), 1 + 4 + 1)  # then each drawing (2 bodies, burst, icon), then the zip
-            self.assertEqual(steps, sorted(steps))
-            self.assertEqual(steps[-1], 1.0)
+            self.assertEqual(steps, [forge.MODEL_STEP, 1.0])  # the model answered, then the zip
             steps.clear()
             forge.forge_bundle({"name": "x"}, ["ignis"], progress=steps.append)
             self.assertEqual(steps, [1.0])  # cached: no step but the end
@@ -132,8 +126,7 @@ class ForgeTest(unittest.TestCase):
             return {"name": f"n{len(calls)}", "words": [*spell.get("words", []), *words[:1]], "origin": forge.origin(spell)}
 
         with tempfile.TemporaryDirectory() as d, mock.patch.object(forge, "CACHE", forge.Path(d)), \
-                mock.patch.object(forge, "forge", fake_forge), \
-                mock.patch.object(forge.art, "token", return_value=None):
+                mock.patch.object(forge, "forge", fake_forge):
             first = forge.forge_bundle({"name": "Lightning"}, ["ignis", "blah"])
             self.assertEqual(first[1], 1)  # blah cancelled
             self.assertEqual(forge.forge_bundle({"name": "Lightning"}, ["Ignis", "blah"]), first)
@@ -182,21 +175,6 @@ def grid_png(frames=4, still=False):
     return sheet.write_png(20, 10 * rows, px), {"w": 10, "h": 10, "frames": frames, "fps": 24, "cols": cols}
 
 
-class FakeArt:
-    def __init__(self, fail=(), still=()):
-        self.fail, self.still, self.calls = fail, still, []
-
-    def vfx(self, description, name):
-        self.calls.append(name)
-        if name in self.fail:
-            raise RuntimeError("no credits")
-        return grid_png(still=name in self.still)
-
-    def icon(self, description, size=32):
-        self.calls.append("icon")
-        return grid_png(1)[0]
-
-
 class BundleTest(unittest.TestCase):
     SPELL = {"name": "x", "emit": {"body": {"shape": "bolt", "look": "red orb", "on_expire": [
         {"type": "cast", "emit": {"body": {"shape": "zone", "on_tick": [
@@ -206,21 +184,14 @@ class BundleTest(unittest.TestCase):
         z = zipfile.ZipFile(io.BytesIO(data))
         return z, json.loads(z.read("manifest.json"))
 
-    def test_bundle_has_sheets_for_the_first_bodies(self):
-        fake = FakeArt(fail={"burst0"})
-        with mock.patch.object(forge.art, "token", return_value="t"):
-            z, m = self.open(forge.bundle(json.loads(json.dumps(self.SPELL)), fake))
-        self.assertEqual(sorted(fake.calls), ["body0", "body1", "burst0", "icon"])
-        self.assertEqual(m["icon_file"], "icon.png")
-        body = m["emit"]["body"]
-        # 4 frames at 24 fps -> 2 frames at 12 fps; drawing 4 px wide -> 8 px square frames
-        self.assertEqual(body["sheet"], {"file": "body0.png", "size": 8, "frames": 2, "fps": 12, "loop": True, "scale": 1.5})
-        self.assertNotIn("burst_sheet", body)  # failed drawing skipped
-        self.assertEqual(sheet.read_png(z.read("body1.png"))[:2], (16, 8))
-        self.assertEqual(sheet.read_png(z.read("icon.png"))[:2], (64, 64))
+    def test_bundle_is_the_manifest_without_pixel_art(self):
+        old = {**self.SPELL, "palette": ["#ff0000"], "icon_file": "icon.png", "vfx": {"trail": 2}}
+        z, m = self.open(forge.bundle(json.loads(json.dumps(old))))
+        self.assertEqual(z.namelist(), ["manifest.json"])
         self.assertEqual(m["format"], 1)
-        deepest = body["on_expire"][0]["emit"]["body"]["on_tick"][0]["emit"]["body"]
-        self.assertNotIn("sheet", deepest)  # past ART_BODIES: pixel grids
+        self.assertEqual(m["vfx"], {"trail": 2})
+        self.assertNotIn("palette", m)
+        self.assertNotIn("look", m["emit"]["body"])  # the old art briefs too
 
     def test_opaque_floor_cut_out(self):
         png, meta = grid_png()
@@ -233,28 +204,15 @@ class BundleTest(unittest.TestCase):
         self.assertEqual(m["size"], 8)  # cropped to the dot's path, as without floor
         self.assertEqual({bytes(px[i:i + 4]) for i in range(0, len(px), 4) if px[i + 3]}, {b"\xff\x00\x00\xff"})
 
-    def test_still_drawing_rejected(self):
-        with mock.patch.object(forge.art, "token", return_value="t"):
-            z, m = self.open(forge.bundle(json.loads(json.dumps(self.SPELL)), FakeArt(still={"body0"})))
-        self.assertNotIn("sheet", m["emit"]["body"])
-
     def test_bundles_pass_the_checker(self):
-        with mock.patch.object(forge.art, "token", return_value="t"):
-            data = forge.bundle(json.loads(json.dumps(self.SPELL)), FakeArt())
+        data = forge.bundle(json.loads(json.dumps(self.SPELL)))
         self.assertEqual(check_bundle.check(data), [])
-        broken = io.BytesIO()
-        with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(broken, "w") as dst:
-            m = json.loads(src.read("manifest.json"))
-            m["emit"]["body"]["sheet"]["frames"] = 3
-            dst.writestr("manifest.json", json.dumps(m))
-        errors = check_bundle.check(broken.getvalue())
-        self.assertTrue(any("body0.png" in e and "missing" in e for e in errors), errors)
-
-    def test_no_token_no_art(self):
-        with mock.patch.object(forge.art, "token", return_value=""):
-            z, m = self.open(forge.bundle({"name": "x"}, FakeArt()))
-        self.assertEqual(z.namelist(), ["manifest.json"])
-
+        old = io.BytesIO()
+        with zipfile.ZipFile(old, "w") as z:
+            z.writestr("manifest.json", json.dumps({**self.SPELL, "format": 1, "icon_file": "icon.png"}))
+            z.writestr("icon.png", b"")
+        errors = check_bundle.check(old.getvalue())
+        self.assertTrue(any("icon_file" in e for e in errors) and any("icon.png: unused" in e for e in errors), errors)
 
 if __name__ == "__main__":
     unittest.main()

@@ -81,7 +81,7 @@ static func _release(s: AudioStream, node: Node2D, depth: int, db: float) -> voi
 
 
 ## A continuous body's recorded sound, looped; null if none (or missing: coop
-## peers lack a forged bundle, like its sheets).
+## peers lack a forged bundle).
 ## A forged spell (bundle in user://, no `sound`) takes the recording of the
 ## base spell with its element and shape: a forged Fulmen still crackles.
 static func _recorded(spell: Dictionary, body: Dictionary) -> AudioStream:

@@ -15,9 +15,9 @@ order) gives back the same bundle, from FORGE_CACHE, for every player. Every
 job, cached or not, answers after 30 to 40 s at the earliest: a hit must not
 look instant.
 
-A bundle is a zip: manifest.json (the spell) + the PNG sprite sheets PixelLab
-drew for it (see server/art.py). The game sanitizes and prices whatever comes
-back; this server only asks.
+A bundle is a zip holding manifest.json (the spell). The game draws every
+spell from its data (spell/spell_vfx.gd: element, color, shapes, the `vfx`
+knobs), sanitizes and prices whatever comes back; this server only asks.
 """
 
 import hashlib
@@ -31,30 +31,24 @@ import threading
 import time
 import uuid
 import zipfile
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-
-import art
-import sheet
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL = os.environ.get("FORGE_MODEL", "claude-haiku-5-5")
 PORT = int(os.environ.get("FORGE_PORT", "8765"))
 MAX_BODY = 64 * 1024
 BUNDLE_FORMAT = 1  # docs/spells.md, "Bundle format"
-ART_BODIES = int(os.environ.get("FORGE_ART_BODIES", "2"))  # PixelLab credits per spell
-# Forged art is asked twice as big as the hand-made sheets (drawn at 3 screen px
-# per art pixel) and drawn at half their scale: same size on screen, 4x the pixels.
-ART_SCALE = 1.5
 WORD_RE = re.compile(r"^[^\W\d_]+(?:['\-][^\W\d_]+)*$")  # letters, inner ' or -
 WORD_SEP = re.compile(r"[\s,;+/|]+")  # what the player may put between words
 MAX_WORDS = 8
 MAX_REASON = 120
 CACHE = Path(os.environ.get("FORGE_CACHE", ROOT / "server/cache"))  # forged bundles, by combination
 WAIT = (30.0, 40.0)  # seconds, the least a job takes
-MODEL_STEP = 0.2  # progress once the model answered; the drawings fill the rest
+MODEL_STEP = 0.9  # progress once the model answered; the zip is the rest
+# Pixel art keys of the spells from before the 3D look: dropped from what comes back.
+OLD_ART = ("palette", "icon", "icon_file", "icon_brief", "sprite", "particle", "sheet", "burst_sheet", "look", "burst")
 
 SYSTEM = f"""You are the spell forge of a top-down roguelike. The player wrote words
 on blank scrolls, one word per scroll. Rewrite their current spell so that each
@@ -70,18 +64,14 @@ A word is read through the spell it is written on, never on its own: it bends
 the spell's own nature (element, color, damage, statuses) into a new form or
 behaviour, it does not summon the thing it names. On a fireball, "murus" (wall)
 makes a wall of fire (a line of burning zones that hurts what crosses it, in
-the fire palette), not a stone wall; "glacies" on a lightning bolt makes a
+the fire colors), not a stone wall; "glacies" on a lightning bolt makes a
 freezing bolt, still lightning. Keep the element unless the word itself is an
 element, and keep the spell harming enemies through its effects.
 Do not try to make it overpowered: the engine prices power in mana anyway.
-Redraw the pixel art (palette, icon, every body's sprite and particle) so it
-shows the transformation: the evolved spell must look new, but related.
-
-Also write, in English, short art briefs for a pixel art effects artist:
-`icon_brief` on the spell (the spell's icon, an object or symbol), and on each
-body `look` (what the moving body looks like: shapes, colors, motion details)
-and `burst` (its impact / dissipation effect). Keep the pixel grids too: they
-are the fallback when the artist is unavailable.
+The game draws the spell in 3D from its data alone (element, color, each
+body's shape, size and motion, and the optional `vfx` block): make the look
+show the transformation through them, new but related (a new color or second
+color, a longer trail, a stronger glow...). There is no art to draw.
 
 Scrolls only take dead languages: Latin, Ancient Greek (in Greek or Latin
 letters), Old Norse, Sanskrit, Old English, Akkadian... A word that is not a
@@ -327,7 +317,7 @@ def remember(path: Path, data: bytes) -> bytes:
 def forge_bundle(spell: dict, words: list[str], lang: str = "en", progress=lambda p: None) -> tuple[bytes, int]:
     """The bundle for `words` on `spell` and how many words it applied:
     from the cache when that combination was forged before. `progress(0..1)`
-    follows the real steps: the model answered, each drawing, the zip."""
+    follows the real steps: the model answered, the zip."""
     asked = cache_path(spell, words)
     if asked.exists():
         data = asked.read_bytes()
@@ -335,7 +325,7 @@ def forge_bundle(spell: dict, words: list[str], lang: str = "en", progress=lambd
         new = forge(spell, words, lang=lang)
         progress(MODEL_STEP)
         # what was kept first (it may be known without the cancelled words), then what was asked
-        data = remember(cache_path(spell, new["words"][len(old_words(spell)):]), bundle(new, progress=lambda f: progress(MODEL_STEP + (1 - MODEL_STEP) * f)))
+        data = remember(cache_path(spell, new["words"][len(old_words(spell)):]), bundle(new))
         data = remember(asked, data)
     progress(1.0)
     with zipfile.ZipFile(io.BytesIO(data)) as z:
@@ -356,49 +346,15 @@ def bodies(emit, out=None) -> list:
     return out
 
 
-def bundle(spell: dict, draw=art, progress=lambda f: None) -> bytes:
-    """Draw the spell's art with PixelLab and zip it with the spell.
-    A failed drawing is skipped: the game falls back to the pixel grids."""
-    spell.pop("icon_file", None)  # stale refs copied from the previous bundle
+def bundle(spell: dict) -> bytes:
+    """Zip the spell as a bundle, without the pixel art keys of older spells."""
     spell.pop("bundle", None)
-    for b in bodies(spell.get("emit")):
-        b.pop("sheet", None)
-        b.pop("burst_sheet", None)
-    tasks = {}  # file name -> (body or None, key, callable)
-    if art.token():
-        for i, b in enumerate(bodies(spell.get("emit"))[:ART_BODIES]):
-            look = str(b.get("look") or spell.get("description") or "magic projectile")
-            if b.get("shape") == "zone":
-                look += (". Seen from above, a magic area effect, seamless loop, fits within 128x128 pixels."
-                         " Only the effect itself on a transparent background: no ground, no floor, no backdrop.")
-            else:
-                look += (". Top-down game projectile flying to the right, seamless loop, centered,"
-                         " fits within 48x48 pixels.")
-            tasks[f"body{i}.png"] = (b, "sheet", lambda d=look, n=f"body{i}": sheet.normalize(*draw.vfx(d, n), loop=True))
-            if i == 0:
-                burst = str(b.get("burst") or "small magic impact burst") + \
-                    ". Seen from above, one-shot burst, short, centered, fits within 96x96 pixels."
-                tasks["burst0.png"] = (b, "burst_sheet", lambda d=burst: sheet.normalize(*draw.vfx(d, "burst0"), loop=False))
-        brief = str(spell.get("icon_brief") or spell.get("name")) + ", fantasy spell icon"
-        tasks["icon.png"] = (None, "icon_file", lambda d=brief: (sheet.normalize_icon(draw.icon(d, sheet.ICON)), None))
+    for d in [spell] + bodies(spell.get("emit")):
+        for key in OLD_ART:
+            d.pop(key, None)
+    spell["format"] = BUNDLE_FORMAT
     out = io.BytesIO()
-    with zipfile.ZipFile(out, "w") as z, ThreadPoolExecutor(4) as pool:
-        futures = {pool.submit(fn): name for name, (_, _, fn) in tasks.items()}
-        for n, fut in enumerate(as_completed(futures), 1):
-            progress(0.95 * n / len(futures))  # the last 5%: the zip
-            name = futures[fut]
-            body, key, _ = tasks[name]
-            try:
-                png, meta = fut.result()
-            except Exception as e:  # out of credits, timeout...
-                print(f"art {name} failed: {e!r}", flush=True)
-                continue
-            z.writestr(name, png)
-            if body is None:
-                spell[key] = name
-            else:
-                body[key] = {"file": name, **meta, "scale": ART_SCALE}
-        spell["format"] = BUNDLE_FORMAT
+    with zipfile.ZipFile(out, "w") as z:
         z.writestr("manifest.json", json.dumps(spell, ensure_ascii=False, indent=1))
     return out.getvalue()
 
@@ -495,6 +451,5 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     # ponytail: no accounts, rate limit or wait timer yet; add with the real
     # backend (Supabase) before exposing this publicly.
-    print(f"forge on :{PORT} with {MODEL} via", "API" if os.environ.get("ANTHROPIC_API_KEY") else "claude CLI",
-          "+ PixelLab" if art.token() else "(no PixelLab token: pixel grids only)")
+    print(f"forge on :{PORT} with {MODEL} via", "API" if os.environ.get("ANTHROPIC_API_KEY") else "claude CLI")
     ThreadingHTTPServer(("", PORT), Handler).serve_forever()

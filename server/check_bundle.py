@@ -9,7 +9,6 @@ import sys
 import zipfile
 
 import forge
-import sheet
 
 
 def check(data: bytes) -> list[str]:
@@ -21,25 +20,9 @@ def check(data: bytes) -> list[str]:
     errors = []
     if spell.get("format") != forge.BUNDLE_FORMAT:
         errors.append(f"format {spell.get('format')} != {forge.BUNDLE_FORMAT}")
-    files = set(z.namelist())
-    icon = spell.get("icon_file")
-    if icon:
-        if icon not in files:
-            errors.append(f"{icon}: missing")
-        elif sheet.read_png(z.read(icon))[:2] != (sheet.ICON, sheet.ICON):
-            errors.append(f"{icon}: not {sheet.ICON}x{sheet.ICON}")
-    for i, body in enumerate(forge.bodies(spell.get("emit"))):
-        for key, loop in (("sheet", True), ("burst_sheet", False)):
-            meta = body.get(key)
-            if not meta:
-                continue
-            name = meta.get("file", "?")
-            if name not in files:
-                errors.append(f"body {i} {key} {name}: missing")
-                continue
-            if meta.get("loop") is not loop:
-                errors.append(f"body {i} {key} {name}: loop should be {loop}")
-            errors += [f"body {i} {key} {name}: {e}" for e in sheet.check(z.read(name), meta)]
+    for d in [spell] + forge.bodies(spell.get("emit")):
+        errors += [f"{key}: pixel art, no longer drawn" for key in forge.OLD_ART if key in d]
+    errors += [f"{name}: unused file" for name in z.namelist() if name != "manifest.json"]
     return errors
 
 

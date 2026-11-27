@@ -181,7 +181,7 @@ func apply(d: Dictionary) -> void:
 	for f in _arr(d.get("forged")):
 		if f is Dictionary and str(f.get("slot")) in Spell.SLOTS:
 			var file := str(f.get("file", ""))
-			var s := SpellArt.load_bundle(file) if file.begins_with("user://") else {}
+			var s := Spell.load_bundle(file) if file.begins_with("user://") else {}
 			forged.append({"id": str(f.get("id")), "slot": f.slot, "file": file, "base": str(f.get("base", "")),
 				"spell": s if not s.is_empty() else Spell.sanitize(f.get("spell"))})
 	for id in _dict(d.get("augments")):

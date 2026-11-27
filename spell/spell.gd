@@ -14,7 +14,6 @@ const SHAPES := ["bolt", "zone", "beam", "cone"]
 const MOTIONS := ["homing", "wave", "accelerate", "boomerang", "orbit"]
 const STATUSES := ["burn", "poison", "slow", "freeze", "stun"]
 const EFFECTS := ["damage", "status", "knockback", "heal", "cast"]
-const PIXELS := ".01234567"  # sprite grid chars: transparent, palette index
 
 ## The starting spell is the first example (spell/examples.json).
 static func base() -> Dictionary:
@@ -50,9 +49,7 @@ static func sanitize(d: Variant) -> Dictionary:
 		"mana_mult": _num(s.get("mana_mult"), 1.0, 1.0, 3.0),  # hand-tuned surcharge on the priced cost
 		"words": words.slice(0, 20),
 		"origin": str(s.get("origin", "")).substr(0, 40),
-		"palette": _palette(s.get("palette")),
-		"icon": _grid(s.get("icon"), 24),
-		"icon_file": _file(s.get("icon_file")),
+		"vfx": _vfx(s.get("vfx")),
 		"bundle": str(s.get("bundle", "")).substr(0, 64),
 		"emit": _emit(s.get("emit"), 0),
 	}
@@ -91,10 +88,6 @@ static func _body(d: Variant, depth: int) -> Dictionary:
 		"on_expire": _effects(b.get("on_expire"), depth),
 		"tick_interval": _num(b.get("tick_interval"), 0.5, 0.1, 5.0),
 		"on_tick": _effects(b.get("on_tick"), depth),
-		"sprite": _frames(b.get("sprite")),
-		"particle": _grid(b.get("particle"), 8),
-		"sheet": _sheet(b.get("sheet")),
-		"burst_sheet": _sheet(b.get("burst_sheet")),
 		"sound": _file(b.get("sound"), "ogg"),
 	}
 
@@ -122,59 +115,37 @@ static func _effects(d: Variant, depth: int) -> Array:
 	return out
 
 
-## A PNG (or `ext`) of the spell's bundle. Plain names only: no paths.
-static func _file(v: Variant, ext := "png") -> String:
+## A file (`ext`: ogg) of the spell's bundle. Plain names only: no paths.
+static func _file(v: Variant, ext: String) -> String:
 	var s := str(v) if v is String else ""
 	var re := RegEx.create_from_string("^[a-z0-9_]{1,32}\\." + ext + "$")
 	return s if re.search(s) else ""
 
 
-## An animated sprite sheet of the bundle (docs/spells.md, "Bundle format"):
-## one strip of `frames` square frames of `size` px, drawing centered,
-## `scale` screen px per sheet pixel.
-static func _sheet(v: Variant) -> Dictionary:
+## The look's knobs (docs/spells.md, "VFX"), read by SpellVfx: a second
+## color the particles fade to, and how strong the trail, the element's
+## particles and the glow are. Absent: the defaults, the look from the
+## element and color alone.
+static func _vfx(v: Variant) -> Dictionary:
 	var d: Dictionary = v if v is Dictionary else {}
-	var file := _file(d.get("file"))
-	if file.is_empty():
-		return {}
 	return {
-		"file": file,
-		"size": int(_num(d.get("size"), 16, 8, 256)),
-		"frames": int(_num(d.get("frames"), 1, 1, 64)),
-		"fps": int(_num(d.get("fps"), 12, 1, 60)),
-		"loop": d.get("loop", true) == true,
-		"scale": _num(d.get("scale"), SpellArt.PIXEL, 1.0, SpellArt.PIXEL),
+		"color2": _color(d.get("color2")) if d.get("color2") is String and Color.html_is_valid(d.color2) else "",
+		"trail": _num(d.get("trail"), 1.0, 0.0, 2.0),
+		"particles": _num(d.get("particles"), 1.0, 0.0, 2.0),
+		"glow": _num(d.get("glow"), 1.0, 0.5, 2.0),
 	}
 
 
-static func _palette(v: Variant) -> Array:
-	var out: Array = []
-	for c in _arr(v).slice(0, 8):
-		out.append(_color(c))
-	return out
-
-
-static func _frames(v: Variant) -> Array:
-	var out: Array = []
-	for f in _arr(v).slice(0, 4):
-		var g := _grid(f, 16)
-		if not g.is_empty():
-			out.append(g)
-	return out
-
-
-## A pixel grid: rows of PIXELS chars, at most size x size. Bad chars become
-## transparent; an all-transparent grid is dropped (the engine draws a default).
-static func _grid(v: Variant, size: int) -> Array:
-	var rows: Array = []
-	var visible := false
-	for r in _arr(v).slice(0, size):
-		var row := ""
-		for ch in str(r).substr(0, size):
-			row += ch if ch in PIXELS else "."
-		visible = visible or row.replace(".", "") != ""
-		rows.append(row)
-	return rows if visible else []
+## A .spell bundle (a zip, docs/spells.md "Bundle format"): its manifest,
+## sanitized; {} if unreadable. Older bundles also carry PNG sprite sheets
+## and an icon, from when the spells were pixel art: ignored.
+static func load_bundle(path: String) -> Dictionary:
+	var zip := ZIPReader.new()
+	if zip.open(path) != OK:
+		return {}
+	var manifest: Variant = JSON.parse_string(zip.read_file("manifest.json").get_string_from_utf8())
+	zip.close()
+	return sanitize(manifest) if manifest is Dictionary else {}
 
 
 static func _arr(v: Variant) -> Array:

@@ -575,7 +575,7 @@ func _on_bundle(data: PackedByteArray, job: Dictionary, cancelled: int) -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_buffer(data)
 	f.close()
-	var s := SpellArt.load_bundle(path)
+	var s := Spell.load_bundle(path)
 	if s.is_empty():
 		Profile.blank_scrolls += job.words
 		Profile.save()
