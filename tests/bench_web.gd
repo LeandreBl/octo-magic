@@ -37,12 +37,17 @@ func _initialize() -> void:
 	var last := t0
 	var frames := 0
 	var t := 0.0
+	var nodes := 0
 	while Time.get_ticks_msec() - t0 < int(o.seconds) * 1000:
 		var dt := root.get_process_delta_time() if frames else 0.0
 		frames += 1
 		t += dt
 		if Time.get_ticks_msec() - t0 > 3000:  # past the loading screen
 			times.append(dt * 1000.0)
+			if dt > 0.05:  # a hitch: what is new on screen then (a shader compiled at its first draw?)
+				print("BENCH hitch %dms at %.1fs enemies=%d spells=%d new nodes=%d" % [dt * 1000.0, (Time.get_ticks_msec() - t0) / 1000.0,
+					get_nodes_in_group("enemies").size(), get_nodes_in_group("spells").size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT) - nodes])
+		nodes = Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
 		p.stats.armor = 1.0
 		p.hp = p.stats.hp
 		p.mana = p.stats.mana
