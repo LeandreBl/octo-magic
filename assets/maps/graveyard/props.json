@@ -1,5 +1,5 @@
 [
- {"kind": "chapel"},
+ {"kind": "castle"},
  {"kind": "crypt", "at": [197.1, 240.8], "size": [152.4, 88.9], "face": 69},
  {"kind": "dead_tree", "at": [70.6, 328.2], "size": 56.3},
  {"kind": "tomb", "at": [78.4, 363.0], "size": [31.9, 15.1], "turn": 5.5},

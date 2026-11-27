@@ -29,16 +29,6 @@
   "image": "2 of 3 (image --for-3d --count 3)",
   "faces": 8000
  },
- "crypt": {
-  "prompt": "a small gothic stone mausoleum crypt with a pointed slate roof, heavy iron door, two pillars, weathered moss, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
-  "image": "0 of 3 (image --for-3d --count 3)",
-  "faces": 6000
- },
- "chapel": {
-  "prompt": "a small gothic stone chapel with a steep dark slate roof, a bell tower with a spire, pointed arched stained windows glowing warm, a big wooden door, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
-  "image": "2 of 3 (image --for-3d --count 3)",
-  "faces": 10000
- },
  "cypress": {
   "prompt": "a slender tall dark green cypress tree, flame shaped dense foliage, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
   "image": "2 of 3 (image --for-3d --count 3)",
@@ -75,9 +65,9 @@
   "faces": 2000
  },
  "rotunda": {
-  "prompt": "a round classical stone temple rotunda: a stepped round plinth, a ring of eight columns, a dark slate dome topped with a small cross, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
-  "image": "1 of 3 (image --for-3d --count 3)",
-  "faces": 6000
+  "prompt": "a grand ornate gothic round temple: a ring of eight carved stone columns with pointed arches under a ribbed dark stone dome topped by a small lantern and a hooded angel statue, a glowing brazier shrine inside the middle, a stepped round stone base, weathered moss, single isolated object, centered, three-quarter front view from slightly above, plain white background, soft studio lighting, no shadow, hand-painted stylized fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "GPT image (Codex CLI), then Argile image-to-3d; glb_shrink --size 1024",
+  "faces": 10000
  },
  "slab": {
   "prompt": "a flat stone ledger tomb: a low rectangular stone box tomb with a carved lid, weathered, moss, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
@@ -113,5 +103,35 @@
   "prompt": "a straight section of old cemetery wall made of big grey stone blocks with flat capstones on top and moss, a long low wall seen from the front, single isolated object, centered, three-quarter front view from slightly above, plain white background, soft studio lighting, no shadow, hand-painted stylized fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
   "image": "GPT image (Codex CLI), then Argile image-to-3d",
   "faces": 2000
+ },
+ "castle_gatehouse": {
+  "prompt": "a grand dark gothic castle gatehouse: a tall pointed-arch gateway with heavy iron-studded wooden double doors and a half-raised spiked iron portcullis, warm firelight glowing inside the gate, flanked by two massive round towers with tall conical dark slate spires and iron finials, crenellated battlements between them, narrow arched windows glowing warm amber, tattered dark red banners hanging on the towers, no stairs, flat base, single isolated object, centered, three-quarter front view from slightly above, plain white background, soft studio lighting, no shadow, hand-painted stylized fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "GPT image (Codex CLI), then Argile image-to-3d; glb_shrink --size 1024",
+  "faces": 20000
+ },
+ "castle_tower": {
+  "prompt": "a tall massive round dark gothic castle tower: a steep pointed conical dark slate spire roof with an iron finial, a crenellated parapet on carved corbels below the roof, stone buttresses at its base, narrow arched windows glowing warm amber, one tattered dark red banner, flat base, single isolated object, centered, three-quarter front view from slightly above, plain white background, soft studio lighting, no shadow, hand-painted stylized fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "GPT image (Codex CLI), then Argile image-to-3d; glb_shrink --size 1024",
+  "faces": 12000
+ },
+ "castle_wall": {
+  "prompt": "a straight section of a dark gothic castle curtain wall: a tall wall of big dark grey stone blocks with crenellated battlements on top, two stone buttresses, arrow slits, moss and ivy at its foot, a long wall seen from the front, flat base, single isolated object, centered, three-quarter front view from slightly above, plain white background, soft studio lighting, no shadow, hand-painted stylized fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "GPT image (Codex CLI), then Argile image-to-3d; glb_shrink --size 1024",
+  "faces": 6000
+ },
+ "castle_keep": {
+  "prompt": "a huge dark gothic castle keep: a massive tall square donjon with four corner turrets topped by pointed slate spires, a taller central spire, steep dark slate roofs, many arched windows glowing warm amber, flying buttresses, dark red banners, flat base, single isolated object, centered, three-quarter front view from slightly above, plain white background, soft studio lighting, no shadow, hand-painted stylized fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "GPT image (Codex CLI), then Argile image-to-3d; glb_shrink --size 1024",
+  "faces": 20000
+ },
+ "mausoleum": {
+  "prompt": "a grand ornate gothic stone mausoleum: a pointed arch doorway with a heavy iron door and a faint green glow at its seams, tall crocketed pinnacles at the corners and a central spire topped by a stone cross, carved skulls and gargoyles, two hooded stone statues guarding the door, a steep dark slate roof, weathered moss, flat base, single isolated object, centered, three-quarter front view from slightly above, plain white background, soft studio lighting, no shadow, hand-painted stylized fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "GPT image (Codex CLI), then Argile image-to-3d; glb_shrink --size 1024",
+  "faces": 10000
+ },
+ "mausoleum2": {
+  "prompt": "a tall ornate gothic family crypt: a narrow stone chapel-like tomb with a big rose window above a heavy bronze door, flying buttresses, crocketed pinnacles, a weeping angel statue on the front gable, a steep dark slate roof, weathered moss and lichen, flat base, single isolated object, centered, three-quarter front view from slightly above, plain white background, soft studio lighting, no shadow, hand-painted stylized fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "GPT image (Codex CLI), then Argile image-to-3d; glb_shrink --size 1024",
+  "faces": 10000
  }
 }

@@ -23,13 +23,23 @@ const LAMP_GLASS := 0.8  # of its height: its lantern's middle
 const FENCE := 2.0  # m: an iron fence's sections, post to post
 const FENCE_HEIGHT := 1.3  # m
 const WALL_SECTION := 4.0  # m: the outer wall's stretches of stone
-const CHAPEL_SIZE := Vector3(22.0, 15.0, 13.0)  # m: wide, a bit squat, so it fills the notch
 const WOODS_CHUNK := 16.0  # m: the woods' squares, culled one by one
 const TREE_SPREAD := 1.7  # a tree's crown, times its trunk's polygon
 const WALL_HEIGHT := 2.4  # m
 const SEE_RADIUS := 2.4  # m around the mage, at its distance, where what is in front turns see-through
 const MIST := Color(0.42, 0.5, 0.68)
-const CHAPEL := Rect2(470, 0, 600, 312)  # picture px: the wall's notch at the top, where the chapel stands
+const CASTLE := Rect2(470, 0, 600, 312)  # picture px: the wall's notch at the top, where the castle's gate stands
+const GATEHOUSE_HEIGHT := 11.0  # m: its spires' tips just in view from the stairs
+## The castle's ramparts along the top walls, out of the notch: their towers'
+## spots (picture px), a curtain wall between each two, a few meters beyond the
+## graveyard's wall.
+const RAMPARTS := [
+	[[520, 10], [399, 36], [255, 60], [109, 98], [-90, 130]],
+	[[1021, 12], [1169, 64], [1399, 110], [1626, 150]],
+]
+const CASTLE_BACK := 330.0  # world px: no woods above this line, the castle's ground (ramparts, keep)
+const WINDOWS := 3.0  # the castle's painted windows, their glow (emission of the warm bright texels)
+const STONE := Color(1.5, 1.5, 1.6)  # the castle's dark painted stone and slate, lifted so it reads at night
 const PILLAR_EVERY := 7.0  # m along the wall
 const MAGES_LIT := 8
 const MAGE_LIGHT := Color(0.6, 0.7, 1.0)
@@ -115,8 +125,8 @@ static func mesh(path: String) -> Mesh:
 
 ## The see-through material of a texture (the packs' atlases) or a plain
 ## color (null: built in code, a stone grain added), shared by every prop of it.
-static func material(tex: Texture2D, tint := Color.WHITE, sway := 0.0, two_sided := false) -> ShaderMaterial:
-	var key := [tex, tint, sway, two_sided]
+static func material(tex: Texture2D, tint := Color.WHITE, sway := 0.0, two_sided := false, windows := 0.0) -> ShaderMaterial:
+	var key := [tex, tint, sway, two_sided, windows]
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = _PROP_TWO_SIDED if two_sided else _PROP
@@ -125,17 +135,18 @@ static func material(tex: Texture2D, tint := Color.WHITE, sway := 0.0, two_sided
 		m.set_shader_parameter("tint", tint)
 		m.set_shader_parameter("grain", 0.0 if tex else 0.35)
 		m.set_shader_parameter("sway", sway)
+		m.set_shader_parameter("windows", windows)
 		m.set_shader_parameter("radius", SEE_RADIUS * (2.6 if sway > 0.0 else 1.0))  # trees clear a wider way: their limbs slash across the view
 		_mats[key] = m
 	return _mats[key]
 
 
 ## An Argile model (ARGILE/<name>.glb) at a world point (see place()).
-func model(name: String, pos: Vector3, turn: float, size: Vector3, tint := Color.WHITE, sway := 0.0) -> MeshInstance3D:
+func model(name: String, pos: Vector3, turn: float, size: Vector3, tint := Color.WHITE, sway := 0.0, windows := 0.0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh(ARGILE + name + ".glb")
 	var src := mi.mesh.surface_get_material(0)
-	mi.material_override = material(src.albedo_texture if src is BaseMaterial3D else null, tint, sway, name in TWO_SIDED)
+	mi.material_override = material(src.albedo_texture if src is BaseMaterial3D else null, tint, sway, name in TWO_SIDED, windows)
 	mi.transform = place(name, pos, turn, size)
 	add_child(mi)
 	return mi
@@ -178,11 +189,11 @@ static func box(size: Vector3) -> BoxMesh:
 
 ## A row of a model from a to b (world), in sections of about `section` m,
 ## each `h` m high and `d` m deep.
-func row(name: String, a: Vector3, b: Vector3, section: float, h: float, d: float) -> void:
+func row(name: String, a: Vector3, b: Vector3, section: float, h: float, d: float, tint := Color.WHITE) -> void:
 	var n := maxi(1, roundi(a.distance_to(b) / section))
 	var w := a.distance_to(b) / n
 	for k in n:
-		model(name, a.lerp(b, (k + 0.5) / n), -atan2(b.z - a.z, b.x - a.x), Vector3(w, h, d))
+		model(name, a.lerp(b, (k + 0.5) / n), -atan2(b.z - a.z, b.x - a.x), Vector3(w, h, d), tint)
 
 
 ## A lit lantern centered at a world point: its flickering light, a halo, a
@@ -297,9 +308,9 @@ func _lantern(e: Dictionary) -> void:
 	light(at(e.at, h + 0.3), not e.get("post", false))
 
 
-## A mausoleum on its polygon, its door toward face.
+## A gothic mausoleum on its polygon (one of two), its door toward face.
 func _crypt(e: Dictionary) -> void:
-	model("crypt", at(e.at), facing(e.face), Vector3(minf(e.size[0], e.size[1]) * M, 0, 0))
+	model(["mausoleum", "mausoleum2"][absi(hash(e.at)) % 2], at(e.at), facing(e.face), Vector3(minf(e.size[0], e.size[1]) * M, 0, 0))
 
 
 ## The angel in the middle on her pedestal, a flower bed around.
@@ -315,27 +326,28 @@ func _angel(e: Dictionary) -> void:
 	model("angel", c, facing(90.0), Vector3(w, 0, e.size[1] * M))
 
 
-## The round temple: columns under a dome, its shrine lit inside (a lantern).
+## The round temple: gothic columns under a dome, an angel on top, its
+## brazier and the dome's lantern glowing (its light: a lantern of props.json).
 func _rotunda(e: Dictionary) -> void:
-	model("rotunda", at(e.at), facing(90.0), Vector3(e.size * M * 2.0, 0, 0))
+	model("rotunda", at(e.at), facing(90.0), Vector3(e.size * M * 2.0, 0, 0), Color(1.3, 1.3, 1.4), 0.0, WINDOWS)
 
 
 # --- the rest of the world ---------------------------------------------------
 
 ## The outer wall on the out-of-bounds polygon's inner edges: stone, with
 ## pillars at its corners and every few meters; an iron fence along the
-## bottom, the gate in its middle. The chapel stands in the notch at the top.
+## bottom, the gate in its middle. The castle stands in the notch at the top.
 func _wall() -> void:
 	var ring := _ring()
 	var inside := Rect2(Vector2.ZERO, Arena.RECT.size).grow(-2.0)
-	var chapel := Rect2(CHAPEL.position * Arena.SCALE, CHAPEL.size * Arena.SCALE)
+	var castle := Rect2(CASTLE.position * Arena.SCALE, CASTLE.size * Arena.SCALE)
 	var bottom := Arena.RECT.size.y * 0.85
 	var gate := Arena.RECT.size.x / 2.0
 	var pillars: Array[Vector2] = []
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
-		if not (inside.has_point(a) and inside.has_point(b)) or a.distance_to(b) < 4.0 or (chapel.has_point(a) and chapel.has_point(b)):
+		if not (inside.has_point(a) and inside.has_point(b)) or a.distance_to(b) < 4.0 or (castle.has_point(a) and castle.has_point(b)):
 			continue
 		var n := (b - a).orthogonal().normalized()
 		if not Geometry2D.is_point_in_polygon((a + b) / 2.0 + n * 6.0, ring):
@@ -366,21 +378,53 @@ func pillar(p: Vector3, turn: float) -> void:
 	model("pillar", p, turn, Vector3(1.0, WALL_HEIGHT + 1.2, 1.0))
 
 
-## The chapel in the wall's notch at the top: a stone terrace on the notch's
-## exact shape, the chapel behind it, its door at the top of the stairs.
-func _chapel(_e: Dictionary) -> void:
-	var rect := PackedVector2Array([CHAPEL.position, Vector2(CHAPEL.end.x, CHAPEL.position.y), CHAPEL.end, Vector2(CHAPEL.position.x, CHAPEL.end.y)])
+## The castle: its gatehouse in the wall's notch at the top, the gate at the
+## top of the stairs; towers at the notch's corners, curtain walls between;
+## the keep behind; ramparts and towers along the top walls (RAMPARTS). It
+## stands on solid ground only (the notch, beyond the wall): nothing plays.
+func _castle(_e: Dictionary) -> void:
+	var rect := PackedVector2Array([CASTLE.position, Vector2(CASTLE.end.x, CASTLE.position.y), CASTLE.end, Vector2(CASTLE.position.x, CASTLE.end.y)])
 	for k in rect.size():
 		rect[k] *= Arena.SCALE
 	for poly in Geometry2D.intersect_polygons(_ring(), rect):
 		var terrace := MeshInstance3D.new()
 		terrace.mesh = extrude(poly, 0.6)
-		terrace.material_override = material(null, Color(0.34, 0.34, 0.38))
+		terrace.material_override = material(null, Color(0.3, 0.3, 0.34))
 		add_child(terrace)
-	var front := 245.0  # picture px: its facade's line, above the stairs
-	model("chapel", at([771, front - CHAPEL_SIZE.z / M / 2.0]), facing(90.0), CHAPEL_SIZE)
+	var front := facing(90.0)
+	model("castle_keep", at([771, 40]), front, Vector3(0, 24.0, 0), STONE, 0.0, WINDOWS)
+	model("castle_gatehouse", at([771, 168]), front, Vector3(0, GATEHOUSE_HEIGHT, 0), STONE, 0.0, WINDOWS)
+	for x in [560, 985]:  # the notch's corners
+		model("castle_tower", at([x, 230]), front, Vector3(0, 13.0, 0), STONE, 0.0, WINDOWS)
+	for side in [[[590, 262], [700, 262]], [[842, 262], [955, 262]]]:  # curtain walls, gatehouse to corner tower
+		row("castle_wall", at(side[0]), at(side[1]), 7.0, 6.0, 1.6, STONE)
+	for side in RAMPARTS:
+		for k in side.size() - 1:
+			row("castle_wall", at(side[k]), at(side[k + 1]), 7.0, 6.0, 1.6, STONE)
+		for k in range(1, side.size()):
+			model("castle_tower", at(side[k]), front, Vector3(0, 10.0, 0), STONE, 0.0, WINDOWS)
+			_window_light(at(side[k]) + Vector3(0, 3.0, 2.2))
+	for x in [560, 985]:
+		_window_light(at([x, 230]) + Vector3(0, 3.5, 2.6))
+	var gate := OmniLight3D.new()  # firelight from the gateway, down the stairs
+	gate.light_color = Color(1.0, 0.55, 0.25)
+	gate.omni_range = 7.0
+	gate.light_energy = 1.5
+	gate.position = at([771, 214], 2.0)
+	add_child(gate)
+	lamps.append(gate)
 	for k in 4:  # the stairs, barely raised: the mages walk them flat
 		block(box(Vector3(96 * M, 0.05 * (4 - k), 16 * M)), at([769, 290 - k * 18], 0.025 * (4 - k)), 0.0, Color(0.4, 0.4, 0.44))
+
+
+## The warm spill of a tower's lit windows on what stands below it.
+func _window_light(pos: Vector3) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.62, 0.3)
+	l.omni_range = 6.0
+	l.light_energy = 1.2
+	l.position = pos
+	add_child(l)
 
 
 ## A prism of a polygon (world px), h m high: its top and its sides.
@@ -451,8 +495,10 @@ func _woods() -> void:
 
 
 ## Whether a tree may stand at p (world px) outside the wall: off the walkable
-## ground and the wall's foot, and off the chapel.
+## ground and the wall's foot, and off the castle's ground (the top).
 func _clear(p: Vector2, ring: PackedVector2Array) -> bool:
+	if p.y < CASTLE_BACK:
+		return false
 	if not Arena.RECT.has_point(p):
 		return true
 	if not Geometry2D.is_point_in_polygon(p, ring):
@@ -460,7 +506,7 @@ func _clear(p: Vector2, ring: PackedVector2Array) -> bool:
 	for k in 8:
 		if not Geometry2D.is_point_in_polygon(p + Vector2.from_angle(k * TAU / 8.0) * 90.0, ring):
 			return false
-	return not Rect2(CHAPEL.position * Arena.SCALE, CHAPEL.size * Arena.SCALE).grow(60.0).has_point(p)
+	return true
 
 
 ## The ground: tiles of one shader (grass, dirt, cobbles, flowers from the
@@ -631,7 +677,7 @@ float fbm(vec2 p) { return 0.5 * noise(p) + 0.25 * noise(p * 2.03) + 0.125 * noi
 """
 
 ## Props: an atlas (or a plain stone with grain), tinted; trees sway in the
-## wind; dithered away where they hide the mage (nearer the camera than it,
+## wind; painted windows (warm bright texels) glow and flicker; dithered away where they hide the mage (nearer the camera than it,
 ## around it on screen).
 static var _PROP := _shader("""
 shader_type spatial;
@@ -639,6 +685,7 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, hint_default_
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float grain = 0.0;
 uniform float sway = 0.0;
+uniform float windows = 0.0;
 uniform vec3 mage = vec3(0.0, -100.0, 0.0);
 uniform float radius = 2.4;
 varying vec3 wpos;
@@ -649,9 +696,16 @@ void vertex() {
 	VERTEX.x += sway * h * h * sin(TIME * 1.3 + wpos.x * 0.5 + wpos.z * 0.3);
 }
 void fragment() {
-	vec3 c = texture(albedo_tex, UV).rgb * tint.rgb;
+	vec3 t = texture(albedo_tex, UV).rgb;
+	vec3 c = t * tint.rgb;
 	if (grain > 0.0) c *= 1.0 + grain * (fbm(wpos.xz * 2.5 + wpos.y * 1.7) - 0.5);
 	ALBEDO = c;
+	if (windows > 0.0) {  // amber glass: bright, red over blue, some green (not the red banners)
+		float lit = smoothstep(0.5, 0.75, t.r) * smoothstep(0.3, 0.5, t.g) * smoothstep(0.2, 0.4, t.r - t.b);
+		EMISSION = t * lit * windows * (0.85 + 0.15 * sin(TIME * 7.0 + wpos.x * 3.0) * sin(TIME * 4.3 + wpos.y * 2.0));
+		float up = clamp((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.0, 1.0);
+		EMISSION += c * vec3(0.3, 0.36, 0.55) * up;  // moonlit roofs and battlements: the slate reads from above
+	}
 	ROUGHNESS = 0.85;
 	vec3 mv = (VIEW_MATRIX * vec4(mage + vec3(0.0, 0.6, 0.0), 1.0)).xyz;
 	if (VERTEX.z > mv.z + 0.8) {
