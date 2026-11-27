@@ -19,28 +19,16 @@ const FLASH := 0.12  # s of white when hit
 ## Meters of footprint radius of each model at scale 1: a monster is scaled so
 ## that its body covers its hit circle (radius, in px).
 const FOOT := {"Skeleton_Minion": 0.5, "Skeleton_Warrior": 0.55, "Skeleton_Rogue": 0.5, "Skeleton_Mage": 0.6,
-	"Necromancer": 0.5, "Skeleton_Golem": 0.95,
-	"imp": 0.26, "zombie": 0.21, "rotting_zombie": 0.23, "wraith": 0.22, "grave_maw": 0.3, "archfiend": 0.28}
-const LARGE := ["Skeleton_Golem"]  # on the large rig (anims_large.res)
+	"imp": 0.26, "zombie": 0.21, "rotting_zombie": 0.23, "wraith": 0.22, "grave_maw": 0.3, "archfiend": 0.28,
+	"bone_herald": 0.3, "pyre_lord": 0.3, "lich": 0.3}
 ## The moves of each rig: walk, run (fast ones), idle, attack (touch), shoot
 ## (its bolts), cast (rings, puddles, bursts, lasers), summon, death.
 const MOVES := {
 	"medium": {"walk": "Walking_A", "run": "Running_A", "idle": "Idle_A", "attack": "Melee_1H_Attack_Chop",
 		"shoot": "Ranged_1H_Shoot", "cast": "Ranged_Magic_Shoot", "summon": "Ranged_Magic_Summon",
 		"death": "Death_A", "hit": "Hit_A"},
-	"large": {"walk": "Walking_A", "run": "Running_A", "idle": "Idle_A", "attack": "Melee_2H_Attack",
-		"shoot": "Melee_Unarmed_Punch", "cast": "Melee_2H_Slam", "summon": "Melee_2H_Slam",
-		"death": "Death_A", "hit": "Hit_A"},
-	# Argile's rigs, their clips baked in each GLB (tools/argile.py animate)
-	"humanoid": {"walk": "kk_walk_b", "run": "kk_run_a", "idle": "cls_claws_idle", "attack": "cls_claws_combo1",
-		"shoot": "cls_spell_cast", "cast": "cls_spell_slam", "summon": "kk_spell_raise",
-		"death": "kk_death_a", "hit": "cls_hit_light"},
-	"snake": {"walk": "snake_slither", "run": "snake_run", "idle": "snake_idle", "attack": "snake_attack",
-		"shoot": "snake_cast", "cast": "snake_cast", "summon": "snake_alert", "death": "snake_death", "hit": "snake_hit"},
 	"none": {"walk": "walk", "idle": "idle", "attack": "attack", "shoot": "attack", "cast": "cast", "summon": "cast",
-		"death": "death", "hit": "hit"},  # an unrigged body (_body_moves)
-	"floater": {"walk": "floater_float", "run": "floater_run", "idle": "floater_idle", "attack": "floater_attack",
-		"shoot": "floater_cast", "cast": "floater_cast", "summon": "floater_cast", "death": "floater_death", "hit": "floater_hit"},
+		"death": "death", "hit": "hit"},  # an unrigged Argile body (_body_moves)
 }
 const BONES := {"walk": "Skeletons_Walking", "idle": "Skeletons_Idle", "death": "Skeletons_Death"}  # the skeletons' own
 const WING_BEAT := 5.0  # rad/s of a wing flap
@@ -54,7 +42,7 @@ const CROWD := 80  # bodies from which they animate every other frame (every thi
 const STATUS_FX := ["freeze", "stun", "burn", "poison"]  # statuses shown by an effect (MonsterFx.aura)
 ## look -> how it looks:
 ##   model (assets/models/kaykit/<model>.glb), or argile (ARGILE<argile>.glb,
-##   rigged as its rig: a MOVES key, with its own clips), hide (its parts left out),
+##   on the KayKit medium skeleton, or rig "none": unrigged), hide (its parts left out),
 ##   right/left (weapons, assets/models/kaykit/weapons/Skeleton_<w>.gltf),
 ##   tex (another atlas), tint (its bones or skin), robe (its purple cloth
 ##   recolored), eyes (their glow), glow (emission), size (x its footprint),
@@ -86,9 +74,9 @@ const LOOKS := {
 	"burning_skeleton": {"model": "Skeleton_Minion", "right": "Blade", "tint": Color(0.55, 0.42, 0.36), "eyes": Color(1.0, 0.5, 0.1), "glow": Color(0.25, 0.06, 0.0), "fx": ["fire"], "bones": true},
 	"burning_archer": {"model": "Skeleton_Rogue", "right": "Crossbow", "tint": Color(0.55, 0.42, 0.36), "robe": Color(0.5, 0.15, 0.05), "eyes": Color(1.0, 0.5, 0.1), "glow": Color(0.25, 0.06, 0.0), "fx": ["fire"]},
 	# bosses
-	"boss": {"model": "Necromancer", "right": "Staff", "robe": Color(0.45, 0.2, 0.75), "eyes": Color(0.7, 0.4, 1.0), "fx": ["lich_aura"], "size": 0.6},
-	"bone_herald": {"model": "Skeleton_Golem", "right": "Golem_Axe_Large", "tint": Color(1.1, 1.05, 0.95), "eyes": Color(0.4, 1.0, 0.3), "fx": ["bone_aura"], "size": 0.75},
-	"pyre_lord": {"model": "Skeleton_Golem", "right": "Mace_Large", "tint": Color(0.5, 0.38, 0.32), "eyes": Color(1.0, 0.5, 0.1), "glow": Color(0.3, 0.07, 0.0), "fx": ["fire", "fire_aura"], "size": 0.75},
+	"boss": {"argile": "lich", "rig": "medium", "tint": Color(1.35, 1.25, 1.6), "glow": Color(0.06, 0.02, 0.1), "fx": ["lich_aura"]},
+	"bone_herald": {"argile": "bone_herald", "rig": "medium", "tint": Color(1.15, 1.1, 1.0), "fx": ["bone_aura"]},
+	"pyre_lord": {"argile": "pyre_lord", "rig": "medium", "tint": Color(1.4, 1.1, 0.95), "glow": Color(0.35, 0.09, 0.0), "fx": ["fire", "fire_aura"]},
 	"blight_eye": {"eye": true, "fx": ["poison_aura"]},
 	"grave_maw": {"argile": "grave_maw", "rig": "none", "tint": Color(0.85, 0.82, 0.8), "fx": ["shadow_aura"], "sway": 0.12, "size": 0.8},
 	"archfiend": {"argile": "archfiend", "rig": "medium", "tint": Color(0.9, 0.7, 0.7), "glow": Color(0.12, 0.02, 0.0), "fx": ["fire", "fire_aura"]},
@@ -172,9 +160,7 @@ static func move_anim(look_name: String, m: String) -> String:
 
 ## The MOVES key of a look's rig.
 static func rig_of(s: Dictionary) -> String:
-	if s.has("argile"):
-		return s.get("rig", "humanoid")
-	return "large" if s.model in LARGE else "medium"
+	return s.get("rig", "medium")
 
 
 ## Its height in m once scaled (for effects over its head).
@@ -368,9 +354,9 @@ static func _template(look_name: String) -> Node3D:
 
 
 ## The body of an Argile look: its GLB's meshes merged into one ("Rig/Body",
-## "Rig/Skeleton3D/Body" when skinned), its moves in an AnimationPlayer: its
-## own clips, their tracks renamed to "Rig/Skeleton3D:<bone>" (as the KayKit
-## libraries), or for an unrigged one (rig "none") moves of its whole body.
+## "Rig/Skeleton3D/Body" when skinned), its moves in an AnimationPlayer: the
+## KayKit library refitted to its skeleton (_refit), or for an unrigged one
+## (rig "none") moves of its whole body.
 static func _argile_template(look_name: String, s: Dictionary, root: Node3D) -> Node3D:
 	var scene: Node3D = load(ARGILE + s.argile + ".glb").instantiate()
 	var skels := scene.find_children("*", "Skeleton3D", true, false)
@@ -393,10 +379,8 @@ static func _argile_template(look_name: String, s: Dictionary, root: Node3D) -> 
 	root.add_child(rig)
 	var lib: AnimationLibrary
 	var holder: Node3D = rig
-	var players := scene.find_children("*", "AnimationPlayer", true, false)
-	if skel and not players:  # rigged on a KayKit skeleton (tools/rig_monster.py): its library, refitted
+	if skel:  # rigged on a KayKit skeleton (tools/rig_monster.py): its library, refitted
 		lib = _refit(rig_of(s), skel)
-	if skel:
 		skel.owner = null
 		skel.get_parent().remove_child(skel)
 		skel.name = "Skeleton3D"
@@ -405,21 +389,7 @@ static func _argile_template(look_name: String, s: Dictionary, root: Node3D) -> 
 			skel.remove_child(n)
 			n.free()
 		holder = skel
-	if skel and players:
-		lib = AnimationLibrary.new()
-		var player: AnimationPlayer = players[0]
-		var loops := ["walk", "run", "idle"].map(func(k): return MOVES[rig_of(s)][k])
-		for a_name in player.get_animation_list():
-			var a: Animation = player.get_animation(a_name).duplicate(true)
-			for t in range(a.get_track_count() - 1, -1, -1):
-				var path := String(a.track_get_path(t))
-				if not ":" in path:
-					a.remove_track(t)
-					continue
-				a.track_set_path(t, NodePath("Rig/Skeleton3D:" + path.get_slice(":", 1)))
-			a.loop_mode = Animation.LOOP_LINEAR if a_name in loops else Animation.LOOP_NONE
-			lib.add_animation(a_name, a)
-	elif not skel:
+	else:
 		if not _libs.has("none"):
 			_libs["none"] = _body_moves()
 		lib = _libs["none"]

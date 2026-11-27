@@ -257,6 +257,192 @@
    "faces": 3000,
    "texture": 512,
    "rig": "none (moved whole: game/monster3d.gd _body_moves)"
+  },
+  "lich": {
+   "prompt": "a towering lich king in A-pose: a crowned skeletal sorcerer in tattered royal purple and black robes with gold trim, a spiked iron crown, glowing violet eyes, bony clawed hands, a fur-lined mantle with skull pauldrons",
+   "kind": "character",
+   "faces": 10000,
+   "texture": 1024,
+   "joints": {
+    "pelvis": [
+     0.0,
+     -0.1
+    ],
+    "spine": [
+     0.0,
+     0.05
+    ],
+    "chest": [
+     0.0,
+     0.2
+    ],
+    "neck": [
+     0.0,
+     0.33
+    ],
+    "head_top": [
+     0.0,
+     0.46
+    ],
+    "shoulder": [
+     0.13,
+     0.27
+    ],
+    "elbow": [
+     0.25,
+     0.17
+    ],
+    "wrist": [
+     0.33,
+     0.06
+    ],
+    "hand": [
+     0.4,
+     -0.02
+    ],
+    "hip": [
+     0.07,
+     -0.13
+    ],
+    "knee": [
+     0.08,
+     -0.3
+    ],
+    "ankle": [
+     0.09,
+     -0.45
+    ]
+   }
+  },
+  "bone_herald": {
+   "prompt": "a hulking bone golem herald in A-pose: a giant made of fused skulls and ribs, a huge ribcage chest, thick bone arms with bony knuckles, a horned skull head with glowing green eyes, tattered green war banners on its back",
+   "kind": "character",
+   "faces": 10000,
+   "texture": 1024,
+   "joints": {
+    "pelvis": [
+     0.0,
+     -0.12
+    ],
+    "spine": [
+     0.0,
+     0.0
+    ],
+    "chest": [
+     0.0,
+     0.15
+    ],
+    "neck": [
+     0.0,
+     0.22
+    ],
+    "head_top": [
+     0.0,
+     0.33
+    ],
+    "shoulder": [
+     0.2,
+     0.17
+    ],
+    "elbow": [
+     0.3,
+     0.0
+    ],
+    "wrist": [
+     0.37,
+     -0.15
+    ],
+    "hand": [
+     0.38,
+     -0.3
+    ],
+    "hip": [
+     0.13,
+     -0.17
+    ],
+    "knee": [
+     0.17,
+     -0.32
+    ],
+    "ankle": [
+     0.2,
+     -0.45
+    ],
+    "extra": [
+     [
+      "banner",
+      "chest",
+      [
+       0.16,
+       0.2
+      ],
+      [
+       0.18,
+       0.42
+      ],
+      [
+       0.25,
+       0.3
+      ]
+     ]
+    ]
+   }
+  },
+  "pyre_lord": {
+   "prompt": "a massive pyre lord giant in A-pose: a charred blackened skeleton wrapped in burning funeral pyre logs and chains, molten orange cracks, a skull head crowned with flames, glowing ember eyes, big clawed hands",
+   "kind": "character",
+   "faces": 10000,
+   "texture": 1024,
+   "joints": {
+    "pelvis": [
+     0.0,
+     -0.1
+    ],
+    "spine": [
+     0.0,
+     0.02
+    ],
+    "chest": [
+     0.0,
+     0.18
+    ],
+    "neck": [
+     0.0,
+     0.3
+    ],
+    "head_top": [
+     0.0,
+     0.42
+    ],
+    "shoulder": [
+     0.2,
+     0.23
+    ],
+    "elbow": [
+     0.3,
+     0.12
+    ],
+    "wrist": [
+     0.35,
+     -0.02
+    ],
+    "hand": [
+     0.38,
+     -0.2
+    ],
+    "hip": [
+     0.1,
+     -0.15
+    ],
+    "knee": [
+     0.14,
+     -0.27
+    ],
+    "ankle": [
+     0.17,
+     -0.42
+    ]
+   }
   }
  }
 }

@@ -5,7 +5,8 @@ a reference image (GPT image), then its image-to-3d (`tools/argile.py model`).
 `prompts.json` holds each one's prompt, face count, texture size and the
 joints its skeleton was fitted to, to regenerate them.
 
-- Humanoids (imp, zombie, rotting_zombie, archfiend) are rigged on the KayKit
+- Humanoids (imp, zombie, rotting_zombie, archfiend and the bosses lich,
+  bone_herald, pyre_lord) are rigged on the KayKit
   medium skeleton by `tools/rig_monster.py` (Blender, automatic weights; the
   archfiend's wings on two extra bones the game flaps) and move with the
   KayKit animation library (`assets/models/kaykit/anims_medium.res`). The

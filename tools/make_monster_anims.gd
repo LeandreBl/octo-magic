@@ -3,7 +3,7 @@ extends SceneTree
 ## KayKit Character Animations 1.1 packs (CC0): only the moves they play, their
 ## tracks renamed to "Rig/Skeleton3D:<bone>" so one library drives every model
 ## of a rig. Writes assets/models/kaykit/anims_<rig>.res.
-## Run: godot --headless --script tools/make_monster_anims.gd -- <dir with Rig_Medium_*.glb and Rig_Large_*.glb>
+## Run: godot --headless --script tools/make_monster_anims.gd -- <dir with Rig_Medium_*.glb>
 
 ## rig -> {file suffix: [animation names kept]}
 const KEEP := {
@@ -13,11 +13,6 @@ const KEEP := {
 		"CombatMelee": ["Melee_1H_Attack_Chop", "Melee_2H_Attack_Chop", "Melee_Unarmed_Attack_Punch_A"],
 		"CombatRanged": ["Ranged_1H_Shoot", "Ranged_Magic_Shoot", "Ranged_Magic_Summon", "Ranged_Magic_Raise"],
 		"Special": ["Skeletons_Walking", "Skeletons_Idle", "Skeletons_Death", "Skeletons_Spawn_Ground", "Skeletons_Taunt"],
-	},
-	"large": {
-		"General": ["Death_A", "Hit_A", "Idle_A"],
-		"MovementBasic": ["Walking_A", "Running_A"],
-		"CombatMelee": ["Melee_2H_Attack", "Melee_2H_Slam", "Melee_Unarmed_Punch"],
 	},
 }
 const LOOPS := ["Walking_A", "Walking_C", "Running_A", "Idle_A", "Skeletons_Walking", "Skeletons_Idle"]
