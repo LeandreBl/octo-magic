@@ -162,32 +162,16 @@ static func _build(k: String, v: int) -> Node3D:
 	var c: Color = GLOW[k]
 	match k:
 		"gold":
-			item.add_child(_inst(_heap(gold_tier(v)), "gold"))
+			var tier := gold_tier(v)
+			item.add_child(_model("gold", tier[2] * View.PX * 0.75))
 		"mana", "life":
 			item.add_child(_inst(_cached("orb", func(): return _sphere(0.2)), "orb_" + k))
 		"scroll":
-			var roll := Node3D.new()
-			roll.rotation = Vector3(0, 0.5, PI / 2.0)  # lying on its side
-			item.add_child(roll)
-			roll.add_child(_inst(_cached("roll", func(): return _cylinder(0.09, 0.09, 0.5)), "parchment"))
-			for e in [-1.0, 1.0]:
-				var knob := _inst(_cached("knob", func(): return _cylinder(0.045, 0.045, 0.08)), "wood")
-				knob.position.y = 0.28 * e
-				roll.add_child(knob)
-			roll.add_child(_inst(_cached("seal", func(): return _cylinder(0.095, 0.095, 0.07)), "seal"))
+			item.add_child(_model("scroll", 0.6))
 		"grimoire_hero", "grimoire_spell":
-			var book := Node3D.new()
-			book.rotation = Vector3(0.35, 0, 0.15)  # tilted to the camera
+			var book := _model("drop_" + k, 0.6)
+			book.rotation.x = 0.35  # tilted to the camera
 			item.add_child(book)
-			var cover := _inst(_cached("cover", func(): return _box(Vector3(0.42, 0.12, 0.54))), "cover_" + k)
-			book.add_child(cover)
-			var pages := _inst(_cached("pages", func(): return _box(Vector3(0.4, 0.09, 0.5))), "pages")
-			pages.position.x = 0.02
-			book.add_child(pages)
-			var rune := _inst(_cached("rune", func(): return _box(Vector3(0.16, 0.02, 0.16))), "rune_" + k)
-			rune.position.y = 0.065
-			rune.rotation.y = PI / 4.0
-			book.add_child(rune)
 		"quad":
 			var gem := _inst(_cached("quad", func():
 				var s := SphereMesh.new()
@@ -213,22 +197,12 @@ static func _build(k: String, v: int) -> Node3D:
 	return root
 
 
-## A heap of `tier`'s coins, as one mesh (one draw call a heap).
-static func _heap(tier: Array) -> Mesh:
-	return _cached("heap_%d" % tier[1], func():
-		var coin := _cylinder(0.12, 0.12, 0.03)
-		var st := SurfaceTool.new()
-		var n: int = tier[1]
-		var spread: float = tier[2] * View.PX * 0.35
-		var rng := RandomNumberGenerator.new()
-		rng.seed = n
-		for i in n:
-			var a := i * 2.4
-			var r := spread * sqrt(float(i) / n)
-			var lift := 0.015 + 0.03 * (n - i) / n * minf(n, 6) / 2.0  # the middle stacked higher
-			var b := Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)))
-			st.append_from(coin, 0, Transform3D(b, Vector3(cos(a) * r, lift, sin(a) * r)))
-		return st.commit())
+## An Argile model of assets/models/argile/items/, `size` m long, glowing a
+## little (drops must catch the eye at night).
+static func _model(id: String, size: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = ArgileModel.mesh("res://assets/models/argile/items/%s.glb" % id, size, 0.12)
+	return mi
 
 
 static func _inst(m: Mesh, mat: String) -> MeshInstance3D:
@@ -259,35 +233,8 @@ static func _mat(key: String) -> Material:
 			o.shader = ORB
 			o.set_shader_parameter("color", GLOW[kind])
 			return o
-		if key.begins_with("rune_"):
-			return View.glow(GLOW[kind], 3.0, 1.0, false)
 		var m := StandardMaterial3D.new()
 		match key:
-			"gold":
-				m.albedo_color = Color(1.0, 0.78, 0.3)
-				m.metallic = 1.0
-				m.roughness = 0.25
-				m.emission_enabled = true  # catches the eye at night
-				m.emission = Color(1.0, 0.65, 0.2)
-				m.emission_energy_multiplier = 0.6
-			"parchment", "pages":
-				m.albedo_color = Color(0.93, 0.85, 0.66)
-				m.roughness = 0.9
-				m.emission_enabled = true
-				m.emission = Color(1.0, 0.75, 0.35)
-				m.emission_energy_multiplier = 0.25
-			"wood":
-				m.albedo_color = Color(0.4, 0.25, 0.15)
-			"seal":
-				m.albedo_color = Color(0.7, 0.1, 0.1)
-				m.roughness = 0.4
-			"cover_grimoire_hero", "cover_grimoire_spell":
-				m.albedo_color = Color(0.55, 0.1, 0.08) if key.ends_with("hero") else Color(0.1, 0.22, 0.6)
-				m.roughness = 0.6
-				m.rim_enabled = true
-				m.emission_enabled = true
-				m.emission = GLOW[kind]
-				m.emission_energy_multiplier = 0.2
 			"quad":
 				m.albedo_color = Color(0.6, 0.25, 1.0)
 				m.metallic = 0.4
@@ -308,19 +255,3 @@ static func _sphere(r: float) -> SphereMesh:
 	s.radial_segments = 20
 	s.rings = 10
 	return s
-
-
-static func _cylinder(top: float, bottom: float, h: float) -> CylinderMesh:
-	var c := CylinderMesh.new()
-	c.top_radius = top
-	c.bottom_radius = bottom
-	c.height = h
-	c.radial_segments = 14
-	c.rings = 1
-	return c
-
-
-static func _box(size: Vector3) -> BoxMesh:
-	var b := BoxMesh.new()
-	b.size = size
-	return b
