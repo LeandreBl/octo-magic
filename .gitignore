@@ -10,3 +10,6 @@ assets/maps/*/map.json.bak
 server/cache/
 # textures Godot extracts from the Argile GLBs on import (the GLB has them)
 assets/models/argile/**/*_[0-9].jpg
+# pixel-art UI stays lossless (project default: lossy WebP)
+!assets/ui/*.import
+!assets/forge/*.import

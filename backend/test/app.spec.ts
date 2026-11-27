@@ -2,9 +2,11 @@ import "./env";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHmac } from "node:crypto";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { brotliCompressSync } from "node:zlib";
 import { Test } from "@nestjs/testing";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "../src/app.module";
@@ -167,6 +169,26 @@ test("unknown pages get the site's 404 page, unknown API routes JSON", async () 
   const r = await api("/api/nope", null);
   assert.equal(r.status, 404);
   assert.match((await r.json()).error, /Cannot GET/);
+});
+
+test("the game's files come precompressed to who takes it", async () => {
+  const dir = path.resolve(__dirname, "../../web/godot");
+  const file = path.join(dir, "test.wasm");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(file, "wasm");
+  writeFileSync(`${file}.br`, brotliCompressSync("wasm"));
+  try {
+    const r = await api("/godot/test.wasm", null, { headers: { "Accept-Encoding": "gzip, br" } });
+    assert.equal(r.headers.get("content-encoding"), "br");
+    assert.match(r.headers.get("content-type") ?? "", /application\/wasm/);
+    assert.equal(await r.text(), "wasm");  // fetch decodes it
+    const plain = await api("/godot/test.wasm", null, { headers: { "Accept-Encoding": "identity" } });
+    assert.equal(plain.headers.get("content-encoding"), null);
+    assert.equal(await plain.text(), "wasm");
+  } finally {
+    rmSync(file);
+    rmSync(`${file}.br`);
+  }
 });
 
 test("config and health are public", async () => {

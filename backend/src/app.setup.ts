@@ -1,4 +1,5 @@
-import { resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { extname, join, resolve } from "node:path";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { json, raw, type NextFunction, type Request, type Response } from "express";
 import { HttpExceptionFilter } from "./common/http-exception.filter";
@@ -30,6 +31,19 @@ export function setupApp(app: NestExpressApplication, webDir?: string) {
   // and, in the image, the game's web export under /godot. Locally (no
   // WEB_DIR) the repository's web/ and assets/, from src/ or dist/ alike.
   const web = webDir || resolve(__dirname, "../../web");
+  // The game's files precompressed at build (Dockerfile: .br, .gz beside
+  // them): served compressed to the browsers that take it, the wasm 39 -> 7 MB.
+  app.use("/godot", (req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== "GET" && req.method !== "HEAD") return next();
+    const accepts = String(req.headers["accept-encoding"] ?? "");
+    const root = join(web, "godot");
+    for (const [encoding, ext] of [["br", ".br"], ["gzip", ".gz"]]) {
+      if (!accepts.includes(encoding) || !existsSync(join(root, req.path + ext))) continue;
+      res.set({ "Content-Encoding": encoding, Vary: "Accept-Encoding" }).type(extname(req.path));
+      return res.sendFile(req.path + ext, { root });
+    }
+    next();
+  });
   app.useStaticAssets(web, { extensions: ["html"] });
   app.useStaticAssets(resolve(__dirname, "../../assets"), { prefix: "/assets" });
 

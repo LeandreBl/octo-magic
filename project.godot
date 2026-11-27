@@ -94,3 +94,10 @@ anti_aliasing/quality/msaa_3d=2
 [internationalization]
 
 locale/translations=PackedStringArray("res://locale/fr.po")
+
+[importer_defaults]
+
+texture={
+"compress/lossy_quality": 0.8,
+"compress/mode": 1
+}

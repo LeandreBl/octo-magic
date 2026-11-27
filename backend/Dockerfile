@@ -3,7 +3,7 @@
 # The web export of the game, with the Godot version of project.godot.
 FROM debian:bookworm-slim AS web
 ARG GODOT_VERSION=4.7.2
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip rsync \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip rsync brotli \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /tmp/godot
 RUN base=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable \
@@ -17,7 +17,8 @@ WORKDIR /src
 COPY . .
 RUN godot --headless --import >/dev/null 2>&1 || true; \
     mkdir -p export/web && godot --headless --export-release Web export/web/index.html \
-    && test -f export/web/index.pck
+    && test -f export/web/index.pck \
+    && for f in export/web/*.wasm export/web/*.pck export/web/*.js; do brotli -q 11 -k "$f" && gzip -9 -k "$f"; done
 
 
 # The NestJS server: compiled with every dependency, run with the runtime ones.
