@@ -20,7 +20,7 @@ const FLASH := 0.12  # s of white when hit
 ## that its body covers its hit circle (radius, in px).
 const FOOT := {"Skeleton_Minion": 0.5, "Skeleton_Warrior": 0.55, "Skeleton_Rogue": 0.5, "Skeleton_Mage": 0.6,
 	"Necromancer": 0.5, "Skeleton_Golem": 0.95,
-	"imp": 0.17, "zombie": 0.21, "rotting_zombie": 0.23, "wraith": 0.22, "grave_maw": 0.3, "archfiend": 0.28}
+	"imp": 0.26, "zombie": 0.21, "rotting_zombie": 0.23, "wraith": 0.22, "grave_maw": 0.3, "archfiend": 0.28}
 const LARGE := ["Skeleton_Golem"]  # on the large rig (anims_large.res)
 ## The moves of each rig: walk, run (fast ones), idle, attack (touch), shoot
 ## (its bolts), cast (rings, puddles, bursts, lasers), summon, death.
