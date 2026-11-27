@@ -2,6 +2,7 @@ extends SceneTree
 ## A screenshot of a menu screen (ui/ui.gd screens: title, shop, characters,
 ## multiplayer...): needs a display, `xvfb-shot` in front on a machine without one.
 ##   godot --audio-driver Dummy --path . --script tests/shot_ui.gd -- out.png screen=shop [frames=60]
+## (screen=title: as if logged in with a character, not the account form.)
 
 
 func _initialize() -> void:
@@ -13,6 +14,10 @@ func _initialize() -> void:
 	root.add_child(main)
 	for i in 5:
 		await process_frame
+	if o.screen == "title":
+		var online := root.get_node("Online")
+		online.set("_refresh", "shot")
+		online.set("character", "shot")
 	main.get_node("UI").show_screen(o.screen)
 	for i in int(o.frames):
 		await process_frame

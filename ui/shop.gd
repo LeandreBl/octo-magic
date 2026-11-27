@@ -306,7 +306,7 @@ func _bonus_card(grid: Control, id: String) -> void:
 
 
 ## Perks without art of their own borrow a grimoire augment's or a drop's icon.
-const AUGMENT_ICONS := {"life_up": "up_toughness", "mana_up": "up_reservoir",
+const AUGMENT_ICONS := {"shield": "up_ward", "life_up": "up_toughness", "mana_up": "up_reservoir",
 	"quick_feet": "up_fleetness", "creativity": "up_insight", "poison_ward": "up_ward", "telekinesis": "up_magnetism",
 	"battle_mage": "up_mana", "scavenger": "drop_mana", "fast_caster": "up_cooldown",
 	"potions": "drop_life", "gold_rush": "up_fortune", "head_start": "drop_grimoire_hero", "weird_eye": "scroll",

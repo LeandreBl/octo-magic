@@ -48,19 +48,20 @@ const PARCHMENT: FontFile = preload("res://assets/fonts/UncialAntiqua-Regular.tt
 static var BODY := _weight(500)
 static var BODY_BOLD := _weight(700)
 
-## Small pixel glyphs ('#' = a pixel), drawn in code where no PixelLab icon exists.
+## Small vector glyphs (SVG, 24x24 view box) for buttons, where no 3D icon fits;
+## "C" is replaced by the color.
 const GLYPHS := {
-	"back": ["..#....", ".##....", "#######", ".##....", "..#...."],
-	"next": ["....#..", "....##.", "#######", "....##.", "....#.."],
-	"play": ["##.....", "###....", "####...", "#####..", "####...", "###....", "##....."],
-	"pause": ["##.##", "##.##", "##.##", "##.##", "##.##"],
-	"check": [".......#", "......##", ".....##.", "#...##..", "##.##...", ".###....", "..#....."],
-	"shield": ["########", "#......#", "#......#", "#......#", "########", ".######.", "..####..", "...##...", "........"],
-	"copy": ["####..", "#.....", "#.####", "#.#..#", "..#..#", "..####"],
-	"user": [".###.", ".###.", ".###.", ".....", "#####", "#####"],
-	"quit": ["####...", "#......", "#...#..", "#.#####", "#...#..", "#......", "####..."],
-	"trophy": ["#######", "#.###.#", "#.###.#", ".#####.", "..###..", "...#...", "..###.."],
-	"gear": ["..#.#..", ".#####.", "##...##", ".#...#.", "##...##", ".#####.", "..#.#.."],
+	"back": '<path d="M19 12H5M11 5l-7 7 7 7" fill="none" stroke="C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+	"next": '<path d="M5 12h14M13 5l7 7-7 7" fill="none" stroke="C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+	"play": '<path d="M7 4.5v15l12.5-7.5z" fill="C" stroke="C" stroke-width="2" stroke-linejoin="round"/>',
+	"pause": '<rect x="5.5" y="4" width="4.5" height="16" rx="1.5" fill="C"/><rect x="14" y="4" width="4.5" height="16" rx="1.5" fill="C"/>',
+	"check": '<path d="M4 12.5l5 5L20 6.5" fill="none" stroke="C" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>',
+	"shield": '<path d="M12 2.5l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6z" fill="C"/>',
+	"copy": '<g fill="none" stroke="C" stroke-width="2.4" stroke-linejoin="round"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/></g>',
+	"user": '<circle cx="12" cy="7.5" r="4.5" fill="C"/><path d="M3.5 21.5a8.5 7.5 0 0 1 17 0z" fill="C"/>',
+	"quit": '<path d="M10 3.5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h4M15 7.5l4.5 4.5-4.5 4.5M19 12H9.5" fill="none" stroke="C" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+	"trophy": '<path d="M6.5 3h11v6a5.5 5.5 0 0 1-11 0z" fill="C"/><path d="M6.5 5.5H3.5a3.5 3.5 0 0 0 3.5 4.5M17.5 5.5h3a3.5 3.5 0 0 1-3.5 4.5M12 14.5v4M7.5 21h9" fill="none" stroke="C" stroke-width="2.4" stroke-linecap="round"/>',
+	"gear": '<g fill="none" stroke="C"><circle cx="12" cy="12" r="5.6" stroke-width="4"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5M4.6 4.6l3.5 3.5M15.9 15.9l3.5 3.5M4.6 19.4l3.5-3.5M15.9 8.1l3.5-3.5" stroke-width="4.2"/></g>',
 }
 
 
@@ -119,6 +120,7 @@ static func make() -> Theme:
 		t.set_color("font_disabled_color", type, Color(TEXT_DIM, 0.7))
 		t.set_color("icon_disabled_color", type, Color(1, 1, 1, 0.5))
 		t.set_constant("h_separation", type, 10)
+		t.set_constant("icon_max_width", type, 40)  # the 256 px icons, button-sized
 
 	# Primary: the one gold button of a screen (Play, Resume, Start...).
 	t.set_type_variation("Primary", "Button")
@@ -209,31 +211,30 @@ static func make() -> Theme:
 
 # --- helpers for the screens ---------------------------------------------------
 
-## A PixelLab icon from assets/icons (tools/make_icons.py), null when missing.
+## An icon from assets/icons (tools/render_icons.gd), null when missing.
 static func icon(id: String) -> Texture2D:
 	var path := "res://assets/icons/%s.png" % id
 	return load(path) if ResourceLoader.exists(path) else null
 
 
-## A GLYPHS entry as a texture, each pixel `px` screen pixels.
+## A GLYPHS entry as a texture, 7 * `px` pixels square, antialiased.
 static func glyph(id: String, color: Color, px := 4) -> ImageTexture:
-	var rows: Array = GLYPHS[id]
-	var img := Image.create_empty(rows[0].length() * px, rows.size() * px, false, Image.FORMAT_RGBA8)
-	for y in rows.size():
-		for x in rows[y].length():
-			if rows[y][x] == "#":
-				img.fill_rect(Rect2i(x * px, y * px, px, px), color)
+	var size := 7 * px
+	var svg: String = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" opacity="%s">%s</svg>' \
+		% [color.a, GLYPHS[id].replace('"C"', '"#%s"' % color.to_html(false))]
+	var img := Image.new()
+	img.load_svg_from_string(svg, size / 24.0)
 	return ImageTexture.create_from_image(img)
 
 
-## A TextureRect showing `tex` at `px`, pixel-sharp.
+## A TextureRect showing `tex` at `px`, smooth (the icons are 256 px, mipmapped).
 static func icon_rect(tex: Texture2D, px: int) -> TextureRect:
 	var r := TextureRect.new()
 	r.texture = tex
 	r.custom_minimum_size = Vector2(px, px)
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
 
