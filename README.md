@@ -5,6 +5,13 @@ and the spells are words you write on scrolls, forged by an AI.
 
 ## What the game does
 
+### The intro
+- A short film in the engine (`game/intro.gd`), on the real graveyard with the
+  mage's and the monsters' looks: who the mage is, why a graveyard, the scrolls
+  and the dead languages. Narrated in French and English (ElevenLabs,
+  `tools/narrate.py` from `assets/intro/lines.json`), subtitled; any key skips
+  it. Played at the first launch, then from the title menu (Intro).
+
 ### A run
 - One map: a hand-painted graveyard (`game/arena.gd`, zones in
   `assets/maps/graveyard/map.json`, edited with `tools/map_editor.py`). Trees and

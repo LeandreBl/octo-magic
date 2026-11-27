@@ -1271,3 +1271,9 @@ msgstr "Trop lent ! Quittez le cercle avant qu'il se remplisse."
 
 msgid "Dodged: %d/%d"
 msgstr "Esquivés : %d/%d"
+
+msgid "Intro"
+msgstr "Introduction"
+
+msgid "Press any key to skip"
+msgstr "Appuyez sur une touche pour passer"

@@ -6,6 +6,10 @@
 - Contrôles twin-stick : clavier/souris, manette, double joystick tactile.
 - Backend minimal (tâche #86) : serveur NestJS en TypeScript (`backend/`, Prisma), login **Firebase**, profils et sorts en **Postgres**, forge (IA) derrière le login, export web du jeu, relais coop dans son conteneur ; le tout lancé par `docker compose`.
 
+## Histoire et introduction (tâche #527)
+- Les morts parlent encore les langues mortes et gardent leurs mots ; là-haut, le Roi-Liche garde la dernière bibliothèque des langues mortes (chaque mot est un sort). Le mage-poulpe (« le mage », quel que soit le nom du personnage) a compris qu'un mot mort écrit sur un parchemin vierge se réveille ; les morts ne veulent pas qu'on leur emprunte leur vocabulaire.
+- Cinématique de ~50 s dans le moteur (`game/intro.gd`), 7 plans calés sur la voix off (ElevenLabs : François Louis en français, George en anglais), sous-titrée, passable par n'importe quelle touche ; jouée au premier lancement (`intro_seen` dans les réglages) puis depuis le menu (bouton Introduction). Captures : `tests/shot_intro.gd`.
+
 ## Boucle de jeu
 - Vue de dessus, vagues d'ennemis croissantes, boss toutes les N vagues.
 - XP en run → level up (+100 PV et mana) ; les grimoires lâchés par les monstres donnent le choix d'un skill.

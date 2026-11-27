@@ -1,0 +1,9 @@
+[
+  {"id": "tongues", "en": "There are languages no one speaks anymore.", "fr": "Il existe des langues que plus personne ne parle."},
+  {"id": "dead", "en": "The dead still do. And they keep their words… under lock and key.", "fr": "Les morts, eux, les parlent encore. Et ils gardent leurs mots… sous clé."},
+  {"id": "lich", "en": "Up there, the Lich King guards the last library of the dead languages. Every word is a spell. He has them all.", "fr": "Là-haut, le Roi-Liche garde la dernière bibliothèque des langues mortes. Chaque mot est un sort. Il les a tous."},
+  {"id": "mage", "en": "Then came a mage. An octopus. Eight arms, no diploma.", "fr": "Puis vint un mage. Un poulpe. Huit bras, aucun diplôme."},
+  {"id": "scroll", "en": "And the mage knew one thing: written on a blank scroll, a dead word wakes up.", "fr": "Il avait compris une chose : écrit sur un parchemin vierge, un mot mort se réveille."},
+  {"id": "rise", "en": "The dead knew it too. And they hate it when someone borrows their vocabulary.", "fr": "Les morts aussi l'avaient compris. Et ils détestent qu'on leur emprunte leur vocabulaire."},
+  {"id": "lux", "en": "Lux.", "fr": "Lux."}
+]

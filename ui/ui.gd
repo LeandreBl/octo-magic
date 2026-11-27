@@ -130,6 +130,21 @@ func _ready() -> void:
 	_prepare()
 
 
+## The intro film (game/intro.gd), over the menus; back to the title after.
+func play_intro() -> void:
+	Settings.set_value("general", "intro_seen", true)
+	Settings.save()
+	var film := Intro.new()
+	film.main = main
+	root.visible = false
+	film.finished.connect(func():
+		root.visible = true
+		if not Run.active:
+			show_screen("title"))
+	main.run_started.connect(film.finish)  # a run started under it (a coop host, the screenshot scripts)
+	main.add_child(film)
+
+
 ## Just logged in: the characters screen. Otherwise the title menu, or what
 ## replaces it (show_screen): a character picked, logged out...
 func _on_session_changed() -> void:
@@ -526,6 +541,9 @@ func _title() -> Control:
 	_title_gold = UITheme.label("", "", 22, UITheme.GOLD)
 	p_row.add_child(_title_gold)
 	corner.add_child(purse)
+	var intro := _button("Intro", play_intro)
+	intro.icon = UITheme.glyph("play", UITheme.TEXT_DIM)
+	corner.add_child(intro)
 	_title_profile = _button("", open.bind("characters"))
 	_title_profile.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # the character's name
 	_title_profile.icon = UITheme.glyph("user", UITheme.TEXT_DIM)
@@ -1198,6 +1216,8 @@ func _prepare() -> void:
 	if View.world:
 		View.world.loading.disconnect(show_what)
 	_launching = false
+	if not Settings.get_value("general", "intro_seen", false) and DisplayServer.get_name() != "headless":
+		play_intro()  # the first launch, the map ready
 	var tw := loader.create_tween().set_ignore_time_scale()
 	tw.tween_property(loader, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(loader.queue_free)

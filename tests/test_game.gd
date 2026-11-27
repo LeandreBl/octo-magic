@@ -42,6 +42,7 @@ func _initialize() -> void:
 	b.free()
 	await _test_play()
 	_test_boss_death()  # in the tree, once it runs
+	await _test_intro()
 	print("game tests: %s" % ("OK" if failures == 0 else "%d failure(s)" % failures))
 	quit(1 if failures else 0)
 
@@ -798,3 +799,38 @@ func _test_gamepad(player: Node2D) -> void:
 	Input.action_release("fire")
 	Input.action_release("move_left")
 	check(Settings.track_device(InputEventKey.new()) and not Settings.pad, "a key switches back to keyboard")
+
+
+## The intro film: its shots one after the other, each long enough for its
+## line (voiced in both languages); the mage walks in and stops, the dead are
+## all out and around it by its last word; skipping it ends it.
+func _test_intro() -> void:
+	var Film: GDScript = load("res://game/intro.gd")  # load: it needs the autoloads
+	var film: Node = Film.new()
+	root.add_child(film)
+	film.set_process(false)
+	var at := 0.0
+	for id in film.SHOTS:
+		check(is_equal_approx(film.starts[id], at) and film.ends[id] - at >= film.MIN[id], "intro: shot %s follows the last one" % id)
+		for lang in ["en", "fr"]:
+			check(ResourceLoader.exists("res://assets/intro/%s/%s.mp3" % [lang, id]), "intro: %s line of %s voiced" % [lang, id])
+		var v: AudioStream = film._voices[id]
+		check(film.ends[id] - film.starts[id] >= v.get_length() + film.VOICE_AT, "intro: line of %s heard whole" % id)
+		at = film.ends[id]
+	check(is_equal_approx(film.length, at) and film.length < 60.0, "intro: about a minute at most")
+	var s := 0.0
+	while s < film.length:
+		film.at_time(s, 0.1)
+		s += 0.1
+	check(View.flat(film.mage.position).distance_to(film.STOP) < 1.0, "intro: the mage stops where it was going")
+	var around: bool = film.dead.all(func(d): return d[0].position.y > -0.01 \
+		and View.flat(d[0].position).distance_to(film.STOP) <= minf(d[1].distance_to(film.STOP), film.CLOSE + 100.0))
+	check(around, "intro: the dead are out of their tombs, toward the mage")
+	var ended := [false]
+	film.finished.connect(func(): ended[0] = true)
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.keycode = KEY_SPACE
+	film._input(key)
+	await process_frame
+	check(ended[0] and not is_instance_valid(film), "intro: a key skips it")
