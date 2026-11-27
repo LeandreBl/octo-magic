@@ -4,12 +4,14 @@
     python3 tools/shrink_glb.py in.glb out.glb [--size 512]
 
 Every embedded image is resized to at most --size px (the metal/roughness map
-to half of it) and stored as JPEG, or PNG when it has transparency. The
-geometry is copied as is.
+to half of it) and written beside out.glb as out_<n>.jpg (the forge's
+materials are opaque), the GLB pointing to it: Godot would extract embedded images
+anyway, a second copy. The geometry is copied as is.
 """
 import argparse
 import io
 import json
+import os
 import struct
 
 from PIL import Image
@@ -33,6 +35,9 @@ def main():
                 small.add(doc["textures"][t["index"]]["source"])
     images = {img["bufferView"]: (i, img) for i, img in enumerate(doc.get("images", []))}
     out = bytearray()
+    views = []  # the views kept (geometry), renumbered
+    renum = {}
+    stem = os.path.splitext(a.out)[0]
     for v, bv in enumerate(doc["bufferViews"]):
         chunk = bin_[bv.get("byteOffset", 0):bv.get("byteOffset", 0) + bv["byteLength"]]
         if v in images:
@@ -41,19 +46,22 @@ def main():
             size = a.size // 2 if i in small else a.size
             if max(im.size) > size:
                 im = im.resize((size, size * im.height // im.width), Image.LANCZOS)
-            buf = io.BytesIO()
-            if im.mode in ("RGBA", "LA") and im.getextrema()[-1][0] < 255:
-                im.save(buf, "PNG", optimize=True)
-                img["mimeType"] = "image/png"
-            else:
-                im.convert("RGB").save(buf, "JPEG", quality=88)
-                img["mimeType"] = "image/jpeg"
-            chunk = buf.getvalue()
+            name = f"{stem}_{i}.jpg"
+            im.convert("RGB").save(name, "JPEG", quality=88)
+            del img["bufferView"]
+            img["uri"] = os.path.basename(name)
+            img["mimeType"] = "image/jpeg"
+            continue
         while len(out) % 4:
             out.append(0)
         bv["byteOffset"] = len(out)
-        bv["byteLength"] = len(chunk)
         out += chunk
+        renum[v] = len(views)
+        views.append(bv)
+    doc["bufferViews"] = views
+    for acc in doc.get("accessors", []):
+        if "bufferView" in acc:
+            acc["bufferView"] = renum[acc["bufferView"]]
     while len(out) % 4:
         out.append(0)
     doc["buffers"] = [{"byteLength": len(out)}]

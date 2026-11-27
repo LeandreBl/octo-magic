@@ -22,6 +22,10 @@ static func mesh(path: String, height: float, emit := 0.0) -> Mesh:
 	var m := st.commit()
 	var mat: StandardMaterial3D = src.mesh.surface_get_material(0).duplicate()
 	mat.cull_mode = BaseMaterial3D.CULL_BACK
+	mat.metallic = 0.0  # the shine is painted in: the forge's metal map greys it under the night lights
+	mat.metallic_texture = null
+	mat.roughness = 0.75
+	mat.roughness_texture = null
 	if emit > 0.0:
 		mat.emission_enabled = true
 		mat.emission = Color.WHITE
