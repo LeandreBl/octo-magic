@@ -11,6 +11,8 @@ const SHADER := preload("res://game/monster.gdshader")
 const DIR := "res://assets/models/kaykit/"
 const ARGILE := "res://assets/models/argile/monsters/"  # the owner's Argile Forge: rigged and animated GLBs
 const KK_HIPS := Vector3(0, 0.405663, 0)  # the KayKit medium skeleton's hips above its root (rest)
+const POP_SAT := 1.35  # saturation of the Argile models' paint (they read dull from above at night)
+const POP_EDGE := Color(0.3, 0.36, 0.5)  # their moonlit edge (emission, fresnel)
 const BLEND := 0.15  # s of blending between two moves
 const RISE := 0.5  # s: a new monster climbs out of the ground
 const FLASH := 0.12  # s of white when hit
@@ -18,7 +20,7 @@ const FLASH := 0.12  # s of white when hit
 ## that its body covers its hit circle (radius, in px).
 const FOOT := {"Skeleton_Minion": 0.5, "Skeleton_Warrior": 0.55, "Skeleton_Rogue": 0.5, "Skeleton_Mage": 0.6,
 	"Necromancer": 0.5, "Skeleton_Golem": 0.95,
-	"imp": 0.3, "zombie": 0.35, "rotting_zombie": 0.38, "wraith": 0.4, "grave_maw": 0.3, "archfiend": 0.28}
+	"imp": 0.17, "zombie": 0.21, "rotting_zombie": 0.23, "wraith": 0.22, "grave_maw": 0.3, "archfiend": 0.28}
 const LARGE := ["Skeleton_Golem"]  # on the large rig (anims_large.res)
 ## The moves of each rig: walk, run (fast ones), idle, attack (touch), shoot
 ## (its bolts), cast (rings, puddles, bursts, lasers), summon, death.
@@ -522,6 +524,9 @@ static func _merge(parts: Array, skel: Skeleton3D, skin: Skin, s: Dictionary, te
 	mat.set_shader_parameter("robe", s.robe if s.has("robe") else PURPLE)
 	mat.set_shader_parameter("glow", s.get("glow", Color.BLACK))
 	mat.set_shader_parameter("sway", s.get("sway", 0.0))
+	if s.has("argile"):  # painted, darker than the KayKit atlas: livelier, a moonlit edge
+		mat.set_shader_parameter("sat", POP_SAT)
+		mat.set_shader_parameter("edge_glow", POP_EDGE)
 	if "ghost" in s.get("fx", []):
 		mat = MonsterFx.ghost_material(tex)
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body.arrays())

@@ -9,6 +9,8 @@ uniform vec4 robe : source_color = vec4(0.0);  // the purple cloth turns this co
 uniform vec3 glow : source_color = vec3(0.0);  // emission over the body (burning, cursed)
 uniform vec3 edge : source_color = vec3(1.0, 0.5, 0.15);  // the dissolve's burning rim
 uniform float top = 2.0;  // m: the model's height, for the dissolve sweep
+uniform float sat = 1.0;  // saturation of its paint
+uniform vec3 edge_glow : source_color = vec3(0.0);  // a glowing edge (fresnel): pops off the dark ground
 uniform float sway = 0.0;  // an unrigged body (a worm) undulates: m of bend at its top
 instance uniform vec4 flash : source_color = vec4(0.0);  // hit flash or status tint, a: strength
 instance uniform float dissolve = 0.0;  // 0..1: burned away from the feet up
@@ -47,6 +49,7 @@ void vertex() {
 
 void fragment() {
 	vec3 c = texture(tex, UV).rgb;
+	c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, sat);
 	vec3 h = hsv(c);
 	float cloth = robe.a * step(0.6, h.x) * step(h.x, 0.86) * smoothstep(0.28, 0.34, h.y);
 	vec3 r = robe.rgb * (0.15 + h.z * 1.3);
@@ -56,7 +59,7 @@ void fragment() {
 	ROUGHNESS = 0.85;
 	RIM = 0.6;  // reads against the dark ground
 	RIM_TINT = 0.4;
-	EMISSION = glow + flash.rgb * flash.a * 0.6;
+	EMISSION = glow + flash.rgb * flash.a * 0.6 + edge_glow * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	if (dissolve > 0.0) {
 		float n = noise(local * 9.0) * 0.35 + local.y / top;
 		float cut = dissolve * 1.4 - 0.05;
