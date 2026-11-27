@@ -1,0 +1,166 @@
+class_name View
+extends Node3D
+## The world seen in 3D, from above at a slant. The game itself stays on a 2D
+## plane: positions, collisions, the network and the tests are in pixels
+## (Arena.RECT); only the look is 3D. A world pixel (x, y) is the 3D point
+## (x * PX, height, y * PX): y = 0 is the ground, +x right, +z down the screen.
+## Every visual is a Node3D, child of the 2D node it shows (it then ignores the
+## 2D transform: place it with View.at each frame, or once if it never moves).
+## One View per game (main.gd): the camera following the local mage, the night
+## (moon, fog, glow) and the flashes of light (View.flash).
+
+const PX := 1.0 / 32.0  # meters per world pixel: a mage (radius 12 px) is ~0.75 m wide
+const PITCH := 60.0  # degrees below the horizon the camera looks down
+const FOV := 40.0  # vertical, degrees
+## Meters from the camera to the mage: the ground seen around it spans about
+## what the 2D camera showed (1280x720 / Player.ZOOM px).
+const DISTANCE := 24.0
+const FOLLOW := 10.0  # how fast the camera catches up with its mage, per second
+const MOON := Color(0.55, 0.65, 1.0)
+const AMBIENT := Color(0.32, 0.36, 0.55)
+const SKY := Color(0.02, 0.025, 0.05)
+
+static var world: View  # the one in the tree, or null (tests)
+
+var camera := Camera3D.new()
+var moon := DirectionalLight3D.new()
+var env := WorldEnvironment.new()
+var focus := Vector3.ZERO  # where the camera looks: its mage, eased
+var shake := 0.0  # m of camera shake left, decaying (View.quake)
+var _focused := false
+
+
+## A world pixel at height h (meters) above the ground.
+static func at(p: Vector2, h := 0.0) -> Vector3:
+	return Vector3(p.x * PX, h, p.y * PX)
+
+
+## A 3D point back on the ground plane, in world pixels.
+static func flat(v: Vector3) -> Vector2:
+	return Vector2(v.x, v.z) / PX
+
+
+## A 2D heading (radians, 0 = +x) as a rotation about the vertical axis, for a
+## model facing -z (Godot's forward).
+static func yaw(angle: float) -> float:
+	return -angle - PI / 2.0
+
+
+func _enter_tree() -> void:
+	world = self
+
+
+func _exit_tree() -> void:
+	if world == self:
+		world = null
+
+
+func _ready() -> void:
+	camera.fov = FOV
+	camera.near = 0.5
+	camera.far = 200.0
+	camera.rotation = Vector3(-deg_to_rad(PITCH), 0.0, 0.0)
+	add_child(camera)
+	camera.make_current()
+	moon.light_color = MOON
+	moon.light_energy = 0.55
+	moon.rotation = Vector3(deg_to_rad(-55.0), deg_to_rad(-30.0), 0.0)
+	moon.shadow_enabled = true
+	moon.directional_shadow_max_distance = 60.0
+	add_child(moon)
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = SKY
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = AMBIENT
+	e.ambient_light_energy = 0.6
+	e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.tonemap_exposure = 1.1
+	e.glow_enabled = true  # emissive spells, lamps and eyes bloom
+	e.glow_intensity = 0.9
+	e.glow_bloom = 0.05
+	e.glow_hdr_threshold = 0.9
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	e.fog_enabled = true
+	e.fog_light_color = Color(0.05, 0.07, 0.14)
+	e.fog_density = 0.012
+	env.environment = e
+	add_child(env)
+
+
+func _process(delta: float) -> void:
+	var main := get_parent()
+	var p: Node2D = main.local_player() if main and main.has_method("local_player") else null
+	if p:
+		var to := at(p.global_position)
+		focus = to if not _focused else focus.lerp(to, minf(1.0, FOLLOW * delta))
+		_focused = true
+	var back := Vector3(0.0, sin(deg_to_rad(PITCH)), cos(deg_to_rad(PITCH))) * DISTANCE
+	shake = move_toward(shake, 0.0, delta * 1.5)
+	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * shake
+	camera.position = focus + back + jolt
+
+
+## The ground point (world pixels) under a screen point, or under the mouse.
+func ground(screen: Variant = null) -> Vector2:
+	var sp: Vector2 = screen if screen is Vector2 else get_viewport().get_mouse_position()
+	var from := camera.project_ray_origin(sp)
+	var dir := camera.project_ray_normal(sp)
+	if absf(dir.y) < 1e-4:
+		return flat(focus)
+	return flat(from + dir * (-from.y / dir.y))
+
+
+## The world pixels a mage at `mage` has on screen, as a box: the ground
+## under the screen's corners, for a viewport of `size` (its aspect, any size).
+func seen(mage: Vector2, size: Vector2) -> Rect2:
+	var back := Vector3(0.0, sin(deg_to_rad(PITCH)), cos(deg_to_rad(PITCH))) * DISTANCE
+	var box := Rect2(mage, Vector2.ZERO)
+	var aspect := size.x / size.y
+	var half_v := tan(deg_to_rad(FOV) / 2.0)
+	var basis := Basis.from_euler(camera.rotation)
+	for k in 4:
+		var sx := (1.0 if k & 1 else -1.0) * half_v * aspect
+		var sy := (1.0 if k & 2 else -1.0) * half_v
+		var d := basis * Vector3(sx, sy, -1.0)
+		var o := at(mage) + back
+		var t := -o.y / d.y if d.y < -1e-4 else 1e3
+		box = box.expand(flat(o + d * t))
+	return box
+
+
+## The camera shakes: strength in meters (a boss's death, a big blast).
+static func quake(strength: float) -> void:
+	if world:
+		world.shake = maxf(world.shake, strength)
+
+
+## A burst of light at a world pixel (an explosion, a level-up): grows to
+## `radius` px, fades out over `time` s.
+static func flash(at_px: Vector2, radius: float, time: float, color := Color(1.0, 0.7, 0.3)) -> void:
+	if not world:
+		return
+	var l := OmniLight3D.new()
+	l.light_color = color
+	l.omni_range = radius * PX * 0.4
+	l.light_energy = 4.0
+	l.position = at(at_px, 1.2)
+	world.add_child(l)
+	var tw := l.create_tween().set_parallel()
+	tw.tween_property(l, "omni_range", radius * PX, time * 0.3)
+	tw.tween_property(l, "light_energy", 0.0, time).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(l.queue_free)
+
+
+## An unshaded, glowing material: color times energy (above 1 blooms).
+static func glow(color: Color, energy := 2.0, alpha := 1.0, add := true) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(color.r * energy, color.g * energy, color.b * energy, alpha * color.a)
+	if add:
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	if alpha < 1.0 or add:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.no_depth_test = false
+	return m

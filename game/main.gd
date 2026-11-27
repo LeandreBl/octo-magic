@@ -76,6 +76,8 @@ func _ready() -> void:
 	Run.level_gained.connect(send_loadout.bind(false, true))
 	Run.level_gained.connect(func(): _level_blast.rpc_id(1))
 	Run.level_gained.connect(func(): Sfx.play("level_up"))
+	visible = false  # the 2D world only plays: it is seen in 3D (game/view.gd)
+	add_child(View.new())
 	_reset_world()
 	var ui := preload("res://ui/ui.gd").new()
 	ui.name = "UI"
@@ -247,7 +249,8 @@ func _next_wave() -> void:
 ## window wider or taller than this one shows more (stretch aspect
 ## "expand"): up to 21:9 and 4:3.
 func _spawn_enemy(kind: String) -> void:
-	var view := get_viewport_rect().size / Player.ZOOM
+	var box: Rect2 = View.world.seen(Vector2.ZERO, get_viewport_rect().size) if View.world else Rect2(-get_viewport_rect().size / Player.ZOOM / 2.0, get_viewport_rect().size / Player.ZOOM)
+	var view := 2.0 * Vector2(maxf(-box.position.x, box.end.x), maxf(-box.position.y, box.end.y))  # the camera leans: as far as it sees on either side
 	view = Vector2(maxf(view.x, view.y * 21.0 / 9.0), maxf(view.y, view.x * 3.0 / 4.0))
 	var seen := Arena.views(get_tree().get_nodes_in_group("players").map(func(p): return p.position), view)
 	var stats := Run.enemy_stats(kind, Run.wave)

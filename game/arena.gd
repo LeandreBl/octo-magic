@@ -118,6 +118,15 @@ void fragment() {
 	night.material.set_shader_parameter("night", NIGHT)
 	add_child(night)
 	above_img = above.texture.get_image()
+	var floor3d := MeshInstance3D.new()  # placeholder ground until the 3D map
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(RECT.size.x, RECT.size.y) * View.PX
+	floor3d.mesh = plane
+	floor3d.position = View.at(RECT.get_center())
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.16, 0.2, 0.14)
+	floor3d.material_override = m
+	add_child(floor3d)
 	walk_all()  # walked now rather than at the first wave's spawn
 	# The mouse is a staff while the run's map is up: its gem, mirrored to the top left, points.
 	var staff: Image = load("res://assets/icons/staff_crystal.png").get_image()
@@ -180,6 +189,7 @@ func _process(delta: float) -> void:
 ## light it adds at its heart (darker, dimmer).
 static func flash(at: Vector2, radius: float, time: float, color := Color(1.0, 0.7, 0.3)) -> void:
 	flashes.append([at, radius, color, clock, time])
+	View.flash(at, radius, time, color)
 
 
 ## Whether something above covers a mage at pos: its middle or its edge.

@@ -1,15 +1,72 @@
 extends SceneTree
-## Screenshot of a run start: godot --script tests/shot.gd -- out.png
-## Needs a display (not --headless).
+## Screenshots of a run: needs a display (not --headless); on a machine without
+## one, `xvfb-shot` (a private virtual X display) in front.
+##   godot --audio-driver Dummy --path . --script tests/shot.gd -- out.png [key=value...]
+## spell=<game/spells.json id>  the primary spell (default: the profile's)
+## enemies=skeleton,zombie:3    kinds (Run.ENEMIES) around the mage, :n of them
+## drops=gold,mana,scroll       pickups around the mage
+## fire=1                       casts the primary spell all along, at aim
+## aim=x,y                      where the mage aims, px from it (default 200,0)
+## frames=90                    frames before the shot
+## shots=1 every=10             several shots, out_1.png ... every n frames
+## level=1                      a level-up halo just before the shot
+## kill=1                       the enemies die just before the shot
 
 
 func _initialize() -> void:
+	var o := {"frames": "90", "shots": "1", "every": "10", "aim": "200,0"}
+	var args := OS.get_cmdline_user_args()
+	var out: String = args[0]
+	for a in args.slice(1):
+		o[a.get_slice("=", 0)] = a.get_slice("=", 1)
 	var main: Node = load("res://game/main.tscn").instantiate()
 	root.add_child(main)
 	for i in 5:
 		await process_frame
 	main.start_run()
-	for i in 90:
+	await process_frame
+	var p: Node2D = main.local_player()
+	if o.has("spell"):
+		for b in root.get_node("Profile").base_spells:
+			if b.id == o.spell:
+				root.get_node("Run").spells.primary = b.spell
+				main.send_loadout(true)
+	main.to_spawn = []  # no wave: only what is asked
+	for n in main.get_children():
+		if n.is_in_group("enemies"):
+			n.free()
+	var aim := Vector2(float(o.aim.get_slice(",", 0)), float(o.aim.get_slice(",", 1)))
+	var k := 0
+	for spec in (o.enemies.split(",") if o.has("enemies") else []):
+		for i in (int(spec.get_slice(":", 1)) if ":" in spec else 1):
+			var at := p.position + aim.normalized().rotated(k * 0.5 - 0.6) * (140.0 + 30.0 * (k % 3))
+			k += 1
+			main.spawned += 1
+			main.spawner.spawn({"kind": "enemy", "name": "E%d" % main.spawned, "type": spec.get_slice(":", 0),
+				"stats": root.get_node("Run").enemy_stats(spec.get_slice(":", 0), 1), "pos": at})
+	var d := 0
+	for kind in (o.drops.split(",") if o.has("drops") else []):
+		main._drop(kind, 5, p.position + Vector2.from_angle(d * 0.9) * 60.0)
+		d += 1
+	for e in main.get_children():
+		if e.is_in_group("enemies"):
+			e.speed = 0.0  # hold still in shot
+	Settings.pad = true  # aim stays where it is set, not at the mouse
+	if o.get("fire") == "1":
+		p.held = {"primary": true}
+	var frames := int(o.frames)
+	var shots := int(o.shots)
+	for i in frames + (shots - 1) * int(o.every) + 1:
+		p.aim = aim.normalized()
+		p.mana = p.stats.mana
+		if i == frames - 20 and o.get("level") == "1":
+			main._level_blast()
+		if i == frames - 15 and o.get("kill") == "1":
+			for e in main.get_children():
+				if e.is_in_group("enemies"):
+					e.take_damage(1e6)
+		if i >= frames and (i - frames) % int(o.every) == 0:
+			var n := (i - frames) / int(o.every)
+			root.get_texture().get_image().save_png(out if shots == 1 else out.get_basename() + "_%d.png" % (n + 1))
 		await process_frame
-	root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[0])
 	quit()

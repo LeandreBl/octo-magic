@@ -113,27 +113,14 @@ func _ready() -> void:
 		add_child(t)
 	for m in _dye:
 		dye(m, look.hat)
+	var body3d := MeshInstance3D.new()  # placeholder until the 3D octopus
+	body3d.mesh = SphereMesh.new()
+	body3d.name = "Body3D"
+	add_child(body3d)
 	if peer_id == multiplayer.get_unique_id():  # this peer's mage stays mid-screen, the map scrolls
-		var cam := Camera2D.new()  # stops at the arena's edges: near one, the mage leaves mid-screen
-		cam.zoom = Vector2.ONE * ZOOM
-		cam.limit_left = int(Arena.RECT.position.x)
-		cam.limit_top = int(Arena.RECT.position.y)
-		cam.limit_right = int(Arena.RECT.end.x)
-		cam.limit_bottom = int(Arena.RECT.end.y)
-		add_child(cam)
-		cam.make_current()
 		var ear := AudioListener2D.new()  # world sounds are heard from the mage, not the edge-clamped camera
 		add_child(ear)
 		ear.make_current()
-		_fit_camera(cam)
-		get_viewport().size_changed.connect(_fit_camera.bind(cam))
-
-
-## ZOOM, or closer when the window is so elongated (a tall phone in portrait,
-## a very wide screen) that the arena would not fill it.
-func _fit_camera(cam: Camera2D) -> void:
-	var fit := get_viewport_rect().size / Arena.RECT.size
-	cam.zoom = Vector2.ONE * maxf(ZOOM, maxf(fit.x, fit.y))
 
 
 ## A player's loadout as it sends it (untrusted) -> a clean one: spells
@@ -283,6 +270,8 @@ func _stick(slot: Dictionary) -> Vector2:
 
 func _physics_process(delta: float) -> void:
 	queue_redraw()
+	if has_node("Body3D"):
+		$Body3D.position = View.at(position, 0.5)
 	var step := position - _last_pos  # from the synced position: the same on every peer
 	_last_pos = position
 	if delta > 0.0:  # smoothed over the synced jitter: what predicting enemies lead
@@ -356,7 +345,7 @@ func _steer(delta: float) -> void:
 	elif _touch_aim.is_empty():
 		# From the gem the spells leave from, so they fly through the cursor
 		# (from the body they would fly parallel to it, off by the staff).
-		var mouse := get_global_mouse_position()
+		var mouse := View.world.ground() if View.world else get_global_mouse_position()  # the ground under the cursor
 		var from := gem() if mouse.distance_to(gem()) > radius else global_position
 		aim = (mouse - from).normalized()
 		fire = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
