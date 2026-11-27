@@ -57,7 +57,7 @@
 ## Direction artistique
 - **3D vue de dessus** (tâche #521), plus de pixel art : la caméra suit le mage, inclinée ; nuit, brume, bloom, lumières réelles (lampadaires, sorts, cristal du bâton). Voir `docs/3d.md`.
 - Le jeu se joue en 2D (positions, collisions, réseau, tests en pixels) et se voit en 3D : chaque nœud du monde porte son rendu en `Node3D` (`View.at`).
-- Modèles CC0 (KayKit, Kenney) ou construits en code (le mage-poulpe, l'Œil de la peste) ; sorts et effets en particules et shaders, générés depuis les données du sort.
+- Modèles faits avec Argile Forge (image peinte par GPT via Codex, puis modèle 3D), squelettes KayKit (CC0), quelques-uns en code (l'Œil de la peste) ; icônes peintes par GPT ; sorts et effets en particules et shaders, générés depuis les données du sort.
 - Interface : boîtes arrondies à ombre douce ; icônes HD peintes (GPT, `tools/paint_icons.py`, sujets dans `assets/icons/prompts.json`).
 
 ## Multijoueur
