@@ -239,7 +239,7 @@ func _cone_mats() -> void:
 	var half := clampf(body.body.angle * k / 2.0, 3.0, 80.0)
 	var life := 0.45
 	var v := 2.0 * reach / life
-	var o := {"dir": Vector3(0, -0.12, -1), "spread": half, "vel": Vector2(v * 0.8, v), "damp": v / life}
+	var o := {"dir": Vector3(0, 0.05, -1), "spread": half, "vel": Vector2(v * 0.8, v), "damp": v / life}
 	var wind := "dot" if element in ["fire", "lightning"] else "mist"
 	var a := emitters
 	_setup(a[0], wind, 64, life, _pm(color.lerp(Color.WHITE, 0.4), Color(color, 0.6), o.merged({"grow": true, "scale": Vector2(0.4, 1.1)})))
