@@ -549,7 +549,7 @@ func _add(p: GPUParticles3D) -> void:
 ## An emitter's look and motion swapped in place (the cone's reach).
 static func _setup(p: GPUParticles3D, mesh: String, amount: int, life: float, pm: ParticleProcessMaterial) -> void:
 	p.draw_pass_1 = _mesh(mesh)
-	p.amount = amount
+	p.amount = Quality.amount(amount)
 	p.lifetime = life
 	p.process_material = pm
 	p.local_coords = false
@@ -572,7 +572,7 @@ static func _particles(mesh: String, amount: int, life: float, pm: ParticleProce
 ## not the arena's: outside the pool, else the HUD's live icons hold it all run.
 static func _light(parent: Node, c: Color, range_m: float, energy: float, always := false) -> OmniLight3D:
 	var counted := not parent.is_inside_tree() or parent.get_viewport() == parent.get_tree().root
-	if counted and lights >= MAX_LIGHTS and not always:
+	if counted and lights >= Quality.lights(MAX_LIGHTS) and not always:
 		return null
 	var l := OmniLight3D.new()
 	l.light_color = c

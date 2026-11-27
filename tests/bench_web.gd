@@ -1,0 +1,73 @@
+extends SceneTree
+## Not a test: frame rate of a real run (waves, spells, the crowd), for a
+## browser or a phone. The mage takes no damage, walks in a circle and casts
+## its primary at the nearest monster; every second prints "BENCH fps=.."
+## and at the end "BENCH done" with the frame times' median and 95th/99th
+## percentiles (ms). Native: godot --path . --script tests/bench_web.gd -- wave=8
+## Web: an export including it as run/main_loop_type (a class_name; release
+## builds ignore --script), with GODOT_CONFIG.args = ["--", "wave=8", ...].
+## wave=8 seconds=30 quality=high|medium|low (Options > Graphics, not saved)
+
+var times := PackedFloat32Array()
+
+
+func _initialize() -> void:
+	var o := {"wave": "8", "seconds": "30"}
+	for a in OS.get_cmdline_user_args():
+		o[a.get_slice("=", 0)] = a.get_slice("=", 1)
+	for i in 5:
+		await process_frame
+	var main: Node = current_scene  # the web export runs it as its main loop (run/main_loop_type), the scene loaded
+	if not main:
+		main = load("res://game/main.tscn").instantiate()
+		root.add_child(main)
+		for i in 5:
+			await process_frame
+	if o.has("quality"):
+		Settings.set_value("display", "quality", o.quality)  # not saved; auto would lower it
+	main.start_run()
+	await process_frame
+	root.get_node("Run").wave = int(o.wave)  # its monsters: tougher, more of them
+	main.to_spawn = root.get_node("Run").wave_plan(int(o.wave))
+	var p: Node2D = main.local_player()
+	Settings.pad = true  # aim stays where it is set, not at the mouse
+	p.held = {"primary": true}
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
+	var t0 := Time.get_ticks_msec()
+	var last := t0
+	var frames := 0
+	var t := 0.0
+	while Time.get_ticks_msec() - t0 < int(o.seconds) * 1000:
+		var dt := root.get_process_delta_time() if frames else 0.0
+		frames += 1
+		t += dt
+		if Time.get_ticks_msec() - t0 > 3000:  # past the loading screen
+			times.append(dt * 1000.0)
+		p.stats.armor = 1.0
+		p.hp = p.stats.hp
+		p.mana = p.stats.mana
+		p.position = Arena.START + Vector2(cos(t * 0.3), sin(t * 0.3)) * 300.0
+		var near: Node2D = null
+		for e in main.get_children():
+			if e.is_in_group("enemies") and (not near or e.position.distance_to(p.position) < near.position.distance_to(p.position)):
+				near = e
+		if near:
+			p.aim = (near.position - p.position).normalized()
+		if Time.get_ticks_msec() - last >= 1000:
+			last = Time.get_ticks_msec()
+			print("BENCH fps=%d rcpu=%.1fms rgpu=%.1fms enemies=%d wave=%d process=%.1fms physics=%.1fms draws=%d objects=%d prims=%dk nodes=%d" % [
+				Engine.get_frames_per_second(), RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu(),
+				RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()), get_nodes_in_group("enemies").size(), root.get_node("Run").wave,
+				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+				Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+				Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000,
+				Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+		await process_frame
+	var s := times.duplicate()
+	s.sort()
+	var pct := func(q: float) -> float: return s[mini(s.size() - 1, int(s.size() * q))] if s.size() else 0.0
+	print("BENCH done frames=%d median=%.1f p95=%.1f p99=%.1f max=%.1f" % [s.size(), pct.call(0.5),
+		pct.call(0.95), pct.call(0.99), s[-1] if s.size() else 0.0])
+	quit()

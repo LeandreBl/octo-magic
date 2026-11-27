@@ -48,7 +48,7 @@ func _ready() -> void:
 	_look = _build(kind, value)
 	add_child(_look)
 	var gl = GROUND_LIGHT.get(kind)
-	if gl and _lights < MAX_LIGHTS:
+	if gl and _lights < Quality.lights(MAX_LIGHTS):
 		_lights += 1
 		_light = OmniLight3D.new()
 		_light.light_color = gl[1].lightened(0.3)

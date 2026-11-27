@@ -1,6 +1,7 @@
 class_name Settings
 ## Player options, saved in user://settings.cfg: language, volumes, fullscreen,
-## UI scale, the fights' feel (screen shake, damage numbers) and the rebindable keys (first key of each action in REBINDABLE).
+## graphics quality (game/quality.gd), UI scale, the fights' feel (screen shake, damage numbers)
+## and the rebindable keys (first key of each action in REBINDABLE).
 ## Language: the saved choice, else (web) the website's, else the system's;
 ## on web it is shared with the website through localStorage (WEB_LANG).
 
@@ -104,6 +105,7 @@ static func apply() -> void:
 		var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != mode:
 			DisplayServer.window_set_mode(mode)
+	Quality.refresh()
 	for action in REBINDABLE:
 		var code: int = get_value("controls", action, 0)
 		var ev := key_event(action)

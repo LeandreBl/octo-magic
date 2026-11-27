@@ -94,7 +94,7 @@ static func particles(amount: int, life: float, radius: float, up: float, colors
 		m.color_ramp = ramp(colors)
 		return m)
 	var p := GPUParticles3D.new()
-	p.amount = amount
+	p.amount = Quality.amount(amount)
 	p.lifetime = life
 	p.process_material = pm
 	p.draw_pass_1 = spark_mesh(size, add)
@@ -332,7 +332,7 @@ class _Writhe extends MeshInstance3D:
 
 ## A light that counts against LIGHTS_MAX (null past it), under `parent`.
 static func light(parent: Node, color: Color, energy: float, reach: float) -> OmniLight3D:
-	if lights >= LIGHTS_MAX:
+	if lights >= Quality.lights(LIGHTS_MAX):
 		return null
 	lights += 1
 	var l := OmniLight3D.new()

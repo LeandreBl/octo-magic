@@ -313,7 +313,7 @@ func _process(_delta: float) -> void:
 			ui[2] = sp
 			if ui[3]:
 				ui[3].queue_free()
-			var live := SpellIcon.live(sp, self)  # the slot plays its spell
+			var live := SpellIcon.live(sp, self) if Quality.s.icons else [SpellIcon.of(sp), null]  # the slot plays its spell
 			ui[0].texture = live[0]
 			ui[3] = live[1]
 		ui[4].text = Spell.label(sp)  # follows a language change

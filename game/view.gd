@@ -109,8 +109,6 @@ func _ready() -> void:
 	moon.light_color = MOON
 	moon.light_energy = 0.22  # dark: the lamps and the spells are what lights the way
 	moon.rotation = Vector3(deg_to_rad(-55.0), deg_to_rad(-30.0), 0.0)
-	moon.shadow_enabled = true
-	moon.directional_shadow_max_distance = 60.0
 	add_child(moon)
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
@@ -131,6 +129,17 @@ func _ready() -> void:
 	env.environment = e
 	add_child(env)
 	_make_souls()
+	Quality.hub.changed.connect(_quality)
+	_quality()
+
+
+## The moon's shadows and the glow at the graphics quality (Quality): two
+## cascades, one map or none; each shadow map draws the casters once more.
+func _quality() -> void:
+	moon.shadow_enabled = Quality.s.shadows > 0
+	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if Quality.s.shadows > 1 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	moon.directional_shadow_max_distance = 40.0
+	env.environment.glow_enabled = Quality.s.glow
 
 
 func _process(delta: float) -> void:
@@ -324,7 +333,7 @@ static func quake(strength: float) -> void:
 ## A burst of light at a world pixel (an explosion, a level-up): grows to
 ## `radius` px, fades out over `time` s.
 static func flash(at_px: Vector2, radius: float, time: float, color := Color(1.0, 0.7, 0.3)) -> void:
-	if not world or world._flashes >= FLASHES_MAX:
+	if not world or world._flashes >= Quality.lights(FLASHES_MAX):
 		return
 	world._flashes += 1
 	var l := OmniLight3D.new()

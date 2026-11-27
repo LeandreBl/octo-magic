@@ -456,7 +456,7 @@ func _build_fx() -> void:
 static func motes(colors: Array, amount: int, life: float, size: float, at: Vector3, radius: float,
 		gravity: Vector3, speed: float) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
-	p.amount = amount
+	p.amount = Quality.amount(amount)
 	p.lifetime = life
 	p.emitting = false
 	p.position = at

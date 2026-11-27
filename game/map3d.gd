@@ -51,6 +51,7 @@ static var _mats := {}  # [texture, tint] -> the shared see-through material
 var lamps: Array[OmniLight3D] = []
 var _mage_lights: Array[OmniLight3D] = []
 var _grass_mat := ShaderMaterial.new()
+var _tufts: Array[MultiMesh] = []  # the grass, per ground tile: its share shown at the graphics quality
 var _flowers: Array[Vector2] = []  # world m: the angel's flower bed, besides the mask's flowers
 static var _halo_mesh := _make_halo()
 var reticle := MeshInstance3D.new()
@@ -72,6 +73,8 @@ func _ready() -> void:
 	_woods()
 	_ground()
 	_grass()
+	Quality.hub.changed.connect(_quality)
+	_quality()
 	_blossoms()
 	_mist()
 	reticle.mesh = TorusMesh.new()
@@ -573,6 +576,7 @@ func _grass() -> void:
 				mm.instance_count = spots.size()
 				for i in spots.size():
 					mm.set_instance_transform(i, spots[i])
+				_tufts.append(mm)
 				var mmi := MultiMeshInstance3D.new()
 				mmi.multimesh = mm
 				mmi.material_override = _grass_mat
@@ -580,6 +584,13 @@ func _grass() -> void:
 				add_child(mmi)
 			z += CHUNK
 		x += CHUNK
+
+
+## The grass at the graphics quality: a share of each tile's tufts (in a
+## random order: an even thinning), none drawn at all on low.
+func _quality() -> void:
+	for mm in _tufts:
+		mm.visible_instance_count = roundi(mm.instance_count * Quality.s.grass)
 
 
 ## Red blossoms over the grass: the mask's flower patches and the angel's bed.

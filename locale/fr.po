@@ -103,6 +103,24 @@ msgstr "Plein écran"
 msgid "Interface size"
 msgstr "Taille de l'interface"
 
+msgid "Graphics"
+msgstr "Graphismes"
+
+msgid "Auto"
+msgstr "Auto"
+
+msgid "Low"
+msgstr "Basse"
+
+msgid "Medium"
+msgstr "Moyenne"
+
+msgid "High"
+msgstr "Haute"
+
+msgid "Auto: set from this device, lowered while the game runs slowly"
+msgstr "Auto : selon l'appareil, baissée si le jeu ralentit"
+
 msgid "Press a key…"
 msgstr "Appuie…"
 

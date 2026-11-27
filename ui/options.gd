@@ -1,6 +1,6 @@
 extends CenterContainer
-## Options, in two tabs: General (language, interface size, fullscreen, the
-## fights' screen shake and damage numbers, volumes) and Controls (key rebinding and the controls scheme). Every change
+## Options, in two tabs: General (language, interface size, graphics, fullscreen,
+## the fights' screen shake and damage numbers, volumes) and Controls (key rebinding and the controls scheme). Every change
 ## applies at once; "Back" saves (ui/settings.gd).
 
 signal closed
@@ -77,6 +77,22 @@ func _ready() -> void:
 			scale_changed.emit())
 		sizes.add_child(b)
 	_row(display, "Interface size", sizes)
+	var levels := HBoxContainer.new()
+	levels.add_theme_constant_override("separation", 0)
+	var level_group := ButtonGroup.new()
+	for q in [["auto", "Auto"], ["low", "Low"], ["medium", "Medium"], ["high", "High"]]:
+		var b := Button.new()
+		b.text = q[1]
+		b.theme_type_variation = "SideTab"
+		b.toggle_mode = true
+		b.button_group = level_group
+		b.button_pressed = Quality.choice() == q[0]
+		b.custom_minimum_size = Vector2(70, 44)
+		b.add_theme_font_size_override("font_size", 16)
+		b.tooltip_text = "Auto: set from this device, lowered while the game runs slowly" if q[0] == "auto" else ""
+		b.pressed.connect(func(): Settings.set_value("display", "quality", q[0]))
+		levels.add_child(b)
+	_row(display, "Graphics", levels)
 	if not OS.has_feature("web") and not OS.has_feature("mobile"):
 		var full := CheckButton.new()
 		full.button_pressed = Settings.get_value("display", "fullscreen", false)
