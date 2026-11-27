@@ -49,7 +49,13 @@ var _gone := 0.0
 static func of(b: SpellBody) -> void:
 	var v := SpellVfx.new()
 	v.body = b
-	b.get_parent().add_child.call_deferred(v)
+	var id := b.get_instance_id()  # not the body itself: a lambda capture freed is an error
+	(func():
+		var o := instance_from_id(id) as Node
+		if o and o.is_inside_tree():
+			o.get_parent().add_child(v)
+		else:  # gone before its first frame (tests, a new run)
+			v.free()).call_deferred()
 
 
 func _ready() -> void:
@@ -140,7 +146,8 @@ func _bolt() -> void:
 	var fast: float = body.body.speed / 400.0
 	_add(_particles("dot", clampi(int(28 * fast), 16, 56), 0.3, _pm(hot, color,
 		{"vel": Vector2(0.0, 0.25), "scale": Vector2(size * 2.2, size * 3.2), "radius": size * 0.3})))
-	_flavour(size * 0.5, 1.0, false)
+	if body.depth == 0:  # sub-casts come in numbers (radial bursts...): core, tail and trail only
+		_flavour(size * 0.5, 1.0, false)
 	light = _light(self, color, maxf(2.5, size * 14.0), 1.6)
 	if body.depth == 0:  # the cast's flash at the staff
 		SpellVfx.burst(body.get_parent(), View.at(body.origin, H), color, element, 0.6, false)
