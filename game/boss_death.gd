@@ -1,29 +1,29 @@
 class_name BossDeath
 extends Node2D
-## A boss's death, played on every peer where it fell (main.gd _killed): it
-## staggers through its death strip, flickering, while blasts pop over its
-## body and the screen trembles; then it blows up: a huge explosion over a
-## shockwave, a ring of blasts, a white flash and a hard shake.
-## Art: PixelLab (tools/make_monsters.py): <look>/death.png, fx/boss_blast.png,
-## fx/boss_explosion.png, fx/shockwave.png. Missing art is skipped.
+## A boss's death, played on every peer where it fell (main.gd _killed): its
+## body staggers through its death, flickering white hot, while blasts pop
+## over it and the camera trembles; then it blows up: a huge explosion over a
+## shockwave, a ring of blasts, its body burnt away, a white flash and a hard
+## shake (View.quake).
 
-const Enemy := preload("res://game/enemy.gd")  # its art helpers
 const AGONY := 1.4  # s of staggering before the big blast
 const BLASTS := 10  # popping over its body during the agony
 const RING := 8  # blasts thrown around it by the big one
 const FLASH := 0.4  # s of the white screen fading out
-const SHAKE := 18.0  # px of camera shake at the big blast (calibration knob)
+const BOOM := 1.2  # s the big blast lasts (shockwave, smoke)
+const SHAKE := 0.6  # m of camera shake at the big blast (calibration knob)
 
 var look := "boss"
 var radius := 58.0
 var angle := PI / 2.0  # its heading, as enemy.gd turns it
 var age := 0.0
-var _blasts := []  # [time s, offset, size px]
+var body: Monster3D
+var _blasts := []  # [time s, offset px, size px]
 var _flash := ColorRect.new()
+var _wave: MeshInstance3D
 
 
 func _ready() -> void:
-	z_index = SpellBody.ABOVE_DECOR
 	for i in BLASTS:  # faster and faster toward the end
 		var t := AGONY * sqrt(float(i) / BLASTS)
 		_blasts.append([t, Vector2.from_angle(randf() * TAU) * randf() * radius, radius * randf_range(0.9, 1.6)])
@@ -37,68 +37,55 @@ func _ready() -> void:
 	_flash.color = Color(1, 1, 1, 0)
 	layer.add_child(_flash)
 	add_child(layer)
-
-
-## Seconds strip `file` plays once (0 when not generated).
-static func length(file: String) -> float:
-	var tex := Enemy.art(file)
-	return tex.get_width() / tex.get_height() / Enemy.FPS if tex else 0.0
+	body = Monster3D.make(look, radius)
+	add_child(body)
+	body.age = Monster3D.RISE
+	body.position = View.at(position, body.spec.get("float", 0.0))
+	body.rotation.y = View.yaw(angle) + PI
+	body.play("death", AGONY * 1.2)
 
 
 func _process(delta: float) -> void:
 	var was := age
 	age += delta
-	queue_redraw()
 	for b in _blasts:
 		if was < b[0] and age >= b[0]:
 			Sfx.play("blast", global_position)
-			Arena.flash(global_position + b[1], b[2] * 2.5, 0.5)
+			var at: Vector2 = position + b[1]
+			MonsterFx.explosion(get_parent(), View.at(at, randf_range(0.3, 1.5) * radius * View.PX), b[2] * View.PX * 0.5)
+	var boom := age - AGONY
 	if was < AGONY and age >= AGONY:
-		Arena.flash(global_position, radius * 9.0, 1.6, Color(0.85, 0.65, 0.45))
+		Arena.flash(position, radius * 9.0, 1.6, Color(0.85, 0.65, 0.45))
 		Sfx.play("boom")
 		Sfx.play("boss_die")
-	var boom := age - AGONY
+		View.quake(SHAKE)
+		var r := radius * View.PX
+		MonsterFx.explosion(get_parent(), View.at(position, r), r * 2.0)
+		MonsterFx.burst(get_parent(), View.at(position, r * 0.5), 30, 1.2, r * 0.6, r * 5.0,
+			[Color(0.95, 0.9, 0.8, 1.0), Color(0.6, 0.55, 0.5, 0.0)], r * 0.25, 9.0, 70.0)  # bones flying
+		_shockwave()
+	if body:
+		body.advance(delta)
+		var hot := clampf(age / AGONY, 0.0, 1.0)
+		var flick := 0.5 + 0.5 * sin(age * (20.0 + 30.0 * hot))
+		if body.mesh:
+			body.mesh.set_instance_shader_parameter("flash", Color(1.0, 0.85, 0.6, hot * 0.7 * flick))
+		body.position = View.at(position, body.spec.get("float", 0.0)) + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * hot * 0.08
+		body.set_dissolve(clampf(boom / 0.35, 0.0, 1.0))
+		if age < AGONY:
+			View.quake(0.12 * hot)
+	if _wave:
+		var k := clampf(boom / BOOM, 0.0, 1.0)
+		_wave.scale = Vector3.ONE * radius * View.PX * (1.0 + 9.0 * ease(k, 0.4))
+		_wave.set_instance_shader_parameter("fade", 1.0 - k)
 	_flash.color.a = clampf(1.0 - boom / FLASH, 0.0, 1.0) * 0.85 if boom >= 0.0 else 0.0
-	var cam := get_viewport().get_camera_2d()
-	if cam:  # trembles harder through the agony, then the jolt of the big one, settling
-		var k := age / AGONY * 0.3 if boom < 0.0 else maxf(0.0, 1.0 - boom / 0.8)
-		cam.offset = Vector2.from_angle(randf() * TAU) * SHAKE * k
-	if boom > maxf(length("fx/boss_explosion"), FLASH) + 0.4:
+	if boom > maxf(BOOM, FLASH) + 0.4:
 		queue_free()
 
 
-func _exit_tree() -> void:
-	var cam := get_viewport().get_camera_2d()
-	if cam:
-		cam.offset = Vector2.ZERO
-
-
-func _draw() -> void:
-	var boom := age - AGONY
-	var size := radius * 2.5  # as enemy.gd draws it
-	var death := Enemy.art(look + "/death")
-	if boom < 0.0:  # the boss, flickering brighter and brighter
-		var tex := death if death else Enemy.art(look + "/walk")
-		if tex:
-			var n := tex.get_width() / tex.get_height()
-			var f := mini(int(age / AGONY * n), n - 1) if death else 0
-			var glow := 1.0 + age / AGONY * (1.5 + sin(age * 40.0))
-			draw_set_transform(Vector2.ZERO, angle - PI / 2.0)  # the art faces down
-			Enemy.draw_frame(self, tex, f, size, Color(glow, glow, glow))
-			draw_set_transform(Vector2.ZERO)
-	else:
-		_sheet("fx/shockwave", boom, radius * 8.0, Color(1, 1, 1, clampf(2.0 - boom * 2.0, 0.0, 1.0)))
-		_sheet("fx/boss_explosion", boom, radius * 7.0)
-	for b in _blasts:
-		_sheet("fx/boss_blast", age - b[0], b[2], Color.WHITE, b[1])
-
-
-## Frame at `t` s of one-shot strip `file`, `size` px, at `at`; nothing
-## before it starts or once it ended.
-func _sheet(file: String, t: float, size: float, tint := Color.WHITE, at := Vector2.ZERO) -> void:
-	var tex := Enemy.art(file)
-	if not tex or t < 0.0 or t >= length(file):
-		return
-	draw_set_transform(at)
-	Enemy.draw_frame(self, tex, int(t * Enemy.FPS), size, tint)
-	draw_set_transform(Vector2.ZERO)
+## A ring of light racing out over the ground.
+func _shockwave() -> void:
+	_wave = MonsterFx.zone_plane(1.0, Color(1.0, 0.75, 0.4), 0)
+	_wave.set_instance_shader_parameter("progress", 0.0)
+	_wave.position = View.at(position, 0.06)
+	add_child(_wave)

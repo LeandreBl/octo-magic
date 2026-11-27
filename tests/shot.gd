@@ -5,7 +5,7 @@ extends SceneTree
 ## spell=<game/spells.json id>  the primary spell (default: the profile's)
 ## spellfile=/tmp/s.json        the primary spell from a JSON file (a forged one)
 ## stats=explode:60,chain:3     the mage's stats set (sub-skills: embers, explode...)
-## enemies=skeleton,zombie:3    kinds (Run.ENEMIES) around the mage, :n of them
+## enemies=skeleton,zombie:3    kinds (Run.ENEMIES) around the mage, :n of them (or looks: fire_mage_shield)
 ## drops=gold,mana,scroll       pickups around the mage (they stay on the floor), far=60 px away
 ## status=burn,quad             statuses on the mage (Player.STATUS_FILTERS), shield=1 its shield
 ## meditate=1 eye=1             the Meditatio channel; the weird_eye arrows
@@ -18,6 +18,12 @@ extends SceneTree
 ## level=1 lead=20               a level-up halo `lead` frames before the shot
 ## kill=1                       the enemies die just before the shot
 ## at=x,y                      the mage stands there (world px; default the start)
+## god=1                        the mage takes no damage (monsters attacking it)
+## estatus=freeze               the enemies take that status (freeze, stun, burn, poison, slow)
+## slow=0.25                    game time that much slower (the software renderer drops frames)
+
+
+const RunState := preload("res://game/run.gd")
 
 
 func _initialize() -> void:
@@ -59,8 +65,13 @@ func _initialize() -> void:
 			k += 1
 			main.spawned += 1
 			asked.append("E%d" % main.spawned)
-			main.spawner.spawn({"kind": "enemy", "name": "E%d" % main.spawned, "type": spec.get_slice(":", 0),
-				"stats": root.get_node("Run").enemy_stats(spec.get_slice(":", 0), 1), "pos": at})
+			var look: String = spec.get_slice(":", 0)  # a kind, or a kind_variant look
+			var kind: String = look
+			while kind != "" and not RunState.ENEMIES.has(kind):
+				kind = kind.substr(0, maxi(kind.rfind("_"), 0))
+			var es: Dictionary = RunState.enemy_stats(kind, 1)
+			es.look = look
+			main.spawner.spawn({"kind": "enemy", "name": "E%d" % main.spawned, "type": kind, "stats": es, "pos": at})
 	var d := 0
 	for kind in (o.drops.split(",") if o.has("drops") else []):
 		main._drop(kind, 5, p.position + Vector2.from_angle(d * 0.9) * float(o.get("far", "60")))
@@ -71,11 +82,18 @@ func _initialize() -> void:
 	Settings.pad = true  # aim stays where it is set, not at the mouse
 	if o.get("fire") == "1":
 		p.held = {"primary": true}
+	Engine.time_scale = float(o.get("slow", "1"))
 	var frames := int(o.frames)
 	var shots := int(o.shots)
 	for i in frames + (shots - 1) * int(o.every) + 1:
 		p.aim = aim.normalized()
 		p.mana = p.stats.mana
+		if o.get("god") == "1":
+			p.stats.armor = 1.0  # every hit absorbed
+		if o.has("estatus"):
+			for e in main.get_children():
+				if e.is_in_group("enemies"):
+					e.statuses[o.estatus] = [1.0, 1.0]
 		for e in main.get_children():
 			if e.is_in_group("enemies") and not str(e.name) in asked:
 				e.free()

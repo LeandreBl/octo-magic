@@ -396,21 +396,25 @@ func _test_perks(run: Object, p: Object) -> void:
 	p.bonuses = {}
 
 
-## Bosses die in a show of their own: art for each, blasts, then gone.
+## Every monster has a 3D look moving for each of its spells and dying;
+## bosses die in a show of their own: blasts, then gone.
 func _test_boss_death() -> void:
-	for k in RunState.BOSSES.values():
-		check(Enemy.art(k + "/death") != null, "%s has a death animation" % k)
-	check(BossDeath.length("fx/boss_explosion") > 0.5, "the big explosion plays")
-	# every look plays a move for each of its spells, the melee ones a strike
 	for k in RunState.ENEMIES:
 		var e: Dictionary = RunState.ENEMIES[k]
-		var anims: Array = e.get("spells", []).filter(func(sp): return Enemy.SPELL_ANIM.has(sp.type)).map(func(sp): return Enemy.SPELL_ANIM[sp.type][0])
-		if not e.has("spells"):
-			anims.append("attack")
 		var looks := [k] + ([k + "_" + e.variant[0]] if e.has("variant") else [])
+		var anims: Array = e.get("spells", []).filter(func(sp): return Enemy.SPELL_ANIM.has(sp.type)).map(func(sp): return Enemy.SPELL_ANIM[sp.type][0])
+		anims.append("attack")
 		for look in looks:
-			for a in anims:
-				check(Enemy.art(look + "/" + a) != null, "%s has its %s animation" % [look, a])
+			check(Monster3D.LOOKS.has(look), "%s has a 3D look" % look)
+			var still: bool = Monster3D.LOOKS.get(look, {}).get("eye", false)  # the Blight Eye floats, no moves
+			for a in anims + ["walk", "death"]:
+				var anim := Monster3D.move_anim(look, Monster3D.act_move(look, a) if a in anims else a)
+				check(still or anim != "", "%s moves for %s" % [look, a])
+	var m := Monster3D.make("skeletal_warrior_helmet", 19.0)
+	root.add_child(m)
+	check(m.anim != null and m.anim.has_animation(Monster3D.move_anim(m.look, "walk")), "a monster's body has its moves")
+	check(m.mesh.mesh.get_surface_count() == 2, "its parts and weapons merged in one mesh, its eyes apart")
+	m.free()
 	var fx := BossDeath.new()
 	root.add_child(fx)
 	check(fx._blasts.size() == BossDeath.BLASTS + BossDeath.RING, "blasts planned")
@@ -419,9 +423,7 @@ func _test_boss_death() -> void:
 	fx._process(10.0)
 	check(fx.is_queued_for_deletion(), "gone once it blew up")
 	fx.free()
-	# every other monster falls in a death strip, then fades out
-	for look in DirAccess.get_directories_at("res://assets/monsters"):
-		check(look == "fx" or Enemy.art(look + "/death") != null, "%s has a death animation" % look)
+	# every other monster falls in its death move, then burns away
 	var c := Enemy.Corpse.new()
 	root.add_child(c)
 	check(not c.is_queued_for_deletion(), "a corpse plays its death")

@@ -4,10 +4,9 @@ extends Node2D
 ## the AI moves it, each of its spells is cast on its own timer (see cast).
 ## Coop: simulated on the host, chasing the nearest mage standing; peers get
 ## its position, hp and statuses, and draw its shots and zones.
-## Look: PixelLab sprites (tools/make_monsters.py), assets/monsters/<kind>/
-## <anim>.png strips of square frames seen from straight above, facing down,
-## turned toward where it goes (or its mage when still), and the effects of
-## its attacks in assets/monsters/fx/.
+## Look: a 3D body (Monster3D, by its look), turned toward where it goes (or
+## its mage when still), playing its moves; its attacks' effects (Shot, Zone,
+## Beam) in MonsterFx.
 
 signal killed(enemy: Node2D)
 signal summoned(kind: String, pos: Vector2, hp: float)  # summon spells, spawned by main.gd (hp: share of a real one's)
@@ -16,10 +15,8 @@ const CROWD := 120  # no summons past this many enemies
 ## Half the world seen on a 16:9 screen (1280x720 / Player.ZOOM): its spells
 ## reach the mage only from within it (see in_view), whatever the real window.
 const VIEW := Vector2(480.0, 270.0)
-const FPS := 12.0
-const Self := preload("res://game/enemy.gd")  # its static art for the inner classes
-## The move each spell type plays (assets/monsters/<look>/<anim>.png, skipped
-## when not drawn), and for how long; "attack" also plays on a touch.
+## The move each spell type plays (Monster3D: its model's animation for it),
+## and for how long; "attack" also plays on a touch.
 const SPELL_ANIM := {"summon": ["summon", 0.7], "ring": ["summon", 0.7],
 	"bolt": ["attack", 0.5], "puddle": ["attack", 0.5], "burst": ["attack", 0.5],
 	"laser": ["attack", 0.6], "teleport": ["vanish", 0.5]}
@@ -58,23 +55,17 @@ var _act_time := 0.0
 var _act_len := 1.0
 var predicts := false  # leads its mage (PREDICT_SHARE of them, see lead)
 var _way := Vector2.ZERO  # its last Arena.way (_steer)
+var body: Monster3D  # its look
 
 static var _textures := {}
 
 
-## res://assets/monsters/<file>.png, null when not generated.
+## res://assets/monsters/<file>.png, null when missing (main.gd's level halo).
 static func art(file: String) -> Texture2D:
 	if not _textures.has(file):
 		var path := "res://assets/monsters/%s.png" % file
 		_textures[file] = load(path) if ResourceLoader.exists(path) else null
 	return _textures[file]
-
-
-## Draws frame `f` (wrapped) of strip `tex` on `item`, centered, `size` wide.
-static func draw_frame(item: CanvasItem, tex: Texture2D, f: int, size: float, tint := Color.WHITE) -> void:
-	var n := tex.get_height()
-	var src := Rect2(wrapi(f, 0, tex.get_width() / n) * n, 0, n, n)
-	item.draw_texture_rect_region(tex, Rect2(-size / 2.0, -size / 2.0, size, size), src, tint)
 
 
 func setup(k: String, s: Dictionary) -> void:
@@ -94,6 +85,12 @@ func setup(k: String, s: Dictionary) -> void:
 
 func _ready() -> void:
 	add_to_group("enemies")
+	body = Monster3D.make(data.get("look", kind), radius)
+	add_child(body)
+
+
+func _process(delta: float) -> void:
+	body.follow(self, delta)
 
 
 func take_damage(amount: float) -> void:
@@ -127,7 +124,6 @@ static func nearest_player(from: Node2D, ok := Callable()) -> Node2D:
 
 
 func _physics_process(delta: float) -> void:
-	queue_redraw()
 	var step := position - _last_pos
 	_last_pos = position
 	_moving = step.length() > 0.2
@@ -333,7 +329,7 @@ func _play(anim: String, duration: float) -> void:
 
 ## A zone: warns for `delay` seconds, then hurts once (`damage`) and/or
 ## every second for `linger` seconds (`dps`), showing effect `fx`
-## (assets/monsters/fx/). Damage 0: a warning (or an effect) only.
+## (Zone.FX_LEN). Damage 0: a warning (or an effect) only.
 @rpc("authority", "call_local", "reliable")
 func _zone(pos: Vector2, r: float, delay: float, damage: float, dps: float, color: Color, linger: float, fx: String) -> void:
 	var z := Zone.new()
@@ -348,60 +344,54 @@ func _zone(pos: Vector2, r: float, delay: float, damage: float, dps: float, colo
 	get_parent().add_child(z)
 
 
-func _draw() -> void:
-	var tint := Color.WHITE
-	if statuses.has("freeze"): tint = Color("#9be7ff")
-	elif statuses.has("stun"): tint = Color("#fff27a")
-	elif statuses.has("burn"): tint = Color("#ffb08a")
-	elif statuses.has("poison"): tint = Color("#d1b8ff")
-	elif statuses.has("slow"): tint = Color("#cdeeff")
-	var size := radius * 2.5  # the art fills ~90% of its frame: its body overflows the hit circle a bit
-	var look: String = data.get("look", kind)
-	var anim := _act if _act_time > 0.0 and art(look + "/" + _act) else "walk"
-	var tex := art(look + "/" + anim)
-	if tex:
-		var n := tex.get_width() / tex.get_height()
-		# still ones loop their walk strip (an idle) all the time
-		var f := int(Arena.clock * FPS) if _moving or data.get("ai") == "still" else 0
-		if anim != "walk":  # the move plays once over its duration
-			f = mini(int((1.0 - _act_time / _act_len) * n), n - 1)
-		draw_set_transform(Vector2.ZERO, _angle - PI / 2.0)  # the art faces down
-		draw_frame(self, tex, f, size, tint)
-		draw_set_transform(Vector2.ZERO)
-	else:  # not generated yet
-		draw_circle(Vector2.ZERO, radius, Color(data.get("color", "#4caf50")) * tint)
-
-
-## A fallen enemy (main.gd _killed): plays <look>/death.png once where it
-## fell, turned as it was, then fades out. Nothing when not generated.
+## A fallen enemy (main.gd _killed): its body plays its death where it fell,
+## turned as it was, then burns away into wisps. Past CORPSES of them at once
+## (a horde dying), only the wisps.
 class Corpse extends Node2D:
-	const FADE := 0.4  # s
+	const FALL := 0.9  # s of its death move
+	const BURN := 0.7  # s burning away after it
+	const CORPSES := 40
+	static var alive := 0
 	var look := "skeleton"
 	var radius := 12.0
 	var angle := PI / 2.0
 	var age := 0.0
-	var _tex: Texture2D
+	var body: Monster3D
 
 	func _ready() -> void:
-		z_index = -1  # under the living
-		_tex = Self.art(look + "/death")
-		if not _tex:
+		alive += 1
+		if alive > CORPSES:
+			_wisps()
 			queue_free()
+			return
+		body = Monster3D.make(look, radius)
+		add_child(body)
+		body.age = Monster3D.RISE  # already out of the ground
+		body.position = View.at(position, body.spec.get("float", 0.0))
+		body.rotation.y = View.yaw(angle) + PI  # as Monster3D.follow turns it
+		body.play("death", FALL)
+
+	func _exit_tree() -> void:
+		alive -= 1
 
 	func _process(delta: float) -> void:
+		var was := age
 		age += delta
-		queue_redraw()
-		if age > _len() + FADE:
+		if not body:
+			return
+		body.advance(delta)
+		if was < FALL and age >= FALL:
+			_wisps()
+		body.set_dissolve(clampf((age - FALL) / BURN, 0.0, 1.0))
+		if age > FALL + BURN:
 			queue_free()
 
-	func _len() -> float:
-		return _tex.get_width() / _tex.get_height() / FPS
-
-	func _draw() -> void:
-		var n := _tex.get_width() / _tex.get_height()
-		draw_set_transform(Vector2.ZERO, angle - PI / 2.0)  # the art faces down
-		Self.draw_frame(self, _tex, mini(int(age * FPS), n - 1), radius * 2.5,
-			Color(1, 1, 1, clampf((_len() + FADE - age) / FADE, 0.0, 1.0)))
+	## Its soul leaving: wisps of its eyes' color rising.
+	func _wisps() -> void:
+		var c: Color = Monster3D.LOOKS.get(look, {}).get("eyes", Color(0.35, 0.95, 1.0))
+		var r := radius * View.PX
+		MonsterFx.burst(get_parent() if get_parent() else self, View.at(position, r), 10, 0.8, r * 0.6, 1.5,
+			[Color(c, 0.0), Color(c * 1.5, 0.9), Color(c, 0.0)], r * 0.4, -1.5, 30.0)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -425,14 +415,20 @@ class Beam extends Node2D:
 	var time := 1.5
 	var dps := 30.0
 	var age := 0.0
-	var _tex: Texture2D
+	var look: Node3D
 
 	func _ready() -> void:
-		_tex = Self.art("fx/green_laser")
+		look = MonsterFx.beam(length, WIDTH)
+		add_child(look)
+		look.position = View.at(position)
+		look.rotation.y = View.yaw(rotation)
+		MonsterFx.set_beam(look, age, delay, time)
+
+	func _process(_delta: float) -> void:
+		MonsterFx.set_beam(look, age, delay, time)
 
 	func _physics_process(delta: float) -> void:
 		age += delta
-		queue_redraw()
 		if age >= delay and multiplayer.is_server():
 			var dir := Vector2.from_angle(rotation)
 			for p in get_tree().get_nodes_in_group("players"):
@@ -442,20 +438,13 @@ class Beam extends Node2D:
 		if age > delay + time:
 			queue_free()
 
-	func _draw() -> void:
-		if age < delay:  # the warning: a thin line
-			draw_line(Vector2.ZERO, Vector2(length, 0), Color(0.46, 1.0, 0.0, 0.3 + 0.5 * age / delay), 2.0)
-		elif _tex:  # its sheet stretched along the line, fading out at the end
-			var n := _tex.get_height()
-			var f := wrapi(int((age - delay) * FPS), 0, _tex.get_width() / n)
-			draw_texture_rect_region(_tex, Rect2(0, -WIDTH, length, WIDTH * 2.0), Rect2(f * n, 0, n, n),
-				Color(1, 1, 1, clampf((delay + time - age) / 0.2, 0.0, 1.0)))
-		else:
-			draw_line(Vector2.ZERO, Vector2(length, 0), Color("#76ff03"), WIDTH)
-
 
 ## A ground zone cast by an enemy (see _zone); hurts mages on the host only.
+## Its look: a warning ring filling up for `delay` s, then its effect
+## (MonsterFx: a poison pool, a fire pit, smoke, the cracks of a summoning).
 class Zone extends Node2D:
+	## s each effect plays once (it lasts `linger` s when longer)
+	const FX_LEN := {"shadow": 0.6, "summon": 0.9, "poison": 0.5, "fire_pool": 0.5, "": 0.25}
 	var radius := 50.0
 	var delay := 1.0
 	var damage := 0.0
@@ -464,16 +453,24 @@ class Zone extends Node2D:
 	var color := Color.RED
 	var fx := ""
 	var age := 0.0
-	var _fx_tex: Texture2D
+	var look := Node3D.new()
+	var _warn: MeshInstance3D
+	var _plane: MeshInstance3D
 
 	func _ready() -> void:
-		z_index = -1  # under the mages and enemies
-		_fx_tex = Self.art("fx/" + fx) if fx else null
+		add_child(look)
+		look.position = View.at(position)
+		if delay > 0.0:
+			_warn = MonsterFx.zone_plane(radius * View.PX, color, 0)
+			look.add_child(_warn)
+		else:
+			_land()
 
 	func _physics_process(delta: float) -> void:
 		var was := age
 		age += delta
-		queue_redraw()
+		if was < delay and age >= delay and delay > 0.0:
+			_land()
 		if age >= delay and multiplayer.is_server():
 			for p in get_tree().get_nodes_in_group("players"):
 				if p.hp > 0.0 and position.distance_to(p.position) < radius + p.radius:
@@ -484,26 +481,32 @@ class Zone extends Node2D:
 		if age > delay + maxf(linger, _fx_len()):
 			queue_free()
 
+	func _process(_delta: float) -> void:
+		if _warn:
+			_warn.set_instance_shader_parameter("progress", clampf(age / delay, 0.0, 1.0))
+		if _plane:
+			_plane.set_instance_shader_parameter("fade", clampf((delay + maxf(linger, _fx_len()) - age) / 0.4, 0.0, 1.0))
+
 	## Seconds the effect plays once.
 	func _fx_len() -> float:
-		return _fx_tex.get_width() / _fx_tex.get_height() / FPS if _fx_tex else 0.2
+		return FX_LEN.get(fx, 0.25)
 
-	func _draw() -> void:
-		if age < delay:  # the warning: an outline filling up
-			draw_arc(Vector2.ZERO, radius, 0, TAU, 48, Color(color, 0.8), 2.0)
-			draw_circle(Vector2.ZERO, radius * age / delay, Color(color, 0.25))
-		elif _fx_tex:  # once, or looping while it lingers; fades out at the end
-			var n := _fx_tex.get_width() / _fx_tex.get_height()
-			var f := int((age - delay) * FPS)
-			var left := delay + maxf(linger, _fx_len()) - age
-			Self.draw_frame(self, _fx_tex, f if linger > 0.0 else mini(f, n - 1), radius * 2.4,
-				Color(1, 1, 1, clampf(left / 0.3, 0.0, 1.0)))
-		else:
-			draw_circle(Vector2.ZERO, radius, Color(color, 0.45 if linger > 0.0 else 0.6 * (1.0 - (age - delay) / 0.2)))
+	## The warning is over: its effect shows.
+	func _land() -> void:
+		if _warn:
+			_warn.queue_free()
+			_warn = null
+		if MonsterFx.ZONE_MODES.has(fx):
+			_plane = MonsterFx.zone_plane(radius * View.PX * (1.15 if fx != "summon" else 1.0), color, MonsterFx.ZONE_MODES[fx])
+			_plane.position.y = 0.03
+			look.add_child(_plane)
+			if linger > 0.0:
+				MonsterFx.zone_life(fx, radius * View.PX, look)
+		MonsterFx.zone_burst(fx, get_parent() if get_parent() else self, look.position, radius * View.PX, color)
 
 
 ## An enemy projectile: flies straight, hurts a mage on touch (on the host;
-## peers only draw it).
+## peers only draw it). Its look: MonsterFx.shot.
 class Shot extends Node2D:
 	const RADIUS := 5.0
 	var velocity := Vector2.ZERO
@@ -512,9 +515,20 @@ class Shot extends Node2D:
 	var fire := false  # fire damage (Player.hurt)
 	var from: Node2D  # its enemy, for its effect (may be dead by the hit)
 	var age := 0.0
+	var look: Node3D
 
 	func _ready() -> void:
 		add_to_group("shots")  # repelled by spells (SpellBody._repel_shots)
+		look = MonsterFx.shot(fx)
+		add_child(look)
+		_process(0.0)
+
+	func _process(delta: float) -> void:
+		look.position = View.at(position, MonsterFx.SHOT_HEIGHT)
+		look.rotation.y = View.yaw(velocity.angle())
+		var spin := look.get_node_or_null("Spin")
+		if spin:
+			spin.rotate_x(delta * 18.0)
 
 	func _physics_process(delta: float) -> void:
 		position += velocity * delta
@@ -528,15 +542,7 @@ class Shot extends Node2D:
 				hit.hurt(damage, fire)
 				if is_instance_valid(from):
 					from._afflict(hit)
+			MonsterFx.impact(get_parent(), look.position, MonsterFx.SHOTS.get(fx, MonsterFx.SHOTS.bolt)[0])
 			queue_free()
 		elif age > 6.0:
 			queue_free()
-		queue_redraw()
-
-	func _draw() -> void:
-		var tex: Texture2D = Self.art("fx/" + fx)
-		if not tex:
-			draw_circle(Vector2.ZERO, RADIUS, Color("#ff5252"))
-			return
-		draw_set_transform(Vector2.ZERO, velocity.angle())  # the art flies right
-		Self.draw_frame(self, tex, int(age * FPS), RADIUS * 6.0)

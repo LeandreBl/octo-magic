@@ -1,0 +1,63 @@
+shader_type spatial;
+// A monster's body (game/monster3d.gd): the KayKit atlas texture, its cloth
+// recolored, its bones tinted; flashes white when hit, takes a status's tint,
+// burns away from the feet up when it dies (dissolve).
+
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform vec3 tint : source_color = vec3(1.0);  // multiplies everything but the cloth
+uniform vec4 robe : source_color = vec4(0.0);  // the purple cloth turns this color, by a
+uniform vec3 glow : source_color = vec3(0.0);  // emission over the body (burning, cursed)
+uniform vec3 edge : source_color = vec3(1.0, 0.5, 0.15);  // the dissolve's burning rim
+uniform float top = 2.0;  // m: the model's height, for the dissolve sweep
+instance uniform vec4 flash : source_color = vec4(0.0);  // hit flash or status tint, a: strength
+instance uniform float dissolve = 0.0;  // 0..1: burned away from the feet up
+
+varying vec3 local;
+
+vec3 hsv(vec3 c) {
+	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+	vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+	vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+	float d = q.x - min(q.w, q.y);
+	return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x);
+}
+
+float hash(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float noise(vec3 x) {
+	vec3 i = floor(x);
+	vec3 f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+
+void vertex() {
+	local = VERTEX;
+}
+
+void fragment() {
+	vec3 c = texture(tex, UV).rgb;
+	vec3 h = hsv(c);
+	float cloth = robe.a * step(0.6, h.x) * step(h.x, 0.86) * smoothstep(0.28, 0.34, h.y);
+	vec3 r = robe.rgb * (0.15 + h.z * 1.3);
+	vec3 col = mix(c * tint, r, cloth);
+	col = mix(col, flash.rgb, flash.a);
+	ALBEDO = col;
+	ROUGHNESS = 0.85;
+	RIM = 0.6;  // reads against the dark ground
+	RIM_TINT = 0.4;
+	EMISSION = glow + flash.rgb * flash.a * 0.6;
+	if (dissolve > 0.0) {
+		float n = noise(local * 9.0) * 0.35 + local.y / top;
+		float cut = dissolve * 1.4 - 0.05;
+		if (n < cut) {
+			discard;
+		}
+		EMISSION += edge * 6.0 * (1.0 - smoothstep(0.0, 0.08, n - cut));
+	}
+}
