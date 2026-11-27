@@ -9,14 +9,23 @@ extends Node3D
 ## turns see-through around it. Child of the Arena; nothing here plays.
 
 const ART := "res://assets/maps/graveyard/"
-const KENNEY := "res://assets/models/kenney_graveyard/"
-const KAYKIT := "res://assets/models/kaykit_halloween/"
+const ARGILE := "res://assets/models/argile/map/"  # the owner's Argile Forge models (README there)
+const TWO_SIDED := ["dirt"]  # models with faces turned inside out (drawn from both sides)
+const TOMBS := ["grave_round", "grave_cross", "grave_gothic", "grave_broken", "grave_obelisk"]
 const M := Arena.SCALE * View.PX  # meters per pixel of the map's pictures
 const OUT := 40.0  # m of ground and woods around the arena, as far as the camera sees
 const CHUNK := 6.0  # m: the ground's tiles, so each one is lit by the few lamps near it (8 lights an object at most)
 const LAMP_COLOR := Color(1.0, 0.6, 0.28)
 const LAMP_RANGE := 9.5  # m: an island of light, the dark between lamps
 const LAMP_ENERGY := 7.0
+const LAMP_HEIGHT := 3.0  # m, a lamp post
+const LAMP_GLASS := 0.8  # of its height: its lantern's middle
+const FENCE := 2.0  # m: an iron fence's sections, post to post
+const FENCE_HEIGHT := 1.3  # m
+const WALL_SECTION := 4.0  # m: the outer wall's stretches of stone
+const CHAPEL_SIZE := Vector3(22.0, 15.0, 13.0)  # m: wide, a bit squat, so it fills the notch
+const WOODS_CHUNK := 16.0  # m: the woods' squares, culled one by one
+const TREE_SPREAD := 1.7  # a tree's crown, times its trunk's polygon
 const WALL_HEIGHT := 2.4  # m
 const SEE_RADIUS := 2.4  # m around the mage, at its distance, where what is in front turns see-through
 const MIST := Color(0.42, 0.5, 0.68)
@@ -106,37 +115,48 @@ static func mesh(path: String) -> Mesh:
 
 ## The see-through material of a texture (the packs' atlases) or a plain
 ## color (null: built in code, a stone grain added), shared by every prop of it.
-static func material(tex: Texture2D, tint := Color.WHITE, sway := 0.0, desat := 0.0) -> ShaderMaterial:
-	var key := [tex, tint, sway, desat]
+static func material(tex: Texture2D, tint := Color.WHITE, sway := 0.0, two_sided := false) -> ShaderMaterial:
+	var key := [tex, tint, sway, two_sided]
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
-		m.shader = _PROP
+		m.shader = _PROP_TWO_SIDED if two_sided else _PROP
 		if tex:
 			m.set_shader_parameter("albedo_tex", tex)
 		m.set_shader_parameter("tint", tint)
 		m.set_shader_parameter("grain", 0.0 if tex else 0.35)
 		m.set_shader_parameter("sway", sway)
-		m.set_shader_parameter("desat", desat)
 		m.set_shader_parameter("radius", SEE_RADIUS * (2.6 if sway > 0.0 else 1.0))  # trees clear a wider way: their limbs slash across the view
 		_mats[key] = m
 	return _mats[key]
 
 
-## A model at a picture pixel: turned to face a 2D heading (degrees; its
-## front is +z), scaled (a number or a Vector3), its material see-through.
-func put(model: String, p: Array, face := 90.0, size: Variant = 1.0, tint := Color.WHITE, sway := 0.0, h := 0.0) -> MeshInstance3D:
+## An Argile model (ARGILE/<name>.glb) at a world point (see place()).
+func model(name: String, pos: Vector3, turn: float, size: Vector3, tint := Color.WHITE, sway := 0.0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = mesh(model)
-	var tex: Texture2D = null
+	mi.mesh = mesh(ARGILE + name + ".glb")
 	var src := mi.mesh.surface_get_material(0)
-	if src is BaseMaterial3D:
-		tex = src.albedo_texture
-	mi.material_override = material(tex, tint, sway, 0.55 if model.begins_with(KENNEY) else 0.0)  # Kenney's palette is candy-bright
-	mi.position = at(p, h)
-	mi.rotation.y = View.yaw(deg_to_rad(face)) + PI
-	mi.scale = size if size is Vector3 else Vector3.ONE * size
+	mi.material_override = material(src.albedo_texture if src is BaseMaterial3D else null, tint, sway, name in TWO_SIDED)
+	mi.transform = place(name, pos, turn, size)
 	add_child(mi)
 	return mi
+
+
+## Where an Argile model stands at a world point: its base on the ground,
+## centered, turned `turn` around y (its front is +z). `size`: the meters it
+## spans along its x, y, z; a 0 keeps the proportions (x's scale, or y's when
+## x is 0).
+static func place(name: String, pos: Vector3, turn: float, size: Vector3) -> Transform3D:
+	var box := mesh(ARGILE + name + ".glb").get_aabb()
+	var s := size / box.size
+	var k := s.x if size.x > 0.0 else s.y
+	var b := Basis(Vector3.UP, turn).scaled(Vector3(k, s.y if size.y > 0.0 else k, s.z if size.z > 0.0 else k))
+	return Transform3D(b, pos - b * Vector3(box.get_center().x, box.position.y, box.get_center().z))
+
+
+## The turn of a model facing a 2D heading (degrees; 90 is down the screen,
+## toward the camera).
+static func facing(deg: float) -> float:
+	return View.yaw(deg_to_rad(deg)) + PI
 
 
 ## A box or other primitive of plain stone, at a world point.
@@ -156,19 +176,19 @@ static func box(size: Vector3) -> BoxMesh:
 	return b
 
 
-## An iron fence of model from a to b (world), in sections of about `section` m.
-func iron(model: String, a: Vector3, b: Vector3, section: float, tint := Color(0.55, 0.55, 0.6)) -> void:
+## A row of a model from a to b (world), in sections of about `section` m,
+## each `h` m high and `d` m deep.
+func row(name: String, a: Vector3, b: Vector3, section: float, h: float, d: float) -> void:
 	var n := maxi(1, roundi(a.distance_to(b) / section))
 	var w := a.distance_to(b) / n
 	for k in n:
-		var f := put(model, [0, 0], 0.0, Vector3(w, section, section), tint)
-		f.position = a.lerp(b, (k + 0.5) / n)
-		f.rotation.y = -atan2(b.z - a.z, b.x - a.x)
+		model(name, a.lerp(b, (k + 0.5) / n), -atan2(b.z - a.z, b.x - a.x), Vector3(w, h, d))
 
 
-## A lit lantern centered at a world point: warm glass that blooms between
-## an iron base and cap, its flickering light.
-func light(pos: Vector3) -> void:
+## A lit lantern centered at a world point: its flickering light, a halo, a
+## flame that blooms; with `lantern`, its own glass, iron base and cap (else
+## a model's lantern holds the flame).
+func light(pos: Vector3, lantern := true) -> void:
 	var l := OmniLight3D.new()
 	l.light_color = LAMP_COLOR
 	l.omni_range = LAMP_RANGE
@@ -178,18 +198,20 @@ func light(pos: Vector3) -> void:
 	add_child(l)
 	lamps.append(l)
 	var glass := MeshInstance3D.new()
-	glass.mesh = box(Vector3(0.34, 0.46, 0.34))
+	glass.mesh = box(Vector3(0.34, 0.46, 0.34) * (1.0 if lantern else 0.6))
 	glass.material_override = View.glow(LAMP_COLOR, 3.0, 1.0, false)
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	glass.position = pos
 	add_child(glass)
-	var iron := Color(0.1, 0.1, 0.11)
-	block(box(Vector3(0.44, 0.07, 0.44)), pos - Vector3(0, 0.26, 0), PI / 4.0, iron)
 	var halo := MeshInstance3D.new()  # the glow around it, a soft disc facing the camera
 	halo.mesh = _halo_mesh
 	halo.position = pos
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(halo)
+	if not lantern:
+		return
+	var iron := Color(0.1, 0.1, 0.11)
+	block(box(Vector3(0.44, 0.07, 0.44)), pos - Vector3(0, 0.26, 0), PI / 4.0, iron)
 	var cap := CylinderMesh.new()
 	cap.top_radius = 0.02
 	cap.bottom_radius = 0.32
@@ -202,26 +224,17 @@ func light(pos: Vector3) -> void:
 
 ## A gravestone on its slab's polygon, facing down the screen (the camera).
 func _tomb(e: Dictionary) -> void:
-	var w: float = e.size[0] * M
-	var models := [[KAYKIT + "gravestone.gltf", 1.4], [KAYKIT + "gravemarker_A.gltf", 0.81], [KAYKIT + "gravemarker_B.gltf", 0.8],
-		[KENNEY + "gravestone-round.glb", 0.45], [KENNEY + "gravestone-cross.glb", 0.45], [KENNEY + "gravestone-decorative.glb", 0.51],
-		[KENNEY + "gravestone-roof.glb", 0.49], [KENNEY + "gravestone-bevel.glb", 0.45]]
-	var k := absi(hash(e.at)) % models.size()
-	var s: float = w / models[k][1] * 0.85
-	put(models[k][0], e.at, e.turn + 90.0, s, Color(0.6, 0.6, 0.66) if k > 2 else Color(0.72, 0.72, 0.75))
+	model(TOMBS[absi(hash(e.at)) % TOMBS.size()], at(e.at), facing(e.turn + 90.0), Vector3(e.size[0] * M, 0, 0))
 
 
 ## A flat ledger stone over a tomb.
 func _slab(e: Dictionary) -> void:
-	var b := block(box(Vector3(e.size[0] * M, 0.35, e.size[1] * M)), at(e.at, 0.175), -deg_to_rad(e.turn))
-	block(box(Vector3(e.size[0] * M * 0.8, 0.12, e.size[1] * M * 0.6)), at(e.at, 0.4), b.rotation.y, Color(0.5, 0.5, 0.56))
+	model("slab", at(e.at), -deg_to_rad(e.turn), Vector3(e.size[0] * M, 0, e.size[1] * M))
 
 
-## An iron fence from at to to, with a post at both ends.
+## An iron fence from at to to, in sections between stone posts.
 func _fence(e: Dictionary) -> void:
-	iron(KENNEY + "iron-fence.glb", at(e.at), at(e.to), 1.4)
-	for p in [e.at, e.to]:
-		put(KENNEY + "pillar-small.glb", p, 90.0, 1.6, Color(0.6, 0.6, 0.66))
+	row("fence", at(e.at), at(e.to), FENCE, FENCE_HEIGHT, 0.5)
 
 
 ## An open grave: its pit (the ground opens over it), the lid shoved aside,
@@ -236,16 +249,16 @@ func _grave(e: Dictionary) -> void:
 	_holes.append(Vector4(pc.x, pc.z, pit.x / 2.0, pit.y / 2.0))
 	_hole_turns.append(turn)
 	var depth := 1.2
-	var dirt := Color(0.24, 0.17, 0.12)
 	var deep := Color(0.06, 0.045, 0.035)
 	for s in [-1, 1]:  # the pit's walls and floor, dirt darkening downward
 		block(box(Vector3(pit.x, depth, 0.05)), pc + Vector3(0, -depth / 2.0, 0) + dir.rotated(Vector3.UP, PI / 2.0) * s * pit.y / 2.0, turn, deep)
 		block(box(Vector3(0.05, depth, pit.y)), pc + Vector3(0, -depth / 2.0, 0) + dir * s * pit.x / 2.0, turn, deep)
 	block(box(Vector3(pit.x, 0.05, pit.y)), pc + Vector3(0, -depth, 0), turn, Color(0.05, 0.035, 0.03))
-	var lid := block(box(Vector3(size.x * 0.5, 0.14, size.y * 0.45)), c + dir * size.x * 0.27 + Vector3(0, 0.12, 0), turn)
-	lid.rotation.z = 0.08
-	var heap := block(SphereMesh.new(), c - dir * size.x * 0.1 + dir.rotated(Vector3.UP, PI / 2.0) * size.y * 0.42 + Vector3(0, 0.05, 0), turn, dirt)
-	heap.scale = Vector3(size.x * 0.6, 0.6, size.y * 0.35)
+	var lid := model("lid", c, turn, Vector3.ONE)  # the model stands up: laid down on its back, across the pit's end
+	var lb := lid.mesh.get_aabb()
+	var b := Basis(Vector3.UP, turn + PI / 2.0) * Basis(Vector3.RIGHT, -PI / 2.0 + 0.2) * Basis.from_scale(Vector3(size.y * 0.6 / lb.size.x, size.x * 0.32 / lb.size.y, 1.0))
+	lid.transform = Transform3D(b, c + dir * size.x * 0.28 + Vector3(0, 0.15, 0) - b * lb.get_center())
+	model("dirt", c - dir * size.x * 0.12 + dir.rotated(Vector3.UP, PI / 2.0) * size.y * 0.48, turn, Vector3(size.x * 0.6, 1.1, size.y * 0.4), Color(2.2, 2.0, 1.9))  # a tall heap of fresh soil that catches the moonlight
 	var glow := OmniLight3D.new()  # what crawls out glows a little green, deep down
 	glow.light_color = Color(0.4, 1.0, 0.5)
 	glow.light_energy = 0.5
@@ -254,106 +267,57 @@ func _grave(e: Dictionary) -> void:
 	add_child(glow)
 
 
+## A dead tree, its canopy about TREE_SPREAD times its trunk's polygon.
 func _dead_tree(e: Dictionary) -> void:
-	var big: float = e.size
-	var model := "tree_dead_large" if big > 70 else "tree_dead_medium" if big > 50 else "tree_dead_small"
-	put(KAYKIT + model + ".gltf", e.at, float(absi(hash(e.at)) % 360), 1.6 + big / 120.0, Color(0.75, 0.7, 0.7), 0.015)
+	var k := absi(hash(e.at))
+	model(["dead_tree", "dead_tree2"][k % 2], at(e.at), float(k % 360), Vector3(e.size * M * TREE_SPREAD, 0, 0), Color.WHITE, 0.012)
 
 
 func _tree(e: Dictionary) -> void:
-	put(KENNEY + "pine-crooked.glb", e.at, float(absi(hash(e.at)) % 360), 2.6 + e.size / 40.0, Color(0.45, 0.55, 0.5), 0.01)
+	model("pine", at(e.at), float(absi(hash(e.at)) % 360), Vector3(e.size * M * TREE_SPREAD, 0, 0), Color.WHITE, 0.01)
 
 
 ## A slender dark cypress (no collision: the 2D map had them up in the air).
 func _cypress(e: Dictionary) -> void:
-	put(KENNEY + "pine.glb", e.at, float(absi(hash(e.at)) % 360), Vector3(1.3, 3.0, 1.3), Color(0.3, 0.42, 0.38), 0.008)
+	model("cypress", at(e.at), float(absi(hash(e.at)) % 360), Vector3(0, 5.0, 0), Color.WHITE, 0.008)
 
 
-## A lamp post: an iron post, a lantern on top, its light.
+## A lamp post, its lantern lit.
 func _lamp(e: Dictionary) -> void:
-	var iron := Color(0.1, 0.1, 0.12)
-	var post := CylinderMesh.new()
-	post.top_radius = 0.07
-	post.bottom_radius = 0.11
-	post.height = 2.3
-	post.radial_segments = 8
-	block(post, at(e.at, 1.15), 0.0, iron)
-	block(box(Vector3(0.42, 0.3, 0.42)), at(e.at, 0.15), 0.0, iron)
-	block(box(Vector3(0.3, 0.08, 0.3)), at(e.at, 2.3), PI / 4.0, iron)
-	light(at(e.at, 2.62))
+	model("lamp", at(e.at), 0.0, Vector3(0, LAMP_HEIGHT, 0))
+	light(at(e.at, LAMP_HEIGHT * LAMP_GLASS), false)
 
 
-## A lantern hung on a building or a pillar (its light only, at its height).
+## A lantern hung on a building or a pillar, at its height; or on a short
+## lamp post ("post").
 func _lantern(e: Dictionary) -> void:
 	var h: float = e.get("h", 1.5)
-	light(at(e.at, h + 0.3))
+	if e.get("post", false):
+		model("lamp", at(e.at), 0.0, Vector3(0, (h + 0.3) / LAMP_GLASS, 0))
+	light(at(e.at, h + 0.3), not e.get("post", false))
 
 
 ## A mausoleum on its polygon, its door toward face.
 func _crypt(e: Dictionary) -> void:
-	var w: float = maxf(e.size[0], e.size[1]) * M
-	put(KAYKIT + "crypt.gltf", e.at, e.face, w / 6.0 * 0.95, Color(0.62, 0.62, 0.66))
+	model("crypt", at(e.at), facing(e.face), Vector3(minf(e.size[0], e.size[1]) * M, 0, 0))
 
 
-## The angel in the middle: a pedestal, a hooded figure with folded wings,
-## a flower bed around.
+## The angel in the middle on her pedestal, a flower bed around.
 func _angel(e: Dictionary) -> void:
 	var c := at(e.at)
 	var w: float = e.size[0] * M
-	block(box(Vector3(w, 0.5, e.size[1] * M)), c + Vector3(0, 0.25, 0))
-	block(box(Vector3(w * 0.6, 1.0, e.size[1] * M * 0.6)), c + Vector3(0, 1.0, 0), 0.0, Color(0.5, 0.5, 0.55))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
 	for k in 140:  # the flower bed around the pedestal
 		var a := rng.randf() * TAU
 		var r := rng.randf_range(w * 0.62, w * 0.62 + 1.1)
 		_flowers.append(Vector2(c.x, c.z) + Vector2.from_angle(a) * Vector2(r, r * 0.8))
-	var stone := Color(0.62, 0.62, 0.66)
-	var robe := CylinderMesh.new()
-	robe.top_radius = 0.28
-	robe.bottom_radius = 0.6
-	robe.height = 2.0
-	block(robe, c + Vector3(0, 2.5, 0), 0.0, stone)
-	var head := SphereMesh.new()
-	head.radius = 0.3
-	head.height = 0.65
-	block(head, c + Vector3(0, 3.7, 0.05), 0.0, stone)
-	for s in [-1, 1]:
-		var wing := block(SphereMesh.new(), c + Vector3(s * 0.55, 3.0, -0.3), 0.0, stone)
-		wing.scale = Vector3(0.35, 1.7, 0.9)
-		wing.rotation = Vector3(0.25, 0.0, s * -0.35)
+	model("angel", c, facing(90.0), Vector3(w, 0, e.size[1] * M))
 
 
-## The round temple: a stepped plinth, a ring of columns, a dome, a cross.
+## The round temple: columns under a dome, its shrine lit inside (a lantern).
 func _rotunda(e: Dictionary) -> void:
-	var c := at(e.at)
-	var r: float = e.size * M
-	for k in 2:
-		var step := CylinderMesh.new()
-		step.top_radius = r - k * 0.3
-		step.bottom_radius = r - k * 0.3
-		step.height = 0.3
-		step.radial_segments = 32
-		block(step, c + Vector3(0, 0.15 + k * 0.3, 0))
-	for k in 8:
-		var col := CylinderMesh.new()
-		col.top_radius = 0.18
-		col.bottom_radius = 0.22
-		col.height = 3.0
-		block(col, c + Vector3(0, 2.1, 0) + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8.0) * (r - 0.75), 0.0, Color(0.55, 0.55, 0.6))
-	var ring := CylinderMesh.new()
-	ring.top_radius = r - 0.4
-	ring.bottom_radius = r - 0.4
-	ring.height = 0.35
-	ring.radial_segments = 32
-	block(ring, c + Vector3(0, 3.75, 0))
-	var dome := SphereMesh.new()
-	dome.radius = r - 0.5
-	dome.height = (r - 0.5) * 1.3
-	dome.is_hemisphere = true
-	block(dome, c + Vector3(0, 3.9, 0), 0.0, Color(0.25, 0.27, 0.35))
-	put(KENNEY + "cross.glb", [e.at[0], e.at[1]], 90.0, 1.4, Color.WHITE, 0.0, 3.9 + (r - 0.5) * 1.3 - 0.1)
-	put(KAYKIT + "shrine.gltf", e.at, 90.0, 0.8, Color(0.8, 0.8, 0.85), 0.0, 0.6)
+	model("rotunda", at(e.at), facing(90.0), Vector3(e.size * M * 2.0, 0, 0))
 
 
 # --- the rest of the world ---------------------------------------------------
@@ -381,17 +345,14 @@ func _wall() -> void:
 		var a3 := View.at(a + n * thick / 2.0)
 		var b3 := View.at(b + n * thick / 2.0)
 		var turn := -(b - a).angle()
-		if fence and minf(a.x, b.x) < gate and maxf(a.x, b.x) > gate:  # the gate: an arch
-			var w := a3.distance_to(b3)
-			var g := put(KAYKIT + "arch_gate.gltf", [0, 0], 0.0, Vector3(w / 4.22, 0.75 * w / 4.22, 1.2), Color(0.6, 0.6, 0.64))
-			g.position = (a3 + b3) / 2.0
-			g.rotation.y = turn
+		if fence and minf(a.x, b.x) < gate and maxf(a.x, b.x) > gate:  # the gate: an arch, its own pillars at its ends
+			for q in [a, b]:
+				pillars.append(q + n * thick / 2.0)
+			model("gate", (a3 + b3) / 2.0, turn, Vector3(a3.distance_to(b3), 0, 1.2))
 		elif fence:
-			iron(KENNEY + "iron-fence-border.glb", a3, b3, 2.6, Color(0.5, 0.5, 0.55))
+			row("fence", a3, b3, FENCE * 1.6, FENCE_HEIGHT * 1.3, 0.6)
 		else:
-			var length := a3.distance_to(b3)
-			block(box(Vector3(length + 0.3, WALL_HEIGHT, thick * View.PX)), (a3 + b3) / 2.0 + Vector3(0, WALL_HEIGHT / 2.0, 0), turn, Color(0.36, 0.36, 0.4))
-			block(box(Vector3(length + 0.4, 0.16, thick * View.PX + 0.2)), (a3 + b3) / 2.0 + Vector3(0, WALL_HEIGHT + 0.08, 0), turn, Color(0.44, 0.44, 0.48))
+			row("wall", a3, b3, WALL_SECTION, WALL_HEIGHT, thick * View.PX)
 		var n_mid := floori(a.distance_to(b) * View.PX / PILLAR_EVERY)
 		for k in n_mid + 1:
 			var q := a.lerp(b, float(k) / (n_mid + 1)) + n * thick / 2.0
@@ -400,22 +361,13 @@ func _wall() -> void:
 				pillar(View.at(q), turn)
 
 
-## A stone pillar with a cap and a pointed top, a wall's or the fence's.
+## A stone pillar with a pointed top, a wall's or the fence's.
 func pillar(p: Vector3, turn: float) -> void:
-	var h := WALL_HEIGHT + 0.6
-	block(box(Vector3(0.9, h, 0.9)), p + Vector3(0, h / 2.0, 0), turn, Color(0.4, 0.4, 0.45))
-	block(box(Vector3(1.1, 0.2, 1.1)), p + Vector3(0, h + 0.1, 0), turn, Color(0.48, 0.48, 0.53))
-	var tip := CylinderMesh.new()
-	tip.top_radius = 0.0
-	tip.bottom_radius = 0.42
-	tip.height = 0.7
-	tip.radial_segments = 4
-	block(tip, p + Vector3(0, h + 0.55, 0), turn + PI / 4.0, Color(0.48, 0.48, 0.53))
+	model("pillar", p, turn, Vector3(1.0, WALL_HEIGHT + 1.2, 1.0))
 
 
 ## The chapel in the wall's notch at the top: a stone terrace on the notch's
-## exact shape, the nave behind its door at the top of the stairs, a wing on
-## each side with lit gothic windows, spired towers, a cross on the gable.
+## exact shape, the chapel behind it, its door at the top of the stairs.
 func _chapel(_e: Dictionary) -> void:
 	var rect := PackedVector2Array([CHAPEL.position, Vector2(CHAPEL.end.x, CHAPEL.position.y), CHAPEL.end, Vector2(CHAPEL.position.x, CHAPEL.end.y)])
 	for k in rect.size():
@@ -425,54 +377,10 @@ func _chapel(_e: Dictionary) -> void:
 		terrace.mesh = extrude(poly, 0.6)
 		terrace.material_override = material(null, Color(0.34, 0.34, 0.38))
 		add_child(terrace)
-	var stone := Color(0.33, 0.33, 0.38)
-	var roof := Color(0.16, 0.17, 0.22)
-	# the nave, its door facing the stairs
-	_building(Rect2(610, 20, 330, 184), 7.0, 4.0, stone, roof)
-	block(box(Vector3(2.4, 3.4, 0.3)), at([771, 204], 1.7), 0.0, Color(0.08, 0.06, 0.05))
-	_window(at([771, 204], 5.2), 0.0, 1.4, 2.0)
-	put(KENNEY + "cross.glb", [771, 112], 90.0, 2.0, Color(0.55, 0.55, 0.6), 0.0, 11.0)
-	# the wings
-	for w in [Rect2(520, 70, 195, 175), Rect2(822, 70, 200, 175)]:
-		_building(w, 4.6, 2.4, stone, roof)
-		for k in 3:
-			_window(at([w.position.x + w.size.x * (k + 0.5) / 3.0, w.end.y], 2.6), 0.0, 0.9, 1.8)
-	for t in [[600, 204], [944, 204], [520, 245], [1022, 245], [1040, 120], [500, 160]]:
-		_tower(at(t), 9.5 if t[1] == 204 else 7.0)
+	var front := 245.0  # picture px: its facade's line, above the stairs
+	model("chapel", at([771, front - CHAPEL_SIZE.z / M / 2.0]), facing(90.0), CHAPEL_SIZE)
 	for k in 4:  # the stairs, barely raised: the mages walk them flat
 		block(box(Vector3(96 * M, 0.05 * (4 - k), 16 * M)), at([769, 290 - k * 18], 0.025 * (4 - k)), 0.0, Color(0.4, 0.4, 0.44))
-
-
-## A stone block of the chapel on a rect of picture px, walls h m high and a
-## gable roof of `pitch` m along its depth.
-func _building(r: Rect2, h: float, pitch: float, stone: Color, roof: Color) -> void:
-	var c := at([r.get_center().x, r.get_center().y])
-	block(box(Vector3(r.size.x * M, h, r.size.y * M)), c + Vector3(0, h / 2.0, 0), 0.0, stone)
-	var p := PrismMesh.new()
-	p.size = Vector3(r.size.x * M + 0.6, pitch, r.size.y * M + 0.6)
-	block(p, c + Vector3(0, h + pitch / 2.0, 0), 0.0, roof)
-
-
-## A tall square tower with a slate spire.
-func _tower(p: Vector3, h: float) -> void:
-	block(box(Vector3(1.6, h, 1.6)), p + Vector3(0, h / 2.0, 0), 0.0, Color(0.36, 0.36, 0.41))
-	var spire := CylinderMesh.new()
-	spire.top_radius = 0.0
-	spire.bottom_radius = 1.2
-	spire.height = 3.2
-	spire.radial_segments = 4
-	block(spire, p + Vector3(0, h + 1.6, 0), PI / 4.0, Color(0.16, 0.17, 0.22))
-
-
-## A lit gothic window on a south wall: warm glass that blooms, a dark frame.
-func _window(p: Vector3, turn: float, w: float, h: float) -> void:
-	block(box(Vector3(w + 0.3, h + 0.3, 0.1)), p + Vector3(0, 0, 0.02), turn, Color(0.2, 0.2, 0.24))
-	var glass := MeshInstance3D.new()
-	glass.mesh = box(Vector3(w, h, 0.1))
-	glass.material_override = View.glow(Color(1.0, 0.55, 0.2), 1.6, 1.0, false)
-	glass.position = p + Vector3(0, 0, 0.06)
-	glass.rotation.y = turn
-	add_child(glass)
 
 
 ## A prism of a polygon (world px), h m high: its top and its sides.
@@ -502,13 +410,14 @@ static func _ring() -> PackedVector2Array:
 
 
 ## Woods beyond the wall, as far as the camera sees: pines and dead trees
-## on a jittered grid (two MultiMeshes), none on the arena's ground.
+## (light models) on a jittered grid, none on the arena's ground; one
+## MultiMesh per kind and WOODS_CHUNK square, so what is off screen is culled.
 func _woods() -> void:
 	var ring := _ring()
 	var area := Arena.RECT.grow(OUT / View.PX)
 	var step := 3.2 / View.PX
-	var kinds := [[KENNEY + "pine.glb", Color(0.3, 0.42, 0.38)], [KAYKIT + "tree_dead_medium.gltf", Color(0.6, 0.55, 0.55)]]
-	var spots := [[], []]
+	var kinds := ["pine_lo", "dead_lo"]
+	var chunks := {}  # [chunk, kind] -> its trees' transforms
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 521
 	var y := area.position.y
@@ -517,23 +426,27 @@ func _woods() -> void:
 		while x < area.end.x:
 			var p := Vector2(x, y) + Vector2(rng.randf(), rng.randf()) * step * 0.8
 			var road := absf(p.x - Arena.RECT.size.x / 2.0) < 160.0 and p.y > Arena.RECT.end.y - 200.0  # the way out of the gate stays open
+			var k := 0 if rng.randf() < 0.7 else 1
+			var turn := rng.randf() * TAU
+			var h := rng.randf_range(0.8, 1.3) * (6.5 if k == 0 else 4.5)
 			if not road and _clear(p, ring):
-				spots[0 if rng.randf() < 0.7 else 1].append([p, rng.randf() * TAU, rng.randf_range(0.8, 1.3)])
+				var key := [Vector2i((p * View.PX / WOODS_CHUNK).floor()), k]
+				if not chunks.has(key):
+					chunks[key] = []
+				chunks[key].append(place(kinds[k], View.at(p), turn, Vector3(0, h, 0)))
 			x += step
 		y += step
-	for k in 2:
+	for key in chunks:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh(kinds[k][0])
-		mm.instance_count = spots[k].size()
-		for i in spots[k].size():
-			var s: Array = spots[k][i]
-			var sc: float = s[2] * (3.2 if k == 0 else 2.2)
-			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, s[1]).scaled(Vector3(sc, sc * (1.2 if k == 0 else 1.0), sc)), View.at(s[0])))
+		mm.mesh = mesh(ARGILE + kinds[key[1]] + ".glb")
+		mm.instance_count = chunks[key].size()
+		for i in chunks[key].size():
+			mm.set_instance_transform(i, chunks[key][i])
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		var src := mm.mesh.surface_get_material(0)
-		mmi.material_override = material(src.albedo_texture if src is BaseMaterial3D else null, kinds[k][1], 0.01, 0.3 if k == 0 else 0.0)
+		mmi.material_override = material(src.albedo_texture if src is BaseMaterial3D else null, Color(0.8, 0.8, 0.85), 0.01)
 		add_child(mmi)
 
 
@@ -726,7 +639,6 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, hint_default_
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float grain = 0.0;
 uniform float sway = 0.0;
-uniform float desat = 0.0;
 uniform vec3 mage = vec3(0.0, -100.0, 0.0);
 uniform float radius = 2.4;
 varying vec3 wpos;
@@ -739,7 +651,6 @@ void vertex() {
 void fragment() {
 	vec3 c = texture(albedo_tex, UV).rgb * tint.rgb;
 	if (grain > 0.0) c *= 1.0 + grain * (fbm(wpos.xz * 2.5 + wpos.y * 1.7) - 0.5);
-	c = mix(c, vec3(dot(c, vec3(0.3, 0.5, 0.2))), desat);
 	ALBEDO = c;
 	ROUGHNESS = 0.85;
 	vec3 mv = (VIEW_MATRIX * vec4(mage + vec3(0.0, 0.6, 0.0), 1.0)).xyz;
@@ -753,6 +664,8 @@ void fragment() {
 	}
 }
 """)
+
+static var _PROP_TWO_SIDED := _shader(_PROP.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode cull_disabled;"))
 
 ## The ground: grass (patches, glowing specks), dirt, red flowers and
 ## cobbles (Voronoi stones, bumped) from the mask's channels.

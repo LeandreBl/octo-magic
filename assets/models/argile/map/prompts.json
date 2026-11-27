@@ -1,0 +1,117 @@
+{
+ "grave_broken": {
+  "prompt": "a broken cracked stone headstone leaning on its base, chunk missing, moss, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "0 of 3 (image --for-3d --count 3)",
+  "faces": 3000
+ },
+ "grave_cross": {
+  "prompt": "a celtic stone cross grave marker on a small stepped base, weathered, lichen, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "1 of 3 (image --for-3d --count 3)",
+  "faces": 3000
+ },
+ "grave_gothic": {
+  "prompt": "a tall gothic pointed-arch stone headstone with carved skull and ornament, weathered, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "1 of 3 (image --for-3d --count 3)",
+  "faces": 3000
+ },
+ "grave_obelisk": {
+  "prompt": "a small stone obelisk grave monument on a square plinth, weathered, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "2 of 3 (image --for-3d --count 3)",
+  "faces": 3000
+ },
+ "grave_round": {
+  "prompt": "a weathered rounded-top stone headstone with a carved cross, cracked edge, moss patches, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "1 of 3 (image --for-3d --count 3)",
+  "faces": 3000
+ },
+ "angel": {
+  "prompt": "a weeping stone angel statue with folded wings and a hood, standing on a square stone pedestal, weathered, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "2 of 3 (image --for-3d --count 3)",
+  "faces": 8000
+ },
+ "crypt": {
+  "prompt": "a small gothic stone mausoleum crypt with a pointed slate roof, heavy iron door, two pillars, weathered moss, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "0 of 3 (image --for-3d --count 3)",
+  "faces": 6000
+ },
+ "chapel": {
+  "prompt": "a small gothic stone chapel with a steep dark slate roof, a bell tower with a spire, pointed arched stained windows glowing warm, a big wooden door, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "2 of 3 (image --for-3d --count 3)",
+  "faces": 10000
+ },
+ "cypress": {
+  "prompt": "a slender tall dark green cypress tree, flame shaped dense foliage, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "2 of 3 (image --for-3d --count 3)",
+  "faces": 3000
+ },
+ "dead_tree": {
+  "prompt": "a gnarled dead leafless tree with twisted dark bark and spreading crooked branches, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "0 of 3 (image --for-3d --count 3)",
+  "faces": 5000
+ },
+ "dead_tree2": {
+  "prompt": "a twisted spooky dead tree with a hollow trunk, few thick crooked branches, dark bark, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "1 of 3 (image --for-3d --count 3)",
+  "faces": 5000
+ },
+ "pine": {
+  "prompt": "a dark green crooked pine tree, layered chunky foliage, dark trunk, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "0 of 3 (image --for-3d --count 3)",
+  "faces": 4000
+ },
+ "fence": {
+  "prompt": "a straight section of black wrought iron graveyard fence with spear tips, between two square stone posts, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "2 of 3 (image --for-3d --count 3)",
+  "faces": 3000
+ },
+ "lamp": {
+  "prompt": "a wrought iron graveyard lamp post with a glass lantern on top, ornate black iron, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "2 of 3 (image --for-3d --count 3)",
+  "faces": 3000
+ },
+ "pillar": {
+  "prompt": "a square stone gate pillar with a cap and a pointed stone finial, weathered, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "1 of 3 (image --for-3d --count 3)",
+  "faces": 2000
+ },
+ "rotunda": {
+  "prompt": "a round classical stone temple rotunda: a stepped round plinth, a ring of eight columns, a dark slate dome topped with a small cross, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "1 of 3 (image --for-3d --count 3)",
+  "faces": 6000
+ },
+ "slab": {
+  "prompt": "a flat stone ledger tomb: a low rectangular stone box tomb with a carved lid, weathered, moss, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "0 of 3 (image --for-3d --count 3)",
+  "faces": 2000
+ },
+ "pine_lo": {
+  "prompt": "a dark green crooked pine tree, layered chunky foliage, dark trunk, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "0 of 3 (image --for-3d --count 3)",
+  "faces": 1000
+ },
+ "dead_lo": {
+  "prompt": "a gnarled dead leafless tree with twisted dark bark and spreading crooked branches, stylized hand-painted fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "0 of 3 (image --for-3d --count 3)",
+  "faces": 1000
+ },
+ "dirt": {
+  "prompt": "a big heap of freshly dug dark brown earth with stones and roots, an old wooden shovel stuck in it, single isolated object, centered, three-quarter front view from slightly above, plain white background, soft studio lighting, no shadow, hand-painted stylized fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "GPT image (Codex CLI), then Argile image-to-3d with remove_background \"never\" (auto kept only the shovel)",
+  "faces": 3000
+ },
+ "lid": {
+  "prompt": "a cracked flat rectangular stone grave lid slab with a carved cross, a broken corner, moss, lying flat on the ground, single isolated object, centered, three-quarter front view from slightly above, plain white background, soft studio lighting, no shadow, hand-painted stylized fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "GPT image (Codex CLI), then Argile image-to-3d",
+  "faces": 2000
+ },
+ "gate": {
+  "prompt": "a gothic cemetery entrance: a wrought iron double gate under a curved iron arch with spikes, between two square stone pillars with pointed caps, the gate is wide and flat, single isolated object, centered, three-quarter front view from slightly above, plain white background, soft studio lighting, no shadow, hand-painted stylized fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "GPT image (Codex CLI), then Argile image-to-3d",
+  "faces": 6000
+ },
+ "wall": {
+  "prompt": "a straight section of old cemetery wall made of big grey stone blocks with flat capstones on top and moss, a long low wall seen from the front, single isolated object, centered, three-quarter front view from slightly above, plain white background, soft studio lighting, no shadow, hand-painted stylized fantasy game asset, chunky readable shapes, painted textures, dark graveyard mood, muted cold colors",
+  "image": "GPT image (Codex CLI), then Argile image-to-3d",
+  "faces": 2000
+ }
+}

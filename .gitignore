@@ -8,3 +8,5 @@ addons/webrtc_native/
 web/godot/
 assets/maps/*/map.json.bak
 server/cache/
+# textures Godot extracts from the Argile GLBs on import (the GLB has them)
+assets/models/argile/**/*_[0-9].jpg
