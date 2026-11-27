@@ -9,6 +9,8 @@ waits for it and downloads what it made.
     ARGILE_PASSWORD_FILE=path python3 tools/argile.py model image.png out.glb [--kind prop] [--faces 8000]
     ARGILE_PASSWORD_FILE=path python3 tools/argile.py text3d "a wizard staff" out.glb [--kind prop]
     ARGILE_PASSWORD_FILE=path python3 tools/argile.py forge "a wizard staff" out.glb  (image, then model)
+    ARGILE_PASSWORD_FILE=path python3 tools/argile.py animate <model task id> out.glb --rig snake --clips snake_idle,snake_slither
+      (rigs a model the forge made, then bakes clips of its library on it: GET /api/v1/animations lists them)
 
 The access code is read from ARGILE_PASSWORD_FILE (never passed on the command line).
 """
@@ -81,6 +83,7 @@ class Forge:
             print(f"  {t['id']} {t['status']} {t.get('progress', 0)}% {t.get('stage') or ''}", file=sys.stderr)
         if t["status"] != "SUCCEEDED":
             sys.exit(f"argile: task {t['id']} {t['status']}: {t.get('error')}")
+        print(f"argile: task {t['id']} done", file=sys.stderr)
         return t["outputs"]
 
     def download(self, url, dest):
@@ -110,6 +113,13 @@ def main():
     i.add_argument("--count", type=int, default=4)
     i.add_argument("--aspect", default="1:1")
     i.add_argument("--for-3d", action="store_true", help="isolated object on white, ready for image-to-3d")
+    i.add_argument("--pose", default="", help="a-pose or t-pose (characters to rig)")
+    an = sub.add_parser("animate", help="rig a model task, then animate it: a GLB with its clips")
+    an.add_argument("source", help="the id of the forge task that made the model")
+    an.add_argument("out")
+    an.add_argument("--rig", default="humanoid", help="humanoid, quadruped, bird, snake, spider, floater, slime...")
+    an.add_argument("--height", type=float, default=0.0, help="m (0: the forge's default for the rig)")
+    an.add_argument("--clips", required=True, help="comma-separated clip ids")
     for name, help_ in (("model", "image to a GLB"), ("text3d", "text to a GLB"),
                         ("forge", "text to an image, then that image to a GLB (the best shapes)")):
         m = sub.add_parser(name, help=help_)
@@ -117,6 +127,7 @@ def main():
         m.add_argument("out")
         m.add_argument("--kind", default="prop", help="prop, creature, character...")
         m.add_argument("--faces", type=int, default=8000)
+        m.add_argument("--pose", default="", help="a-pose or t-pose (characters to rig)")
     for s in sub.choices.values():
         s.add_argument("--seed", type=int, default=int(time.time()) % 2**31)
     a = p.parse_args()
@@ -124,9 +135,20 @@ def main():
     if a.cmd == "image":
         out = forge.run({"type": "text-to-image", "name": a.prompt[:60], "params": {
             "prompt": a.prompt, "count": a.count, "aspect_ratio": a.aspect, "seed": a.seed, "style": "none",
-            "pose_mode": "", "for_3d": a.for_3d, "asset_kind": "auto", "compute_provider": "modal"}, "inputs": {}})
+            "pose_mode": a.pose, "for_3d": a.for_3d, "asset_kind": "auto", "compute_provider": "modal"}, "inputs": {}})
         for k, url in enumerate(out["image_urls"]):
             print(forge.download(url, os.path.join(a.out_dir, f"{k}.png")))
+        return
+    if a.cmd == "animate":
+        rig = {"height_meters": a.height or 1.7, "fingers": False} if a.rig == "humanoid" else \
+            {"rig_type": a.rig, **({"height_meters": a.height} if a.height else {})}
+        t = forge.start({"type": "rig", "name": os.path.basename(a.out) + " (rig)", "inputs": {"model": {"task_id": a.source}},
+                         "params": rig, "parent_id": a.source})
+        forge.wait(t)
+        out = forge.run({"type": "animate", "name": os.path.basename(a.out), "inputs": {"model": {"task_id": t["id"]}},
+                         "params": {"action_ids": a.clips.split(","), "fps": 30, "in_place": True, "formats": ["glb"],
+                                    "armature_only": False}, "parent_id": t["id"]})
+        print(forge.download(out["model_urls"]["glb"], a.out))
         return
     if a.cmd == "model":
         up = forge.upload(a.source)
@@ -134,7 +156,7 @@ def main():
     elif a.cmd == "forge":  # the image first (kept beside the model), then the model from it
         t = forge.start({"type": "text-to-image", "name": a.source[:60], "params": {
             "prompt": a.source, "count": 1, "aspect_ratio": "1:1", "seed": a.seed, "style": "none",
-            "pose_mode": "", "for_3d": True, "asset_kind": a.kind, "compute_provider": "modal"}, "inputs": {}})
+            "pose_mode": a.pose, "for_3d": True, "asset_kind": a.kind, "compute_provider": "modal"}, "inputs": {}})
         forge.download(forge.wait(t)["image_urls"][0], os.path.splitext(a.out)[0] + ".png")
         task = {"type": "image-to-3d", "inputs": {"image": {"task_id": t["id"], "image_index": 0}}}
     else:

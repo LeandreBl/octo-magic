@@ -9,13 +9,15 @@ extends Node3D
 
 const SHADER := preload("res://game/monster.gdshader")
 const DIR := "res://assets/models/kaykit/"
+const ARGILE := "res://assets/models/argile/monsters/"  # the owner's Argile Forge: rigged and animated GLBs
 const BLEND := 0.15  # s of blending between two moves
 const RISE := 0.5  # s: a new monster climbs out of the ground
 const FLASH := 0.12  # s of white when hit
 ## Meters of footprint radius of each model at scale 1: a monster is scaled so
 ## that its body covers its hit circle (radius, in px).
 const FOOT := {"Skeleton_Minion": 0.5, "Skeleton_Warrior": 0.55, "Skeleton_Rogue": 0.5, "Skeleton_Mage": 0.6,
-	"Necromancer": 0.5, "Skeleton_Golem": 0.95, "Monstrosity": 0.9, "Tiefling": 0.48}
+	"Necromancer": 0.5, "Skeleton_Golem": 0.95, "Monstrosity": 0.9, "Tiefling": 0.48,
+	"imp": 0.5, "zombie": 0.6, "rotting_zombie": 0.7, "wraith": 0.6, "grave_maw": 0.8, "archfiend": 0.7}
 const LARGE := ["Skeleton_Golem", "Monstrosity"]
 ## Each model's atlas (the GLBs' own are not imported), skeletons' by default.
 const TEXTURES := {"Monstrosity": "monstrosity_texture_A.png", "Tiefling": "tiefling_texture.png"}  # on the large rig (anims_large.res)
@@ -28,6 +30,14 @@ const MOVES := {
 	"large": {"walk": "Walking_A", "run": "Running_A", "idle": "Idle_A", "attack": "Melee_2H_Attack",
 		"shoot": "Melee_Unarmed_Punch", "cast": "Melee_2H_Slam", "summon": "Melee_2H_Slam",
 		"death": "Death_A", "hit": "Hit_A"},
+	# Argile's rigs, their clips baked in each GLB (tools/argile.py animate)
+	"humanoid": {"walk": "kk_walk_b", "run": "kk_run_a", "idle": "cls_claws_idle", "attack": "cls_claws_combo1",
+		"shoot": "cls_spell_cast", "cast": "cls_spell_slam", "summon": "kk_spell_raise",
+		"death": "kk_death_a", "hit": "cls_hit_light"},
+	"snake": {"walk": "snake_slither", "run": "snake_run", "idle": "snake_idle", "attack": "snake_attack",
+		"shoot": "snake_cast", "cast": "snake_cast", "summon": "snake_alert", "death": "snake_death", "hit": "snake_hit"},
+	"floater": {"walk": "floater_float", "run": "floater_run", "idle": "floater_idle", "attack": "floater_attack",
+		"shoot": "floater_cast", "cast": "floater_cast", "summon": "floater_cast", "death": "floater_death", "hit": "floater_hit"},
 }
 const BONES := {"walk": "Skeletons_Walking", "idle": "Skeletons_Idle", "death": "Skeletons_Death"}  # the skeletons' own
 const RUN_FROM := 125.0  # px/s: faster ones run
@@ -37,7 +47,8 @@ const PURPLE := Color(0, 0, 0, 0)
 const CROWD := 80  # bodies from which they animate every other frame (every third from twice as many)
 const STATUS_FX := ["freeze", "stun", "burn", "poison"]  # statuses shown by an effect (MonsterFx.aura)
 ## look -> how it looks:
-##   model (assets/models/kaykit/<model>.glb), hide (its parts left out),
+##   model (assets/models/kaykit/<model>.glb), or argile (ARGILE<argile>.glb,
+##   rigged as its rig: a MOVES key, with its own clips), hide (its parts left out),
 ##   right/left (weapons, assets/models/kaykit/weapons/Skeleton_<w>.gltf),
 ##   tex (another atlas), tint (its bones or skin), robe (its purple cloth
 ##   recolored), eyes (their glow), glow (emission), size (x its footprint),
@@ -130,7 +141,7 @@ static func scale_for(look_name: String, r: float) -> float:
 	var s: Dictionary = LOOKS.get(look_name, {})
 	if s.get("eye", false):
 		return r * View.PX
-	return r * View.PX / FOOT.get(s.get("model", ""), 0.42) * s.get("size", 1.0)
+	return r * View.PX / FOOT.get(s.get("argile", s.get("model", "")), 0.42) * s.get("size", 1.0)
 
 
 ## The animation a move plays for `look` ("" when it has none).
@@ -142,7 +153,14 @@ static func move_anim(look_name: String, m: String) -> String:
 		return s.moves[m]
 	if s.get("bones", false) and BONES.has(m):
 		return BONES[m]
-	return MOVES["large" if s.model in LARGE else "medium"].get(m, "")
+	return MOVES[rig_of(s)].get(m, "")
+
+
+## The MOVES key of a look's rig.
+static func rig_of(s: Dictionary) -> String:
+	if s.has("argile"):
+		return s.get("rig", "humanoid")
+	return "large" if s.model in LARGE else "medium"
 
 
 ## Its height in m once scaled (for effects over its head).
@@ -276,6 +294,8 @@ static func _template(look_name: String) -> Node3D:
 		root.add_child(MonsterFx.eye())
 		_templates[look_name] = root
 		return root
+	if s.has("argile"):
+		return _argile_template(look_name, s, root)
 	var scene: Node3D = load(DIR + s.model + ".glb").instantiate()
 	var skel: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
 	var rig := Node3D.new()
@@ -305,7 +325,7 @@ static func _template(look_name: String) -> Node3D:
 	parts = parts.filter(func(p): return not s.get("hide", []).any(func(h): return String(p[3]).ends_with("_" + h)))
 	var m := MeshInstance3D.new()
 	m.name = "Body"
-	m.mesh = _merge(parts, skel, skin, s)
+	m.mesh = _merge(parts, skel, skin, s, load(DIR + s.get("tex", TEXTURES.get(s.model, "weapons/skeleton_texture_A.png"))))
 	m.skin = skin
 	m.skeleton = NodePath("..")
 	for n in skel.get_children():
@@ -315,7 +335,7 @@ static func _template(look_name: String) -> Node3D:
 	scene.free()
 	var player := AnimationPlayer.new()
 	player.name = "AnimationPlayer"
-	var rig_name := "large" if s.model in LARGE else "medium"
+	var rig_name := rig_of(s)
 	if not _libs.has(rig_name):
 		_libs[rig_name] = load(DIR + "anims_%s.res" % rig_name)
 	player.add_animation_library("", _libs[rig_name])
@@ -326,13 +346,67 @@ static func _template(look_name: String) -> Node3D:
 	return root
 
 
+## The body of an Argile look: its GLB's skinned meshes merged into one
+## ("Rig/Skeleton3D/Body"), its clips in an AnimationPlayer, their tracks
+## renamed to "Rig/Skeleton3D:<bone>" (as the KayKit libraries).
+static func _argile_template(look_name: String, s: Dictionary, root: Node3D) -> Node3D:
+	var scene: Node3D = load(ARGILE + s.argile + ".glb").instantiate()
+	var skel: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
+	var parts := []
+	var skin: Skin
+	var tex: Texture2D
+	for mi in scene.find_children("*", "MeshInstance3D", true, false):
+		skin = mi.skin
+		parts.append([mi.mesh, Transform3D.IDENTITY, -1, mi.name])
+		var mat := mi.get_active_material(0) as BaseMaterial3D
+		if mat and mat.albedo_texture:
+			tex = mat.albedo_texture
+	var rig := Node3D.new()
+	rig.name = "Rig"
+	root.add_child(rig)
+	var player: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
+	var lib := AnimationLibrary.new()
+	var loops := ["walk", "run", "idle"].map(func(k): return MOVES[rig_of(s)][k])
+	for a_name in player.get_animation_list():
+		var a: Animation = player.get_animation(a_name).duplicate(true)
+		for t in range(a.get_track_count() - 1, -1, -1):
+			var path := String(a.track_get_path(t))
+			if not ":" in path:
+				a.remove_track(t)
+				continue
+			a.track_set_path(t, NodePath("Rig/Skeleton3D:" + path.get_slice(":", 1)))
+		a.loop_mode = Animation.LOOP_LINEAR if a_name in loops else Animation.LOOP_NONE
+		lib.add_animation(a_name, a)
+	skel.owner = null
+	skel.get_parent().remove_child(skel)
+	skel.name = "Skeleton3D"
+	rig.add_child(skel)
+	for n in skel.get_children():
+		skel.remove_child(n)
+		n.free()
+	var m := MeshInstance3D.new()
+	m.name = "Body"
+	m.mesh = _merge(parts, skel, skin, s, tex)
+	m.skin = skin
+	m.skeleton = NodePath("..")
+	skel.add_child(m)
+	scene.free()
+	var p := AnimationPlayer.new()
+	p.name = "AnimationPlayer"
+	p.add_animation_library("", lib)
+	root.add_child(p)
+	for n in root.find_children("*", "", true, false):
+		n.owner = root
+	_templates[look_name] = root
+	return root
+
+
 ## One mesh of the model's `parts` ([mesh, transform, bone name or -1 when
 ## skinned]: bone-attached ones bound wholly to their bone), on two surfaces:
 ## the atlas (monster.gdshader), the glowing eyes.
-static func _merge(parts: Array, skel: Skeleton3D, skin: Skin, s: Dictionary) -> ArrayMesh:
+static func _merge(parts: Array, skel: Skeleton3D, skin: Skin, s: Dictionary, tex: Texture2D) -> ArrayMesh:
 	var body := _Arrays.new()
 	var eyes := _Arrays.new()
-	var tex: Texture2D = load(DIR + s.get("tex", TEXTURES.get(s.model, "weapons/skeleton_texture_A.png")))
 	for p in parts:
 		var mesh: Mesh = p[0]
 		var bind := -1
@@ -353,6 +427,7 @@ static func _merge(parts: Array, skel: Skeleton3D, skin: Skin, s: Dictionary) ->
 	mat.set_shader_parameter("tint", s.get("tint", Color.WHITE))
 	mat.set_shader_parameter("robe", s.robe if s.has("robe") else PURPLE)
 	mat.set_shader_parameter("glow", s.get("glow", Color.BLACK))
+	mat.set_shader_parameter("top", s.get("top", 2.0))
 	if "ghost" in s.get("fx", []):
 		mat = MonsterFx.ghost_material(tex)
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body.arrays())
