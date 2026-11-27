@@ -1,9 +1,7 @@
 extends RefCounted
-## The shared "abyssal grimoire" Theme, matching the PixelLab pixel art: hard
-## edges, thick dark outlines, hard drop shadows; deep ink-blue panels with a
-## blue rim and gold rivets, slate-blue buttons, gold accent.
-## Frames are small generated images (nine-patch StyleBoxTexture), so rims,
-## bevels and rivets stay pixel-sharp at any size.
+## The shared "abyssal grimoire" Theme, over the 3D world: smooth rounded
+## boxes with a thin rim and soft shadows; deep ink-blue panels with a blue
+## rim, slate-blue buttons, gold accent.
 ## Type variations:
 ## - Label: "Title" (game name), "Header" (screen title, manuscript font),
 ##   "Subheader" (section title), "Caption" (small dim text), "Big" (numbers).
@@ -38,6 +36,7 @@ const PARCH_INK := Color("#2b1d0e")
 const PARCH_BROWN := Color("#6e5428")
 const PARCH_RED := Color("#5a2a12")
 const SHADOW := Color(0, 0, 0, 0.55)
+const RADIUS := 10  # px: the corners of panels and buttons
 
 ## Fonts (assets/fonts, SIL OFL): Fredoka, a smooth rounded sans, for the whole
 ## game; Uncial Antiqua, an old manuscript hand, for titles and what is
@@ -390,57 +389,49 @@ static func focus(color: Color) -> StyleBoxFlat:
 	return f
 
 
-## A flat box: `width` outline, a hard drop shadow `drop` px below-right.
+## A flat box: `width` outline, slightly rounded, a soft shadow `drop` px below.
 static func flat(bg: Color, border: Color, width: int, margin: int, drop: int) -> StyleBoxFlat:
 	var b := StyleBoxFlat.new()
 	b.bg_color = bg
 	b.border_color = border
 	b.set_border_width_all(width)
 	b.set_content_margin_all(margin)
+	b.set_corner_radius_all(RADIUS / 2)
+	b.anti_aliasing = true
 	if drop:
 		b.shadow_color = SHADOW
-		b.shadow_size = 1
-		b.shadow_offset = Vector2(drop, drop)
+		b.shadow_size = 4 + drop
+		b.shadow_offset = Vector2(0, drop / 2)
 	return b
 
 
-## A pixel frame as a nine-patch: `o.rings` ([color, width] from the outside
-## in), `o.bg`, optional `o.top`/`o.bottom` bevel bands (`o.bevel` px), gold
-## `o.rivets` in the corners, a hard drop shadow `o.drop` px. `nudge` sinks the
-## content (pressed buttons).
-static func frame(o: Dictionary, margin: int, nudge := 0) -> StyleBoxTexture:
-	const CORNER := 18
-	var box := CORNER * 2 + 1
-	var drop: int = o.get("drop", 0)
-	var img := Image.create_empty(box + drop, box + drop, false, Image.FORMAT_RGBA8)
-	if drop:
-		img.fill_rect(Rect2i(drop, drop, box, box), SHADOW)
-	var inset := 0
+## A panel or button box: rounded, a thin rim (the bevel's top color, else
+## the first of `o.rings` that is not the dark outline: gold on a hover), `o.bg`, a soft shadow (`o.drop`
+## sets how far it falls: 0 for a pressed button). `nudge` sinks the content
+## (pressed buttons). Smooth, to sit over the 3D world (no pixel frames).
+static func frame(o: Dictionary, margin: int, nudge := 0) -> StyleBoxFlat:
+	var b := StyleBoxFlat.new()
+	b.bg_color = o.bg
+	b.border_color = Color(o.bg).lightened(0.18)
 	for ring in o.rings:
-		img.fill_rect(Rect2i(inset, inset, box - inset * 2, box - inset * 2), ring[0])
-		inset += ring[1]
-	img.fill_rect(Rect2i(inset, inset, box - inset * 2, box - inset * 2), o.bg)
-	var bevel: int = o.get("bevel", 4)
-	if o.has("top"):
-		img.fill_rect(Rect2i(inset, inset, box - inset * 2, bevel), o.top)
+		if ring[0] != OUTLINE:
+			b.border_color = ring[0]
+			break
+	b.border_color = o.get("top", b.border_color)
+	b.set_border_width_all(2)
 	if o.has("bottom"):
-		img.fill_rect(Rect2i(inset, box - inset - bevel, box - inset * 2, bevel), o.bottom)
-	if o.has("rivets"):
-		for c in [Vector2i(10, 10), Vector2i(box - 18, 10), Vector2i(10, box - 18), Vector2i(box - 18, box - 18)]:
-			img.fill_rect(Rect2i(c, Vector2i(8, 8)), o.rivets)
-	var s := StyleBoxTexture.new()
-	s.texture = ImageTexture.create_from_image(img)
-	s.texture_margin_left = CORNER
-	s.texture_margin_top = CORNER
-	s.texture_margin_right = CORNER + drop
-	s.texture_margin_bottom = CORNER + drop
-	s.expand_margin_right = drop
-	s.expand_margin_bottom = drop
-	s.set_content_margin_all(margin + inset if margin else 0)
+		b.border_width_bottom = 3
+	b.set_corner_radius_all(RADIUS)
+	b.anti_aliasing = true
+	var drop: int = o.get("drop", 0)
+	b.shadow_color = Color(0, 0, 0, 0.45 if drop else 0.25)
+	b.shadow_size = 4 + drop * 2
+	b.shadow_offset = Vector2(0, 2 + drop / 2)
+	b.set_content_margin_all(margin + 2 if margin else 0)
 	if margin:
-		s.content_margin_top += nudge
-		s.content_margin_bottom -= nudge
-	return s
+		b.content_margin_top += nudge
+		b.content_margin_bottom -= nudge
+	return b
 
 
 static func _label(t: Theme, variation: String, font: Font, size: int, color: Color, shadow: int) -> void:
