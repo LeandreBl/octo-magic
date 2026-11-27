@@ -163,7 +163,6 @@ func _process(delta: float) -> void:
 	if _done:
 		return
 	t += delta
-	Arena.clock = t
 	for id in SHOTS:  # the narrator, once per line
 		if not _said.has(id) and t >= starts[id] + VOICE_AT and t < ends[id]:
 			_said[id] = true
