@@ -135,7 +135,7 @@ and the spells are words you write on scrolls, forged by an AI.
 - `ui/`: every screen (entry `ui/ui.gd`), HUD, shop, forge, options
   (`user://settings.cfg`), theme.
 - `server/`: the spell forge (Python). `backend/`: the NestJS server. `web/`:
-  the website. `tools/`: the icon renderer, the map editor and asset tools.
+  the website. `tools/`: the icon painter, the map editor and asset tools.
 - Design decisions: `docs/design.md`.
 
 ## Run

@@ -211,7 +211,7 @@ static func make() -> Theme:
 
 # --- helpers for the screens ---------------------------------------------------
 
-## An icon from assets/icons (tools/render_icons.gd), null when missing.
+## An icon from assets/icons (tools/paint_icons.py), null when missing.
 static func icon(id: String) -> Texture2D:
 	var path := "res://assets/icons/%s.png" % id
 	return load(path) if ResourceLoader.exists(path) else null

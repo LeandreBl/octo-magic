@@ -58,7 +58,7 @@
 - **3D vue de dessus** (tâche #521), plus de pixel art : la caméra suit le mage, inclinée ; nuit, brume, bloom, lumières réelles (lampadaires, sorts, cristal du bâton). Voir `docs/3d.md`.
 - Le jeu se joue en 2D (positions, collisions, réseau, tests en pixels) et se voit en 3D : chaque nœud du monde porte son rendu en `Node3D` (`View.at`).
 - Modèles CC0 (KayKit, Kenney) ou construits en code (le mage-poulpe, l'Œil de la peste) ; sorts et effets en particules et shaders, générés depuis les données du sort.
-- Interface : boîtes arrondies à ombre douce ; icônes HD rendues depuis la 3D (`tools/render_icons.gd`).
+- Interface : boîtes arrondies à ombre douce ; icônes HD peintes (GPT, `tools/paint_icons.py`, sujets dans `assets/icons/prompts.json`).
 
 ## Multijoueur
 - **Coopération** : les joueurs affrontent les vagues ensemble (8 max, hôte compris).
