@@ -37,7 +37,7 @@ def main():
             config = {k: float(re.search(rf"const {k.upper()} := ([\d.]+)", arena).group(1)) for k in ("scale", "see", "faded", "body", "lamp_light")}
             files = {"/": (page.read_bytes(), "text/html; charset=utf-8"),
                      "/config": (json.dumps(config).encode(), "application/json"),
-                     "/octo.png": ((ROOT / "assets/octo/idle.png").read_bytes(), "image/png"),
+                     "/octo.png": ((ROOT / "assets/icon.png").read_bytes(), "image/png"),
                      "/ground.png": ((folder / "ground.png").read_bytes(), "image/png"),
                      "/map.json": ((folder / "map.json").read_bytes(), "application/json")}
             files["/above.png"] = ((folder / "above.png").read_bytes(), "image/png")

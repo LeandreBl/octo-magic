@@ -37,11 +37,7 @@ const BLAZE := {"name": "Blaze of glory", "element": "fire", "color": "#ff7a1f",
 		"on_hit": [{"type": "damage", "amount": 80}, {"type": "status", "status": "burn", "power": 5, "duration": 2}]}}}
 const RATIO_STEPS := 20.0  # a cast short of mana deals its share of damage in 1/20 steps
 const LEVEL_UP_HEAL := 100.0  # health and mana a level-up gives back (capped at the max)
-## The UI's 2D portrait (ui/theme.gd octo) still draws the PixelLab sprite
-## (assets/octo/) with these tentacles and this dye.
 const Tentacle := preload("res://game/tentacle.gd")
-const TENTACLES := 8
-const DYE := preload("res://game/dye.gdshader")
 const CAST_TIME := 0.4  # s: the staff strike and the crystal's flash, once per cast
 const WEIRD_EYE := 96.0  # px: drops farther than this get an arrow
 
@@ -126,23 +122,6 @@ static func clean_loadout(raw: Variant) -> Dictionary:
 		"refill": l.get("refill") == true,
 		"passives": (l.get("passives") if l.get("passives") is Array else []).filter(func(id): return id in PASSIVES),
 		"stats": stats}
-
-
-## The dye of game/dye.gdshader for the body sprite (`body`: its hat's ribbon
-## and its staff's grip) or a tentacle (all of it), in the color `hat`.
-static func dyed(body: bool, hat := "") -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = DYE
-	m.set_shader_parameter("body", body)
-	dye(m, hat)
-	return m
-
-
-## `m` (from dyed) now in the color `hat`; "": the art's own colors.
-static func dye(m: ShaderMaterial, hat: String) -> void:
-	m.set_shader_parameter("on", Color.html_is_valid(hat))
-	if Color.html_is_valid(hat):
-		m.set_shader_parameter("dye", Color(hat))
 
 
 static func _clamp(v: Variant, default: float, lo: float, hi: float) -> float:

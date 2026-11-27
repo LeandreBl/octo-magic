@@ -1,6 +1,6 @@
 shader_type spatial;
-// An octopus eye (game/mage3d.gd): a glossy ball looking down its -z, a golden
-// iris and the horizontal bar of a pupil, glinting a little at night.
+// An octopus eye (game/mage3d.gd): a glossy white ball looking down its -z, an
+// amber iris ring, a big round pupil and a catchlight: cute, readable from above.
 
 varying vec3 n;  // the model-space normal: where on the ball
 
@@ -9,13 +9,16 @@ void vertex() {
 }
 
 void fragment() {
-	float f = -normalize(n).z;  // 1 straight ahead
-	float iris = smoothstep(0.55, 0.6, f);
-	float pupil = smoothstep(0.62, 0.66, f) * smoothstep(0.2, 0.12, abs(normalize(n).y));
-	vec3 c = mix(vec3(0.92, 0.9, 0.85), vec3(1.0, 0.7, 0.15), iris);
-	c = mix(c, vec3(0.02), pupil);
+	vec3 d = normalize(n);
+	float f = -d.z;  // 1 straight ahead
+	float iris = smoothstep(0.5, 0.56, f);
+	float pupil = smoothstep(0.68, 0.73, f);
+	float glint = smoothstep(0.93, 0.97, dot(d, normalize(vec3(-0.35, 0.45, -0.82))));
+	vec3 c = mix(vec3(0.95, 0.94, 0.9), vec3(0.95, 0.6, 0.12), iris);
+	c = mix(c, vec3(0.03, 0.02, 0.05), pupil);
+	c = mix(c, vec3(1.0), glint);
 	ALBEDO = c;
-	ROUGHNESS = 0.08;
-	SPECULAR = 0.9;
-	EMISSION = vec3(1.0, 0.6, 0.1) * iris * (1.0 - pupil) * 0.35;
+	ROUGHNESS = 0.1;
+	SPECULAR = 0.8;
+	EMISSION = vec3(1.0, 0.6, 0.1) * iris * (1.0 - pupil) * 0.3 + vec3(1.0) * glint * 0.8;
 }

@@ -40,7 +40,7 @@ var shield := 0.0  # 0 to 1: the shield's hp left (0: none)
 var dead := false
 var arrows: Array = []  # Vector2 headings: weird_eye arrows to drops far away
 
-var arms: Array = []  # Tentacle, out of the tree (they are Line2D: their physics only)
+var arms: Array = []  # Tentacle: their physics
 var skin := ShaderMaterial.new()  # the body's; each arm has its own (its points)
 var body := Node3D.new()  # what bobs and leans: the head, eyes, hat
 var hat := Node3D.new()
@@ -90,12 +90,6 @@ func _init(dye := Color("#3a2a99"), size := 1.2) -> void:
 	_build_staff()
 	_build_fx()
 	set_dye(dye)
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE:
-		for t in arms:
-			t.free()
 
 
 ## The skin in the player's color (look.hat).
@@ -314,7 +308,7 @@ func _build_body() -> void:
 		_eye_mat.shader = EYE
 	for s in [-1.0, 1.0]:
 		var e := _mesh(_sphere(0.13, 0.13), _eye_mat, Vector3(0.17 * s, 0.52, -0.3))
-		e.rotation.y = -0.4 * s  # looking a little outward
+		e.rotation = Vector3(0.55, -0.4 * s, 0.0)  # looking up and a little outward: at the camera
 		body.add_child(e)
 		_eyes.append(e)
 	# The hat: a wide brim, a crooked cone in two parts, a golden band.

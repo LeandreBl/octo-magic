@@ -578,7 +578,6 @@ func _test_tentacle() -> void:
 		far = maxf(far, t.foot.distance_to(center))
 	check(far < Tentacle.LENGTH * 1.5, "tentacle steps after the body: %s" % far)
 	check(t.chain[0].distance_to(center) < Tentacle.ROOT + 1.0, "tentacle base on the body")
-	t.free()
 	# At running speed the arms keep walking around the body: the front ones reach ahead.
 	var ahead := 0
 	for d in 8:
@@ -587,7 +586,6 @@ func _test_tentacle() -> void:
 			w.follow(Vector2(i * 220.0 / 60.0, 0.0), 0.0, 1.0 / 60.0, i / 60.0)
 		if w.chain[Tentacle.POINTS - 1].x > 119 * 220.0 / 60.0:
 			ahead += 1
-		w.free()
 	check(ahead >= 2, "running tentacles reach ahead, not all trailing: %d of 8" % ahead)
 	# Against a wall and an enemy: no point goes through either.
 	var walls := Rect2(0, 0, 400, 400)
@@ -599,7 +597,6 @@ func _test_tentacle() -> void:
 		for p in w.chain.slice(1):
 			check(walls.grow(-Tentacle.THICK + 0.01).has_point(p), "tentacle inside the walls: %s" % p)
 			check(p.distance_to(enemy[0]) >= enemy[1] + Tentacle.THICK - 0.01, "tentacle out of the enemy: %s" % p)
-		w.free()
 	# Walking into the map's walls (as the body does, sliding): no point ends in one.
 	var inside := 0
 	for d in 8:
@@ -613,7 +610,6 @@ func _test_tentacle() -> void:
 				if range(Arena.polygons.size()).any(func(j):  # in its box first: is_point_in_polygon misfires far out
 						return Arena.boxes[j].has_point(p) and Geometry2D.is_point_in_polygon(p, Arena.polygons[j])):
 					inside += 1
-		w.free()
 	check(inside == 0, "tentacles stay out of the map's walls: %d points in" % inside)
 
 

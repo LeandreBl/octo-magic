@@ -1,7 +1,6 @@
-extends Line2D
-## One ground tentacle of the octopus mage: its physics, in 2D pixels. In game
-## game/mage3d.gd lays a 3D tube along `chain`; the UI's 2D portrait (ui/theme.gd)
-## still draws it as this Line2D, under the body sprite.
+extends RefCounted
+## One ground tentacle of the octopus mage: its physics, in 2D pixels;
+## game/mage3d.gd lays a 3D tube along `chain`.
 ## A muscular arm, not a rope: a Verlet chain pinned at the body that keeps its
 ## length and resists bending, each joint pulled toward a target curve (the tip
 ## curls more than the base), its first segment aimed at its tip's spot. Moving,
@@ -14,12 +13,10 @@ extends Line2D
 ## rest spot; still, the arms writhe slowly and now and then one shifts. It is a body of its own: its
 ## points bump into the arena's walls and are shoved out of the enemies around
 ## (circles), the tip never planted inside either. Visual only: the body is the
-## hitbox, and each peer simulates its own from the synced position. Shape by
-## the code, texture by PixelLab (tools/make_octopus.py).
+## hitbox, and each peer simulates its own from the synced position.
 
-const TEX := preload("res://assets/octo/tentacle.png")
 const POINTS := 6
-const LENGTH := 29.0  # px, base to tip: the texture's width, drawn 1:1 to stay pixel art
+const LENGTH := 29.0  # px, base to tip
 const ROOT := 8.0  # px from the body centre to the base
 const REACH := 0.85  # how far from its base the tip rests, in LENGTH: the slack curls the chain
 const STEP := 0.45  # the tip steps when that far (in LENGTH) from its rest spot
@@ -88,11 +85,6 @@ func _init(direction := 0.0, step_group := 0) -> void:
 	_pushes = k > PI / 2.0
 	_reach = PUSH_ANGLE + (PUSH_SPREAD if k > PI * 0.75 else 0.0) if _pushes \
 			else REACH_FRONT + (REACH_SPREAD if k > PI / 4.0 else 0.0)
-	texture = TEX
-	texture_mode = Line2D.LINE_TEXTURE_STRETCH
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	width = TEX.get_height()
-	show_behind_parent = true  # under the body: never over the hat
 
 
 ## One physics step, the body at `center` heading `heading` (rad), `t` the clock (s),
@@ -205,10 +197,6 @@ func follow(center: Vector2, heading: float, delta: float, t: float,
 			_old[i].y = chain[i].y + (chain[i].y - _old[i].y) * BOUNCE
 	foot = _free(foot, walls, obstacles, map)
 	chain[0] = base
-	var local := get_global_transform().affine_inverse() * chain if is_inside_tree() else chain.duplicate()
-	for i in POINTS:
-		local[i] = local[i].round()  # whole pixels: the texture stays crisp
-	points = local
 
 
 ## How high a stepping tip is lifted: 0 planted, 1 mid-step.

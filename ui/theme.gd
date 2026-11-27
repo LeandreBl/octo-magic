@@ -316,65 +316,77 @@ static func tag(text: String, gold := false) -> PanelContainer:
 	return p
 
 
-## The mage's idle animation (assets/octo/idle.png, 8 frames of 96 px), `px` wide
-## (its first frame when not `animate`), dyed in the color `hat` (Player.dye; null:
-## the profile's, followed as it changes).
+## The mage's portrait, `px` wide: its 3D octopus (game/mage3d.gd) rendered live
+## in a transparent SubViewport of its own world, seen from the front and above,
+## its tentacles idling (a still frame when not `animate`), dyed in the color
+## `hat` ("": the default; null: the profile's, followed as it changes).
 static func octo(px: int, animate := true, hat: Variant = null) -> TextureRect:
-	var sheet: Texture2D = load("res://assets/octo/idle.png")
-	var atlas := AtlasTexture.new()
-	atlas.atlas = sheet
-	var frame_px := sheet.get_height()
-	atlas.region = Rect2(0, 0, frame_px, frame_px)
-	var r := icon_rect(atlas, px)
-	var dyes := [Player.dyed(true), Player.dyed(false)]
-	r.material = dyes[0]
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.transparent_bg = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.size = Vector2i.ONE * clampi(px * 2, 128, 640)  # supersampled: crisp at any UI scale
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.45, 0.45, 0.6)
+	env.ambient_light_energy = 0.7
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var cam := Camera3D.new()
+	cam.environment = env
+	cam.fov = 30.0
+	cam.position = Vector3(0, 3.5, 5.0)
+	vp.add_child(cam)
+	cam.look_at_from_position(cam.position, Vector3(0, 0.75, 0))
+	var key := DirectionalLight3D.new()  # warm, from the front left
+	key.light_color = Color(1.0, 0.92, 0.8)
+	key.light_energy = 1.1
+	key.rotation = Vector3(deg_to_rad(-50), deg_to_rad(-35), 0)
+	vp.add_child(key)
+	var rim := DirectionalLight3D.new()  # cold, from behind: the outline
+	rim.light_color = Color(0.55, 0.7, 1.0)
+	rim.light_energy = 1.4
+	rim.rotation = Vector3(deg_to_rad(-25), deg_to_rad(160), 0)
+	vp.add_child(rim)
+	var mage := Mage3D.new()
+	vp.add_child(mage)
+	var shade := MeshInstance3D.new()  # a soft shadow: it stands on something
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(3.0, 3.0)
+	shade.mesh = plane
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.albedo_color = Color(0, 0, 0, 0.55)
+	sm.albedo_texture = Mage3D.dot_tex()
+	shade.material_override = sm
+	vp.add_child(shade)
+	var r := icon_rect(vp.get_texture(), px)
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	r.add_child(vp)
 	var paint := func():
-		for m in dyes:
-			Player.dye(m, Profile.look.hat if hat == null else hat)
+		var c: Variant = Profile.look.hat if hat == null else hat
+		mage.set_dye(Color(c) if Color.html_is_valid(c) else Color(Profile.COLORS[0]))
 	paint.call()
 	if hat == null:
 		Profile.changed.connect(paint)
 		r.tree_exiting.connect(func(): if Profile.changed.is_connected(paint): Profile.changed.disconnect(paint))
-	# The ground tentacles are not in the sheet (game/player.gd): the same
-	# game/tentacle.gd chains, behind the body, in art pixels scaled to the rect.
-	var legs := Node2D.new()
-	legs.show_behind_parent = true
-	legs.material = dyes[1]
-	legs.use_parent_material = false
-	r.add_child(legs)
-	for i in Player.TENTACLES:
-		var t := Player.Tentacle.new((i + 0.5) * TAU / Player.TENTACLES, i % 2)
-		t.use_parent_material = true  # the legs' tentacle dye
-		legs.add_child(t)
+	var clock := [0.0]
 	var step := func(delta: float):
-		legs.position = r.size / 2.0
-		legs.scale = Vector2.ONE * minf(r.size.x, r.size.y) / frame_px
-		for c in legs.get_children():
-			c.follow(Vector2.ZERO, -PI / 2.0, delta, Time.get_ticks_msec() / 1000.0)  # head up
-			var pts: PackedVector2Array = c.chain.duplicate()  # in the legs' art pixels, not the screen's
-			for k in pts.size():
-				pts[k] = pts[k].round()  # whole art pixels: the texture stays crisp
-			c.points = pts
-	step.call(0.0)
-	r.resized.connect(step.bind(0.0))
-	r.ready.connect(step.bind(0.0))  # a size set before it entered the tree
+		clock[0] += delta
+		mage.step(Vector2.ZERO, PI / 2.0, delta, clock[0])  # facing the camera
+	for i in 40:  # the tentacles settle into their idle curl
+		step.call(1.0 / 30.0)
 	if not animate:
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		return r
 	var sway := Timer.new()
 	sway.wait_time = 1.0 / 30.0
 	sway.autostart = true
+	sway.process_mode = Node.PROCESS_MODE_ALWAYS  # the menus pause the tree
 	sway.timeout.connect(func(): step.call(sway.wait_time))
 	r.add_child(sway)
-	var frames := sheet.get_width() / frame_px
-	var t := Timer.new()
-	t.wait_time = 0.12
-	t.autostart = true
-	t.timeout.connect(func():
-		atlas.region.position.x = fmod(atlas.region.position.x + frame_px, frame_px * frames))
-	r.add_child(t)
 	return r
-
-
 ## A bar fill colored like `color`, a lighter band on top, for ProgressBar "fill".
 static func fill(color: Color) -> StyleBoxFlat:
 	var b := flat(color, color.lightened(0.35), 0, 0, 0)
