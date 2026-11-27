@@ -1145,14 +1145,20 @@ func _play() -> void:
 		show_screen("title")
 		return
 	var loader := _loader()  # the run's start blocks a few seconds on the web (the map, the monsters' shaders)
+	var what: Label = loader.get_node("What")
+	what.text = tr("The graveyard")
 	for i in 2:  # painted before the work starts
 		await get_tree().process_frame
+	var show_what := func(t: String): what.text = t
+	if View.world:
+		View.world.loading.connect(show_what)
 	if Profile.run.is_empty():
 		main.start_run()
 	else:
 		main.resume_run()
-	for i in View.WARM_FRAMES + 2:  # the monsters' looks warmed (View.warm)
-		await get_tree().process_frame
+	if View.world:
+		await View.world.warmed  # the monsters' looks, shots, drops and spells drawn once (View.warm)
+		View.world.loading.disconnect(show_what)
 	var tw := loader.create_tween().set_ignore_time_scale()
 	tw.tween_property(loader, "modulate:a", 0.0, 0.3)
 	tw.tween_callback(loader.queue_free)
@@ -1174,7 +1180,19 @@ func _loader() -> Control:
 	box.add_child(UITheme.label(tr("Loading…"), "Header"))
 	box.theme = root.theme
 	black.add_child(box)
-	add_child(black)  # last child of the layer: above every screen
+	var what := UITheme.label("", "Caption", 18)  # what is being prepared, bottom right
+	what.name = "What"
+	what.theme = root.theme
+	what.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	what.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+	what.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	what.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	black.add_child(what)
+	var top := CanvasLayer.new()  # above every screen and the HUD's own layers
+	top.layer = 100
+	top.add_child(black)
+	add_child(top)
+	black.tree_exited.connect(top.queue_free)
 	return black
 
 

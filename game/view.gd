@@ -35,7 +35,9 @@ const SIDES := 0.75  # of the seen box's width held in: the view is a trapezoid,
 
 const FLASHES_MAX := 8  # flash lights at once: each lit object pays a pass per light (Compatibility)
 const Pickup := preload("res://game/pickup.gd")
-static var world: View  # the one in the tree, or null (tests)
+static var world: View
+signal loading(what: String)  # warm: what is being prepared now (the loading screen shows it)
+signal warmed  # warm is done  # the one in the tree, or null (tests)
 
 var camera := Camera3D.new()
 var moon := DirectionalLight3D.new()
@@ -152,8 +154,12 @@ func warm() -> void:
 	light.omni_range = 6.0
 	light.position = Vector3(0.0, 1.0, 0.0)
 	holder.add_child(light)
-	for look in Monster3D.LOOKS:
-		holder.add_child(Monster3D.make(look, 16.0))
+	var looks := Monster3D.LOOKS.keys()
+	for i in looks.size():  # one a frame: the loading screen names it while it builds
+		loading.emit(tr("Monsters") + " (%d/%d) · %s" % [i + 1, looks.size(), looks[i]])
+		holder.add_child(Monster3D.make(looks[i], 16.0))
+		await get_tree().process_frame
+	loading.emit(tr("Monsters' shots and spells"))
 	for fx in MonsterFx.SHOTS:
 		holder.add_child(MonsterFx.shot(fx))
 	for mode in MonsterFx.ZONE_MODES.values() + [0]:
@@ -161,13 +167,18 @@ func warm() -> void:
 	for fx in MonsterFx.ZONE_MODES.keys() + ["shadow"]:
 		MonsterFx.zone_burst(fx, holder, Vector3.ZERO, 1.0, Color.RED)
 	MonsterFx.explosion(holder, Vector3.ZERO, 1.0)
+	await get_tree().process_frame
+	loading.emit(tr("Treasures"))
 	for k in Pickup.GLOW:
 		holder.add_child(Pickup._build(k, 10))
+	await get_tree().process_frame
+	loading.emit(tr("Spells"))
 	for el in ["fire", "ice", "lightning", "poison", "arcane"]:
 		SpellVfx.burst(holder, Vector3.ZERO, Color.WHITE, el)
 	for i in WARM_FRAMES:
 		await get_tree().process_frame
 	holder.queue_free()
+	warmed.emit()
 
 
 ## The ground point (world pixels) under a screen point, or under the mouse.

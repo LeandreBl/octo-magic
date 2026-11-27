@@ -1187,3 +1187,15 @@ msgstr "Niveau unique"
 
 msgid "Loading…"
 msgstr "Chargement…"
+
+msgid "Monsters"
+msgstr "Monstres"
+
+msgid "Monsters' shots and spells"
+msgstr "Tirs et sorts des monstres"
+
+msgid "Treasures"
+msgstr "Trésors"
+
+msgid "The graveyard"
+msgstr "Le cimetière"
