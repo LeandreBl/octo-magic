@@ -44,28 +44,18 @@ static func play(spell: Dictionary, body: Dictionary, depth: int, node: Node2D, 
 		if bodies.size() == 1:
 			_attach_loop(s, node, depth, db)
 	else:
-		var p := AudioStreamPlayer2D.new()
+		var p := Sfx.world_player(cast_stream(spell.element, body, depth), CAST_DB - 4.0 * depth + db)
 		p.autoplay = true  # also when the world enters the tree later
-		p.bus = "SFX"
-		p.max_distance = Sfx.HEARING
-		p.pitch_scale = Sfx.speed
-		p.add_to_group("sfx")
-		p.stream = cast_stream(spell.element, body, depth)
-		p.volume_db = CAST_DB - 4.0 * depth + db
-		p.position = node.position
+		p.position = View.at(node.position, Sfx.HEIGHT)
 		p.finished.connect(p.queue_free)
 		world.add_child(p)
 
 
 static func _attach_loop(s: AudioStream, node: Node2D, depth: int, db: float) -> void:
-	var p := AudioStreamPlayer2D.new()
+	var p := Sfx.world_player(s, LOOP_DB - 3.0 * depth + db)
 	p.autoplay = true
-	p.bus = "SFX"
-	p.max_distance = Sfx.HEARING
-	p.pitch_scale = Sfx.speed
-	p.add_to_group("sfx")
-	p.stream = s
-	p.volume_db = LOOP_DB - 3.0 * depth + db
+	p.add_to_group("sfx_follow")  # moves with its body
+	p.position = View.at(node.position, Sfx.HEIGHT)
 	node.add_child(p)
 
 

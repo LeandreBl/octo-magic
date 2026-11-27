@@ -40,6 +40,10 @@ signal loading(what: String)  # warm: what is being prepared now (the loading sc
 signal warmed  # warm is done  # the one in the tree, or null (tests)
 
 var camera := Camera3D.new()
+## Where the world's sounds are heard from (Sfx.world_player): the local mage,
+## a little above it, turned like the camera (right on screen is right in the ear).
+var ear := AudioListener3D.new()
+const EAR_HEIGHT := 2.0
 var moon := DirectionalLight3D.new()
 var env := WorldEnvironment.new()
 var focus := Vector3.ZERO  # where the camera looks: its mage, eased
@@ -81,6 +85,8 @@ func _ready() -> void:
 	camera.rotation = Vector3(-deg_to_rad(PITCH), 0.0, 0.0)
 	add_child(camera)
 	camera.make_current()
+	add_child(ear)
+	ear.make_current()
 	moon.light_color = MOON
 	moon.light_energy = 0.22  # dark: the lamps and the spells are what lights the way
 	moon.rotation = Vector3(deg_to_rad(-55.0), deg_to_rad(-30.0), 0.0)
@@ -118,6 +124,7 @@ func _process(delta: float) -> void:
 		var to := at(_held(m)) - Vector3(0.0, 0.0, CASTLE_LIFT * _castle)
 		focus = to if not _focused else focus.lerp(to, minf(1.0, FOLLOW * delta))
 		_focused = true
+		ear.transform = Transform3D(camera.basis, at(m, EAR_HEIGHT))
 	var back := Vector3(0.0, sin(deg_to_rad(PITCH)), cos(deg_to_rad(PITCH))) * DISTANCE * (1.0 + CASTLE_BACK * _castle)
 	shake = move_toward(shake, 0.0, delta * 1.5)
 	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * shake

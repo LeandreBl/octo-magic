@@ -58,6 +58,7 @@ var _act_len := 1.0
 var predicts := false  # leads its mage (PREDICT_SHARE of them, see lead)
 var _way := Vector2.ZERO  # its last Arena.way (_steer)
 var body: Monster3D  # its look
+var _voice_in := randf_range(1.0, 10.0)  # s until it groans (Sfx.voice), on every peer
 
 func setup(k: String, s: Dictionary) -> void:
 	kind = k
@@ -78,10 +79,16 @@ func _ready() -> void:
 	add_to_group("enemies")
 	body = Monster3D.make(data.get("look", kind), radius)
 	add_child(body)
+	if data.get("boss", false):
+		_voice_in = 0.5  # it roars as it comes
 
 
 func _process(delta: float) -> void:
 	body.follow(self, delta)
+	_voice_in -= delta
+	if _voice_in <= 0.0:
+		_voice_in = randf_range(6.0, 14.0) * (0.6 if data.get("boss", false) else 1.0)
+		Sfx.voice(kind, global_position)
 
 
 func take_damage(amount: float) -> void:
@@ -409,6 +416,7 @@ class Beam extends Node2D:
 	var look: Node3D
 
 	func _ready() -> void:
+		Sfx.play("laser", position)
 		look = MonsterFx.beam(length, WIDTH)
 		add_child(look)
 		look.position = View.at(position)
@@ -436,6 +444,7 @@ class Beam extends Node2D:
 class Zone extends Node2D:
 	## s each effect plays once (it lasts `linger` s when longer)
 	const FX_LEN := {"shadow": 0.6, "summon": 0.9, "poison": 0.5, "fire_pool": 0.5, "": 0.25}
+	const SOUNDS := {"shadow": "vanish", "summon": "summon", "poison": "splat", "fire_pool": "flames"}  # Sfx, as it lands
 	var radius := 50.0
 	var delay := 1.0
 	var damage := 0.0
@@ -494,6 +503,8 @@ class Zone extends Node2D:
 			if linger > 0.0:
 				MonsterFx.zone_life(fx, radius * View.PX, look)
 		MonsterFx.zone_burst(fx, get_parent() if get_parent() else self, look.position, radius * View.PX, color)
+		if fx in SOUNDS:
+			Sfx.play(SOUNDS[fx], position)
 
 
 ## An enemy projectile: flies straight, hurts a mage on touch (on the host;

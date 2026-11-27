@@ -35,6 +35,7 @@ static var lamps: Array = _map.get("lamps", []).map(func(l): return Vector2(l[0]
 
 func _ready() -> void:
 	add_child(Map3D.new())
+	add_child(Ambience.new())
 	walk_all()  # walked now rather than at the first wave's spawn
 
 

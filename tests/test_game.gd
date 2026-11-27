@@ -627,6 +627,21 @@ func _test_sfx() -> void:
 	check(Sfx.stream("hit").data.size() == Sfx.synth(Sfx.RECIPES.hit).size() * 2, "16-bit sound data")
 	check(Sfx.music_gain(0.0, 120.0) == 0.0 and Sfx.music_gain(5.0, 120.0) == 0.5 and Sfx.music_gain(60.0, 120.0) == 1.0 \
 			and Sfx.music_gain(115.0, 120.0) == 0.5 and Sfx.music_gain(120.0, 120.0) == 0.0, "music fades in over its first 10 s, out over its last 10 s")
+	check(Sfx.music_gain(1.5, 120.0, Sfx.BOSS_FADE) == 0.5, "a boss's music comes in faster")
+	check(Sfx.tension(0, false) == 0.0 and Sfx.tension(Sfx.HORDE / 2, false) == 0.5 and Sfx.tension(999, false) == 1.0 \
+			and Sfx.tension(0, true) == 1.0, "the fight's intensity grows with the crowd, full with a boss")
+	var sfx_credits := FileAccess.get_file_as_string("res://assets/sfx/CREDITS.md")
+	for n in Sfx.RECORDED:
+		for i in range(1, Sfx.RECORDED[n][0] + 1):
+			var f := "%s_%d.ogg" % [n, i]
+			check(ResourceLoader.exists("res://assets/sfx/" + f) and (f in sfx_credits or ("%s_1.ogg" % n) in sfx_credits), "recording and its credits: " + f)
+	for n in Sfx.LOOPS:
+		check(Sfx.loop(n).loop and ("%s_1.ogg" % n) in sfx_credits, "looping recording: " + n)
+	for k in Sfx.VOICES:
+		check(k in Run.ENEMIES and (Sfx.VOICES[k] in Sfx.RECORDED or Sfx.VOICES[k] in Sfx.RECIPES), "voice of " + k)
+	for fx in Enemy.Zone.SOUNDS:
+		check(Enemy.Zone.SOUNDS[fx] in Sfx.RECIPES, "sound of a zone: " + fx)
+	Sfx.voice("zombie", Vector2.ZERO)
 	Sfx.play("hit")  # no autoload in tests: a no-op, not a crash
 	var credits := FileAccess.get_file_as_string("res://assets/music/CREDITS.md")
 	for t in Sfx.TRACKS:

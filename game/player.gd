@@ -94,10 +94,6 @@ func setup(s: Dictionary) -> void:
 func _ready() -> void:
 	add_to_group("players")
 	add_child(mage)
-	if peer_id == multiplayer.get_unique_id():  # this peer's mage stays mid-screen, the map scrolls
-		var ear := AudioListener2D.new()  # world sounds are heard from the mage, not the edge-clamped camera
-		add_child(ear)
-		ear.make_current()
 
 
 ## A player's loadout as it sends it (untrusted) -> a clean one: spells
