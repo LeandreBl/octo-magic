@@ -177,7 +177,9 @@ static func rig_of(s: Dictionary) -> String:
 
 ## Its height in m once scaled (for effects over its head).
 func height() -> float:
-	return (1.0 if spec.get("eye", false) else 2.0) * body.scale.y if body else 1.0
+	if not body:
+		return 1.0
+	return (1.0 if spec.get("eye", false) or not mesh else mesh.get_aabb().end.y) * body.scale.y
 
 
 ## Plays move `m` (MOVES); `time`: s it lasts (sped up to fit), 0: its own pace.
