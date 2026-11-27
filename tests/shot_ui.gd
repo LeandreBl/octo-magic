@@ -31,7 +31,7 @@ func _initialize() -> void:
 				n._tab = o.tab
 				n._rebuild()
 	if o.has("play"):
-		for i in 30:  # the title settled first
+		while main.get_node("UI")._launching:  # the graveyard prepared first
 			await process_frame
 		main.get_node("UI")._play()
 	for i in int(o.frames):

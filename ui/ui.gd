@@ -381,7 +381,6 @@ var _title_spell: Label
 var _title_name: Label
 var _title_spell_icon: TextureRect
 var _title_stage: Control  # the name and spell, kept on the 3D mage
-var _title_logo: TextureRect
 
 
 ## Title menu over the living graveyard (View: the mage waiting right, the
@@ -443,14 +442,14 @@ func _title() -> Control:
 	left.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	left.custom_minimum_size.x = 400
 	m.add_child(left)
-	_title_logo = TextureRect.new()
-	_title_logo.texture = preload("res://assets/ui/logo.png")
-	_title_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_title_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_title_logo.custom_minimum_size = Vector2(420, 140)
-	_title_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title_logo.tooltip_text = "Octo Magic"
-	left.add_child(_title_logo)
+	var logo := TextureRect.new()
+	logo.texture = preload("res://assets/ui/logo.png")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.custom_minimum_size = Vector2(420, 140)
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	logo.tooltip_text = "Octo Magic"
+	left.add_child(logo)
 	left.add_child(UITheme.label("Create your spells, combine them, survive the waves.", "", 22, UITheme.TEXT_DIM))
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 24
