@@ -150,6 +150,8 @@ func _run_started(map: String, saved := {}) -> void:
 	if p:
 		p.position = Arena.START
 	add_child(Arena.new())
+	if View.world:
+		View.world.warm()  # every monster's look built and its shaders compiled now, not at its first spawn
 	get_tree().paused = false
 	send_loadout(true)
 	if p and not saved.is_empty():

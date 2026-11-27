@@ -25,6 +25,7 @@ const CASTLE_FADE := 450.0
 const CASTLE_HALF := 650.0
 const CASTLE_BACK := 0.55
 const CASTLE_LIFT := 6.0
+const WARM_FRAMES := 3  # frames the monsters' looks are drawn at a run's start (warm)
 const FOLLOW := 10.0  # how fast the camera catches up with its mage, per second
 const MOON := Color(0.6, 0.66, 0.85)
 const AMBIENT := Color(0.24, 0.27, 0.38)
@@ -133,6 +134,22 @@ func _held(m: Vector2) -> Vector2:
 		else:
 			out[k] = m[k] + maxf(0.0, room.position[k] - box.position[k]) - maxf(0.0, box.end[k] - room.end[k])
 	return out
+
+
+## Every monster look drawn once, tiny, just in front of the camera, for
+## WARM_FRAMES frames: the web build (WebGL) compiles a shader at its first
+## draw and builds a look's body at its first spawn, a freeze a new kind of
+## monster would cost mid-wave; at the start of a run instead.
+func warm() -> void:
+	var holder := Node3D.new()
+	holder.position = Vector3(0.0, 0.0, -2.0)
+	holder.scale = Vector3.ONE * 0.01
+	camera.add_child(holder)
+	for look in Monster3D.LOOKS:
+		holder.add_child(Monster3D.make(look, 16.0))
+	for i in WARM_FRAMES:
+		await get_tree().process_frame
+	holder.queue_free()
 
 
 ## The ground point (world pixels) under a screen point, or under the mouse.
