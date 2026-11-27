@@ -6,8 +6,9 @@ extends SceneTree
 ## spellfile=/tmp/s.json        the primary spell from a JSON file (a forged one)
 ## stats=explode:60,chain:3     the mage's stats set (sub-skills: embers, explode...)
 ## enemies=skeleton,zombie:3    kinds (Run.ENEMIES) around the mage, :n of them
-## drops=gold,mana,scroll       pickups around the mage (they stay on the floor)
+## drops=gold,mana,scroll       pickups around the mage (they stay on the floor), far=60 px away
 ## status=burn,quad             statuses on the mage (Player.STATUS_FILTERS), shield=1 its shield
+## meditate=1 eye=1             the Meditatio channel; the weird_eye arrows
 ## fov=12                       a closer camera (degrees, View.FOV by default)
 ## move=x,y                     the mage walks this way, px/s
 ## fire=1                       casts the primary spell all along, at aim
@@ -62,7 +63,7 @@ func _initialize() -> void:
 				"stats": root.get_node("Run").enemy_stats(spec.get_slice(":", 0), 1), "pos": at})
 	var d := 0
 	for kind in (o.drops.split(",") if o.has("drops") else []):
-		main._drop(kind, 5, p.position + Vector2.from_angle(d * 0.9) * 60.0)
+		main._drop(kind, 5, p.position + Vector2.from_angle(d * 0.9) * float(o.get("far", "60")))
 		d += 1
 	for e in main.get_children():
 		if e.is_in_group("enemies"):
@@ -91,6 +92,11 @@ func _initialize() -> void:
 		p.stats.merge(stats, true)
 		if i == frames - int(o.get("lead", "20")) and o.get("level") == "1":
 			main._level_blast()
+			p.mage.level_up()
+		if o.get("meditate") == "1":
+			p.stats.still_regen = 4.0
+		if o.get("eye") == "1" and not "weird_eye" in p.passives:
+			p.passives.append("weird_eye")
 		if i == frames - 15 and o.get("kill") == "1":
 			for e in main.get_children():
 				if e.is_in_group("enemies"):

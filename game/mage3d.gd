@@ -152,13 +152,13 @@ func level_up() -> void:
 	fx.level.restart()
 	var pillar := MeshInstance3D.new()
 	var m := CylinderMesh.new()
-	m.top_radius = 0.9
-	m.bottom_radius = 0.7
+	m.top_radius = 1.3
+	m.bottom_radius = 1.0
 	m.height = 5.0
 	m.cap_top = false
 	m.cap_bottom = false
 	pillar.mesh = m
-	var mat := View.glow(Color(1.0, 0.8, 0.35), 2.5)
+	var mat := View.glow(Color(1.0, 0.8, 0.35), 1.3, 0.7)
 	mat.albedo_texture = _fade_up()
 	pillar.material_override = mat
 	pillar.position = Vector3(0.0, 2.5, 0.0)
@@ -166,8 +166,8 @@ func level_up() -> void:
 	add_child(pillar)
 	var tw := pillar.create_tween().set_parallel()
 	pillar.scale = Vector3(0.3, 1.0, 0.3)
-	tw.tween_property(pillar, "scale", Vector3(1.4, 1.0, 1.4), 1.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(mat, "albedo_color:a", 0.0, 1.2).set_ease(Tween.EASE_IN)
+	tw.tween_property(pillar, "scale", Vector3(1.3, 1.0, 1.3), 1.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 1.4).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(pillar.queue_free)
 	View.flash(View.flat(global_position) if is_inside_tree() else Vector2.ZERO, 260.0, 1.0, Color(1.0, 0.8, 0.4))
 
@@ -262,7 +262,7 @@ func _effects(delta: float) -> void:
 	while _arrows.size() < arrows.size():
 		var a := MeshInstance3D.new()
 		a.mesh = _arrow_mesh()
-		a.material_override = View.glow(Color(1.0, 0.8, 0.3), 2.2, 0.9)
+		a.material_override = View.glow(Color(1.0, 0.7, 0.2), 1.3, 0.9)
 		a.top_level = true
 		a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(a)
