@@ -677,6 +677,15 @@ msgstr "AFFICHAGE"
 msgid "SOUND"
 msgstr "SON"
 
+msgid "FIGHTS"
+msgstr "COMBATS"
+
+msgid "Screen shake"
+msgstr "Tremblements de l'écran"
+
+msgid "Damage numbers"
+msgstr "Chiffres de dégâts"
+
 msgid "KEYS"
 msgstr "TOUCHES"
 
@@ -1277,3 +1286,6 @@ msgstr "Introduction"
 
 msgid "Press any key to skip"
 msgstr "Appuyez sur une touche pour passer"
+
+msgid "Level %d"
+msgstr "Niveau %d"

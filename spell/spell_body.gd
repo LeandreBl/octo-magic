@@ -394,6 +394,7 @@ func _check_hits() -> void:
 		if global_position.distance_to(e.global_position) > body.size + e.radius:
 			continue
 		hit_ids[e.get_instance_id()] = true
+		_crit(e)  # every peer: peers see the hit, not its damage
 		apply_effects(body.on_hit, global_position, e)
 		_bleed(e, global_position - dir * body.size)
 		_immolate(e)
@@ -435,7 +436,9 @@ func apply_effects(list: Array, pos: Vector2, target: Node2D) -> void:
 			_:
 				for e in _targets(f.get("radius", 0.0), pos, target):
 					match f.type:
-						"damage": e.take_damage(f.amount * _quad())
+						"damage":
+							_crit(e)
+							e.take_damage(f.amount * _quad())
 						"status": e.add_status(f.status, f.power, f.duration)
 						"knockback": e.push((e.global_position - pos).normalized() * f.force)
 
@@ -451,6 +454,12 @@ func _repel_shots(radius: float, pos: Vector2, force: float) -> void:
 		var away: Vector2 = s.position - pos
 		if away.length() <= radius + s.RADIUS and s.velocity.dot(away) < 0.0:
 			s.velocity = away.normalized() * maxf(s.velocity.length(), force)
+
+
+## A critical cast marks what it strikes: its number shows it (Enemy.crit_at).
+func _crit(e: Node2D) -> void:
+	if spell.get("crit", false) and "crit_at" in e:
+		e.crit_at = Arena.clock
 
 
 ## Its caster's Quad Damage (game/pickup.gd), 1 without one.

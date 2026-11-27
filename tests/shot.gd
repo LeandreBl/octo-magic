@@ -23,6 +23,8 @@ extends SceneTree
 ## slow=0.25                    game time that much slower (the software renderer drops frames)
 ## staff=staff_ember            the staff in hand (Profile.ITEMS id)
 ## hat=c62828                   the mage's dye (look.hat): its skin's color
+## numbers=1                  damage numbers (hit, crit, burn, hurt) and a level banner around the mage
+## hurt=0.8                     the mage loses that share of its life just before the shot (red vignette)
 ## grimoire=hero|spell          a grimoire opens: the level-up cards
 ## stage=0.8                    the staged moment (a boss coming in) held that many s (real time) in
 
@@ -131,6 +133,14 @@ func _initialize() -> void:
 			p.stats.still_regen = 4.0
 		if o.get("eye") == "1" and not "weird_eye" in p.passives:
 			p.passives.append("weird_eye")
+		if i == frames - 2 and o.get("numbers") == "1":
+			Feel.number(p.position + Vector2(90, -20), 23, Feel.HIT)
+			Feel.number(p.position + Vector2(140, 40), 184, Feel.CRIT)
+			Feel.number(p.position + Vector2(-110, 10), 7, Feel.DOT)
+			Feel.number(p.position, 12, Feel.HURT, 2.0)
+			Feel.banner(p.position + Vector2(0, -60), "Level 5")
+		if i == frames - 1 and o.has("hurt"):
+			p.hurt(p.stats.hp * float(o.hurt) / (1.0 - p.stats.armor))
 		if i == frames - 15 and o.get("kill") == "1":
 			for e in main.get_children():
 				if e.is_in_group("enemies"):

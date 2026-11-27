@@ -774,10 +774,42 @@ func _test_play() -> void:
 	check(root.find_children("*", "Node2D", true, false).any(func(n): return n is Enemy.Zone and n.fx == "poison" and n.dps > 0.0),
 		"rotting zombie leaves gunk")
 	check(player.hp < player.stats.hp, "enemies hurt the player")
+	await _test_feel(world)
 	_test_gamepad(player)
 	world.free()
 	run.free()
 	p.free()
+
+
+## Damage numbers float over the hits (a critical one marked), the killing
+## blow's too, none once turned off in the options.
+func _test_feel(world: Node2D) -> void:
+	var view := View.new()
+	world.add_child(view)
+	var e := Enemy.new()
+	e.setup("skeleton", RunState.enemy_stats("skeleton", 1))
+	e.position = Vector2(300, 300)
+	world.add_child(e)
+	await physics_frame
+	var shown := func(text: String) -> bool:
+		return view.find_children("*", "Label3D", false, false).any(func(l): return l.text == text)
+	e.crit_at = Arena.clock
+	e.take_damage(5.0)
+	await physics_frame
+	check(shown.call("5!"), "a critical hit floats its number, marked")
+	e.crit_at = -1.0
+	e.take_damage(e.hp - 3.0)
+	await physics_frame
+	check(shown.call("%d" % roundi(e.max_hp - 8.0)), "a hit floats its number")
+	Settings.set_value("feel", "numbers", false)
+	e.take_damage(1.0)
+	await physics_frame
+	check(not shown.call("1"), "no numbers once turned off")
+	Settings.set_value("feel", "numbers", true)
+	e.take_damage(1e9)
+	await process_frame
+	check(shown.call("2"), "the killing blow floats its number")
+	view.free()
 
 
 ## Gamepad: right stick aims and fires, RT fires where the mage walks; the

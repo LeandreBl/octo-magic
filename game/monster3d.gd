@@ -15,6 +15,9 @@ const POP_SAT := 1.35  # saturation of the Argile models' paint (they read dull 
 const BLEND := 0.15  # s of blending between two moves
 const RISE := 0.5  # s: a new monster climbs out of the ground
 const FLASH := 0.12  # s of white when hit
+const RECOIL := 0.28  # m a hit throws the body back (look only: Enemy.knock moves it)
+const LEAN := 1.1  # rad it leans back, per m of recoil
+const SQUASH := 0.2  # of its size a hit squashes it (wider, lower)
 ## Meters of footprint radius of each model at scale 1: a monster is scaled so
 ## that its body covers its hit circle (radius, in px).
 const FOOT := {"Skeleton_Minion": 0.5, "Skeleton_Warrior": 0.55, "Skeleton_Rogue": 0.5, "Skeleton_Mage": 0.6,
@@ -95,6 +98,8 @@ var mesh: MeshInstance3D
 var move := ""  # the move playing (a MOVES key)
 var age := 0.0
 var hit := 0.0  # s of hit flash left
+var _kick := Vector3.ZERO  # m the body is thrown back by its last hit, easing back (recoil)
+var _squash := 0.0  # how hard its last hit squashes it, 0 .. 1
 var effects := {}  # status or fx name -> its node
 var _pending := 0.0  # s of animation not advanced yet (off screen)
 var _last_hp := -1.0  # at the last frame: a drop flashes it
@@ -167,7 +172,7 @@ static func rig_of(s: Dictionary) -> String:
 func height() -> float:
 	if not body:
 		return 1.0
-	return (1.0 if spec.get("eye", false) or not mesh else mesh.get_aabb().end.y) * body.scale.y
+	return (1.0 if spec.get("eye", false) or not mesh else mesh.get_aabb().end.y) * _scale
 
 
 ## Plays move `m` (MOVES); `time`: s it lasts (sped up to fit), 0: its own pace.
@@ -201,7 +206,7 @@ func follow(e: Node2D, delta: float) -> void:
 			play(m, e._act_len)
 	elif e._moving:
 		var run: bool = e.speed >= RUN_FROM and move_anim(look, "run") != ""
-		pace = e.speed * View.PX / ((STRIDE_RUN if run else STRIDE) * body.scale.x)
+		pace = e.speed * View.PX / ((STRIDE_RUN if run else STRIDE) * _scale)
 		if move != ("run" if run else "walk"):
 			play("run" if run else "walk")
 	elif move != "idle" or (anim and not anim.is_playing()):
@@ -209,6 +214,8 @@ func follow(e: Node2D, delta: float) -> void:
 	if anim and move in ["idle", "walk", "run"]:
 		anim.speed_scale = clampf(pace, 0.5, 2.5)
 	hurt_flash(e.hp, delta)
+	_kick *= exp(-10.0 * delta)
+	position += _kick
 	statuses(e.statuses)
 	advance(delta * rate)
 
@@ -225,14 +232,27 @@ static func act_move(look_name: String, act: String) -> String:
 	return "attack"
 
 
-## White flash and a jolt when its hp drops.
+## Struck from direction `dir` (2D, toward where it is thrown), `k` 0 .. 1
+## how hard: thrown back, leaning away, squashed, flashing.
+func recoil(dir: Vector2, k: float) -> void:
+	_kick = View.at(dir).normalized() * RECOIL * k
+	_squash = k
+	hit = FLASH
+
+
+## White flash and a jolt when its hp drops; the lean and squash of a recoil.
 func hurt_flash(hp: float, delta: float) -> void:
 	if _last_hp >= 0.0 and hp < _last_hp - 0.5:
 		hit = FLASH
+		_squash = maxf(_squash, 0.3)
 	_last_hp = hp
-	if hit > -delta and body:  # until it settles back
+	if (hit > -delta or _kick.length_squared() > 1e-6) and body:  # until it settles back
 		hit -= delta
-		body.scale = Vector3.ONE * _scale * (1.0 + 0.12 * maxf(hit, 0.0) / FLASH)
+		var q := _squash * maxf(hit, 0.0) / FLASH
+		var local := _kick.rotated(Vector3.UP, -rotation.y)  # the throw, in its turn
+		var axis := Vector3.UP.cross(local)
+		var lean := Basis(axis.normalized(), local.length() * LEAN) if axis.length_squared() > 1e-8 else Basis()
+		body.basis = lean * Basis.from_scale(Vector3(1.0 + q * SQUASH, 1.0 - q * SQUASH, 1.0 + q * SQUASH) * _scale)
 
 
 ## Its status looks: an ice shell, stars, flames, poison bubbles, a tint.

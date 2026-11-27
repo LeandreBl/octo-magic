@@ -1,6 +1,6 @@
 extends CenterContainer
-## Options, in two tabs: General (language, interface size, fullscreen,
-## volumes) and Controls (key rebinding and the controls scheme). Every change
+## Options, in two tabs: General (language, interface size, fullscreen, the
+## fights' screen shake and damage numbers, volumes) and Controls (key rebinding and the controls scheme). Every change
 ## applies at once; "Back" saves (ui/settings.gd).
 
 signal closed
@@ -89,25 +89,15 @@ func _ready() -> void:
 	_row(display, "Tutorial", tutorial)
 	var tutorial_row: Control = display.get_child(display.get_child_count() - 1)
 	visibility_changed.connect(func(): tutorial_row.visible = not Run.active)
+	display.add_child(UITheme.label("FIGHTS", "Caption", 15))
+	_row(display, "Screen shake", _slider("feel", "shake", 160))
+	var numbers := CheckButton.new()
+	numbers.button_pressed = Settings.numbers()
+	numbers.toggled.connect(func(on): Settings.set_value("feel", "numbers", on))
+	_row(display, "Damage numbers", numbers)
 	var sound := _column(general, "SOUND")
 	for bus in [["Master", "Master volume"], ["Music", "Music"], ["SFX", "Effects"], ["UI", "Interface"]]:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		var s := HSlider.new()
-		s.max_value = 1.0
-		s.step = 0.05
-		s.custom_minimum_size.x = 220
-		s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		s.value = Settings.get_value("audio", bus[0], 1.0)
-		var value := UITheme.label("%d" % roundi(s.value * 100), "", 17, UITheme.TEXT_DIM)
-		value.custom_minimum_size.x = 40
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		s.value_changed.connect(func(v):
-			value.text = "%d" % roundi(v * 100)
-			Settings.set_value("audio", bus[0], v))
-		row.add_child(s)
-		row.add_child(value)
-		_row(sound, bus[1], row)
+		_row(sound, bus[1], _slider("audio", bus[0], 220))
 
 	# Controls: rebindable keys, and how each device plays.
 	var controls := HBoxContainer.new()
@@ -161,6 +151,27 @@ func _column(parent: Control, title: String) -> VBoxContainer:
 	col.add_child(UITheme.label(title, "Caption", 15))
 	parent.add_child(col)
 	return col
+
+
+## A 0 .. 100 slider of setting `section`/`key` (0 .. 1, default 1), its value beside it.
+func _slider(section: String, key: String, width: float) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var s := HSlider.new()
+	s.max_value = 1.0
+	s.step = 0.05
+	s.custom_minimum_size.x = width
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.value = Settings.get_value(section, key, 1.0)
+	var value := UITheme.label("%d" % roundi(s.value * 100), "", 17, UITheme.TEXT_DIM)
+	value.custom_minimum_size.x = 40
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	s.value_changed.connect(func(v):
+		value.text = "%d" % roundi(v * 100)
+		Settings.set_value(section, key, v))
+	row.add_child(s)
+	row.add_child(value)
+	return row
 
 
 ## "Name ........ control", at least 52 px high.

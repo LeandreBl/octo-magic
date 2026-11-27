@@ -231,6 +231,8 @@ func _halo_front(at: Vector2, r: float, hit: Dictionary) -> void:
 func _level_wave(at: Vector2) -> void:
 	Arena.flash(at, LEVEL_BLAST_RADIUS * 1.3, LEVEL_BLAST_TIME * 1.6, Color(0.8, 0.65, 0.3))
 	SpellVfx.halo(self, at, LEVEL_BLAST_RADIUS, LEVEL_BLAST_TIME)
+	Feel.banner(at, tr("Level %d") % Run.level)
+	View.quake(0.4)
 
 
 ## The wave's monsters come out one by one (_process), the first at once.

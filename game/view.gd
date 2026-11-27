@@ -314,10 +314,11 @@ static func turn_to(px: Vector2, look: float, hold: float) -> void:
 	world._stage.tween_property(world, "stage_w", 0.0, look).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
-## The camera shakes: strength in meters (a boss's death, a big blast).
+## The camera shakes: strength in meters (a boss's death, a big blast),
+## times the player's setting (Settings.shake).
 static func quake(strength: float) -> void:
 	if world:
-		world.shake = maxf(world.shake, strength)
+		world.shake = maxf(world.shake, strength * Settings.shake())
 
 
 ## A burst of light at a world pixel (an explosion, a level-up): grows to

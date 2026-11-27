@@ -30,6 +30,9 @@ const PREDICT_SHARE := 0.2  # of the enemies lead their mage: walk to cut it off
 const PREDICT_MAX := 1.5  # s: the farthest ahead they guess
 const WAY_EVERY := 6  # physics frames between two Arena.way of an enemy away from its mage (staggered)
 const WAY_NEAR := 120.0  # px: closer to its mage, every frame
+const DOT_EVERY := 0.5  # s between two numbers of its burns and poisons
+const CRIT_WINDOW := 0.25  # s a critical hit marks its hp drop (crit_at)
+const BIG_HIT := 0.3  # of its max hp in one hit: a big one (hit-stop, camera)
 
 var kind := "skeleton"
 var data := {}  # its Run.ENEMIES entry, scaled to the wave
@@ -59,6 +62,10 @@ var predicts := false  # leads its mage (PREDICT_SHARE of them, see lead)
 var _way := Vector2.ZERO  # its last Arena.way (_steer)
 var body: Monster3D  # its look
 var _voice_in := randf_range(1.0, 10.0)  # s until it groans (Sfx.voice), on every peer
+var crit_at := -1.0  # Arena.clock of its last critical hit (SpellBody): its number shows it
+var _shown_hp := 0.0  # hp at the last frame (_feel)
+var _dot := 0.0  # burn and poison damage not shown yet
+var _dot_t := 0.0
 
 func setup(k: String, s: Dictionary) -> void:
 	kind = k
@@ -71,6 +78,7 @@ func setup(k: String, s: Dictionary) -> void:
 	xp = s.xp
 	gold = s.gold
 	_heard_hp = hp
+	_shown_hp = hp
 	predicts = randf() < PREDICT_SHARE
 	timers = s.get("spells", []).map(func(sp): return sp.every * randf_range(0.5, 1.0))
 
@@ -91,6 +99,42 @@ func _process(delta: float) -> void:
 	if _voice_in <= 0.0:
 		_voice_in = randf_range(6.0, 14.0) * (0.6 if data.get("boss", false) else 1.0)
 		Sfx.voice(kind, global_position)
+
+
+## The game feel of its hits, from its synced hp (every peer): a damage
+## number per hit (burns and poisons summed every DOT_EVERY s), the body
+## recoiling from the nearest mage, and on a big one (a crit, BIG_HIT of its
+## life) a hit-stop and a jolt of the camera. Look only.
+func _feel(delta: float) -> void:
+	var drop := _shown_hp - maxf(hp, 0.0)  # no overkill: what it had left
+	_shown_hp = maxf(hp, 0.0)
+	if drop >= 1.0:
+		_struck(drop)
+	elif drop > 0.0:
+		_dot += drop
+	_dot_t += delta
+	if _dot_t >= DOT_EVERY:
+		_dot_t = 0.0
+		if _dot >= 1.0:
+			Feel.number(position, _dot, Feel.DOT, body.height() + 0.4)
+		_dot = 0.0
+
+
+func _struck(drop: float) -> void:
+	var crit := Arena.clock - crit_at < CRIT_WINDOW
+	Feel.number(position, drop, Feel.CRIT if crit else Feel.HIT, body.height() + 0.4)
+	var mage := nearest_player(self)
+	var big := crit or drop >= max_hp * BIG_HIT
+	if body:
+		body.recoil((position - mage.position).normalized() if mage else Vector2.ZERO, 1.0 if big else clampf(drop / max_hp * 3.0, 0.35, 1.0))
+	if big:
+		Feel.hitstop(0.07 if crit else 0.045)
+		View.quake(0.3 if crit else 0.2)
+
+
+func _exit_tree() -> void:
+	if maxf(hp, 0.0) < _shown_hp:  # the killing blow: freed before its frame showed it
+		_struck(_shown_hp - maxf(hp, 0.0))
 
 
 func take_damage(amount: float) -> void:
@@ -136,6 +180,7 @@ func _physics_process(delta: float) -> void:
 		Sfx.play("hit", global_position)
 		_heard_hp = hp
 	_heard_hp = maxf(_heard_hp, hp)  # healed
+	_feel(delta)
 	if not multiplayer.is_server():
 		return
 	age += delta
@@ -351,12 +396,14 @@ class Corpse extends Node2D:
 	const FALL := 0.9  # s of its death move
 	const BURN := 0.7  # s burning away after it
 	const CORPSES := 40
+	const BIG := 18.0  # px of hit radius from which a death stops time a moment
 	static var alive := 0
 	var look := "skeleton"
 	var radius := 12.0
 	var angle := PI / 2.0
 	var age := 0.0
 	var body: Monster3D
+	var _throw := Vector3.ZERO  # m it is thrown away from its killer over its fall
 
 	func _ready() -> void:
 		alive += 1
@@ -364,12 +411,36 @@ class Corpse extends Node2D:
 			_wisps()
 			queue_free()
 			return
+		_burst()
 		body = Monster3D.make(look, radius)
 		add_child(body)
 		body.age = Monster3D.RISE  # already out of the ground
 		body.position = View.at(position, body.spec.get("float", 0.0))
 		body.rotation.y = View.yaw(angle) + PI  # as Monster3D.follow turns it
 		body.play("death", FALL)
+
+	## The blow that killed it: a burst of bone chunks and sparks of its eyes'
+	## color thrown away from the nearest mage, a flash, the camera jolted (a
+	## big one also stops time a moment). Look only.
+	func _burst() -> void:
+		var c: Color = Monster3D.LOOKS.get(look, {}).get("eyes", Color(0.35, 0.95, 1.0))
+		var r := radius * View.PX
+		var away := Vector2.ZERO
+		var best := INF
+		for p in get_tree().get_nodes_in_group("players"):
+			if p.position.distance_squared_to(position) < best:
+				best = p.position.distance_squared_to(position)
+				away = (position - p.position).normalized()
+		_throw = View.at(away).normalized() * r * 1.2
+		var parent := get_parent() if get_parent() else self
+		MonsterFx.burst(parent, View.at(position, r) + _throw * 0.3, 12 + int(radius / 2.0), 0.9, r * 0.5, 3.0 + r * 3.0,
+			[Color(0.95, 0.9, 0.8, 1.0), Color(0.6, 0.55, 0.5, 0.0)], r * 0.18, 9.0, 60.0)  # chunks
+		MonsterFx.burst(parent, View.at(position, r), 16, 0.5, r * 0.3, 4.0 + r * 3.0,
+			[Color(c * 2.0, 1.0), Color(c, 0.0)], r * 0.08, 0.0, 180.0)  # sparks
+		View.flash(position, radius * 6.0, 0.35, c.lerp(Color.WHITE, 0.5))
+		if radius >= BIG:
+			Feel.hitstop(0.06)
+		View.quake(0.28 if radius >= BIG else 0.14)
 
 	func _exit_tree() -> void:
 		alive -= 1
@@ -380,6 +451,7 @@ class Corpse extends Node2D:
 		if not body:
 			return
 		body.advance(delta)
+		body.position = View.at(position, body.spec.get("float", 0.0)) + _throw * ease(minf(age / FALL, 1.0), 0.3)
 		if was < FALL and age >= FALL:
 			_wisps()
 		body.set_dissolve(clampf((age - FALL) / BURN, 0.0, 1.0))

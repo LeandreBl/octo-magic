@@ -45,10 +45,15 @@ var _ready_box: StyleBox
 var _busy_box: StyleBox
 var _milestone: Label  # "Wave 10!", faded in and out every MILESTONE waves
 var _wave_seen := 0
+var _vignette: TextureRect  # red at the screen's edges when the mage is hurt, pulsing at low life
+var _pain := 0.0  # 0 .. 1: the last hurt's red, fading
+var _seen_hp := -1.0  # the mage's hp at the last frame
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vignette = _make_vignette()  # first: under the gauges and slots
+	add_child(_vignette)
 	_ready_box = UITheme.painted("slot", 0, UITheme.LIT)
 	_busy_box = UITheme.painted("slot", 0, UITheme.DIM)
 	var margin := MarginContainer.new()
@@ -283,6 +288,7 @@ func _process(_delta: float) -> void:
 	if not visible or not Run.active or not p:
 		return
 	_set_bar(_hp, p.hp, p.stats.hp)
+	_hurt_red(p.hp, p.stats.hp, p.stats.hp * p.LOW_HP, _delta)
 	_set_bar(_mana, p.mana, p.stats.mana)
 	_set_bar(_xp, Run.xp, Run.xp_to_next(Run.level))
 	_size_gauges(p.stats.hp, p.stats.mana)
@@ -322,6 +328,40 @@ func _process(_delta: float) -> void:
 ## The panel of spell slot `slot` (the tutorial lights it up).
 func slot_panel(slot: String) -> Control:
 	return _slots[slot][5]
+
+
+## The red vignette: flares with each hurt (by its share of the life), fades
+## in real time (hit-stops and slow motions do not hold it), and beats like a
+## heart while the life is under Player.LOW_HP.
+func _hurt_red(hp: float, hp_max: float, low_hp: float, delta: float) -> void:
+	if _seen_hp >= 0.0 and hp < _seen_hp - 0.5:
+		_pain = minf(0.8, maxf(_pain, 0.4 + 2.0 * (_seen_hp - hp) / hp_max))
+	_seen_hp = hp
+	_pain = move_toward(_pain, 0.0, delta / maxf(Engine.time_scale, 0.05) * 1.6)
+	var low := 0.5 + 0.5 * (1.0 - hp / low_hp) if hp > 0.0 and hp < low_hp else 0.0
+	var beat := pow(absf(sin(Time.get_ticks_msec() / 1000.0 * PI * 1.2)), 6.0)  # ~72 beats a minute
+	_vignette.modulate.a = maxf(_pain, low * (0.35 + 0.45 * beat))
+
+
+static func _make_vignette() -> TextureRect:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.6, 1.0])
+	g.colors = PackedColorArray([Color(0.6, 0.0, 0.0, 0.0), Color(0.6, 0.0, 0.0, 0.0), Color(0.6, 0.0, 0.02, 0.9)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)  # red from half way out, full at the edges' middle
+	t.width = 256
+	t.height = 256
+	var r := TextureRect.new()
+	r.texture = t
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.modulate.a = 0.0
+	return r
 
 
 ## HP and mana as wide as their max (XP a quarter of HP): SHARE of the screen

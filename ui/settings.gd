@@ -1,6 +1,6 @@
 class_name Settings
 ## Player options, saved in user://settings.cfg: language, volumes, fullscreen,
-## UI scale and the rebindable keys (first key of each action in REBINDABLE).
+## UI scale, the fights' feel (screen shake, damage numbers) and the rebindable keys (first key of each action in REBINDABLE).
 ## Language: the saved choice, else (web) the website's, else the system's;
 ## on web it is shared with the website through localStorage (WEB_LANG).
 
@@ -48,6 +48,16 @@ static func get_value(section: String, key: String, default: Variant) -> Variant
 static func set_value(section: String, key: String, value: Variant) -> void:
 	cfg.set_value(section, key, value)
 	apply()
+
+
+## How hard the camera shakes (View.quake), 0 .. 1.
+static func shake() -> float:
+	return get_value("feel", "shake", 1.0)
+
+
+## Damage numbers float over the hits (Feel.number).
+static func numbers() -> bool:
+	return get_value("feel", "numbers", true)
 
 
 static func save() -> void:

@@ -40,6 +40,7 @@ const LEVEL_UP_HEAL := 100.0  # health and mana a level-up gives back (capped at
 const Tentacle := preload("res://game/tentacle.gd")
 const CAST_TIME := 0.4  # s: the staff strike and the crystal's flash, once per cast
 const WEIRD_EYE := 96.0  # px: drops farther than this get an arrow
+const LOW_HP := 0.25  # of its max hp: below, its life is low (slow motion, the HUD's pulsing vignette)
 
 var run: Object  # spells and mana costs: a Loadout in game, a Run in tests
 var peer_id := 1  # the owner's peer; 1 = host (or solo)
@@ -253,6 +254,8 @@ func _physics_process(delta: float) -> void:
 			Sfx.play("death", null if peer_id == multiplayer.get_unique_id() else global_position)
 		elif peer_id == multiplayer.get_unique_id():
 			Sfx.play("hurt")
+		if peer_id == multiplayer.get_unique_id():
+			_felt(_heard_hp - maxf(hp, 0.0))
 	_heard_hp = hp
 	if peer_id == multiplayer.get_unique_id() and hp > 0.0:
 		_steer(delta)
@@ -274,6 +277,16 @@ func _physics_process(delta: float) -> void:
 		cooldowns[slot] = cooldowns.get(slot, 0.0) - delta
 		if firing.get(slot, false) and run and run.spells.has(slot):
 			cast(slot)
+
+
+## This peer's mage hurt by `amount`: its number, the camera jolted by the
+## blow's share of its life, and a brief slow motion as it falls under LOW_HP
+## (the HUD's red vignette follows its hp). Look only.
+func _felt(amount: float) -> void:
+	Feel.number(position, amount, Feel.HURT, 2.0)
+	View.quake(clampf(0.18 + 1.5 * amount / stats.hp, 0.18, 0.5))
+	if hp > 0.0 and hp < stats.hp * LOW_HP and hp + amount >= stats.hp * LOW_HP:
+		Feel.slowmo(0.3, 0.9)
 
 
 func _steer(delta: float) -> void:
@@ -326,15 +339,18 @@ func cast(slot: String) -> bool:
 	# Vis Teli (Upgrades "potent_missiles"): the primary cast hits harder; an
 	# engine stat, not spell data: no forged spell has it, nor pays mana for it.
 	var mult: float = stats.get("potency", 1.0) if slot == "primary" and ratio >= 1.0 else 1.0
-	if randf() < stats.crit:
+	var crit: bool = randf() < stats.crit
+	if crit:
 		mult *= Stats.CRIT_MULT
 	if mult != 1.0:
 		s = Spell.scale_damage(s, mult)
+	if crit:  # its hits' numbers show it (Enemy.crit_at)
+		s.crit = true
 	mana = maxf(0.0, mana - cost)
 	cooldowns[slot] = s.cooldown * stats.cooldown / stats.cast_rate
 	_animate_cast(s)
 	SpellBody.cast(emit(slot, s), gem(), aim, self, s, get_parent())
-	_cast_fx.rpc(slot, gem(), aim, ratio)
+	_cast_fx.rpc(slot, gem(), aim, ratio, crit)
 	return true
 
 
@@ -369,9 +385,11 @@ func _spell(slot: String, ratio: float) -> Dictionary:
 
 ## Peers only draw the host's casts: their bodies apply no effects.
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _cast_fx(slot: String, pos: Vector2, dir: Vector2, ratio := 1.0) -> void:
+func _cast_fx(slot: String, pos: Vector2, dir: Vector2, ratio := 1.0, crit := false) -> void:
 	if run and run.spells.has(slot):
 		var s := _spell(slot, ratio)
+		if crit:
+			s = s.merged({"crit": true})
 		SpellBody.cast(emit(slot, s), pos, dir, self, s, get_parent())
 		_animate_cast(s)
 
