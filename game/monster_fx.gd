@@ -175,8 +175,6 @@ static func aura(fx: String, m: Monster3D) -> Node3D:
 		"status_stun":
 			n = _stars(w)
 			n.position.y = h * 1.05
-		"wings":
-			n = _wings(w, h)
 	if n:
 		m.add_child(n)
 	return n
@@ -270,44 +268,6 @@ static func _stars(w: float) -> Node3D:
 class _Spin extends Node3D:
 	func _process(delta: float) -> void:
 		rotate_y(delta * 5.0)
-
-
-## Bat wings on its back, flapping.
-static func _wings(w: float, h: float) -> Node3D:
-	var n := _Flap.new()
-	var mat: Material = cached("wing", func():
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.35, 0.05, 0.05)
-		m.emission_enabled = true
-		m.emission = Color(0.6, 0.08, 0.0)
-		m.emission_energy_multiplier = 0.4
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		return m)
-	for side in [-1.0, 1.0]:
-		var pivot := Node3D.new()
-		pivot.name = "L" if side < 0 else "R"
-		pivot.position = Vector3(side * w * 0.15, h * 0.62, -w * 0.25)
-		var wing := MeshInstance3D.new()
-		var p := PrismMesh.new()
-		p.size = Vector3(w * 1.6, h * 0.55, 0.04)
-		p.left_to_right = 0.0 if side > 0 else 1.0
-		wing.mesh = p
-		wing.material_override = mat
-		wing.position = Vector3(side * w * 0.8, h * 0.05, 0)
-		pivot.add_child(wing)
-		n.add_child(pivot)
-	return n
-
-
-## Flaps its two wing pivots (L, R).
-class _Flap extends Node3D:
-	var t := 0.0
-
-	func _process(delta: float) -> void:
-		t += delta
-		var a := sin(t * 6.0) * 0.5 + 0.2
-		get_node("L").rotation = Vector3(0, a, 0)
-		get_node("R").rotation = Vector3(0, -a, 0)
 
 
 ## A material making the KayKit atlas a see-through, glowing ghost.

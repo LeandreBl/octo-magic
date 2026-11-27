@@ -17,11 +17,9 @@ const FLASH := 0.12  # s of white when hit
 ## Meters of footprint radius of each model at scale 1: a monster is scaled so
 ## that its body covers its hit circle (radius, in px).
 const FOOT := {"Skeleton_Minion": 0.5, "Skeleton_Warrior": 0.55, "Skeleton_Rogue": 0.5, "Skeleton_Mage": 0.6,
-	"Necromancer": 0.5, "Skeleton_Golem": 0.95, "Monstrosity": 0.9, "Tiefling": 0.48,
-	"imp": 0.3, "zombie": 0.6, "rotting_zombie": 0.7, "wraith": 0.6, "grave_maw": 0.3, "archfiend": 0.7}
-const LARGE := ["Skeleton_Golem", "Monstrosity"]
-## Each model's atlas (the GLBs' own are not imported), skeletons' by default.
-const TEXTURES := {"Monstrosity": "monstrosity_texture_A.png", "Tiefling": "tiefling_texture.png"}  # on the large rig (anims_large.res)
+	"Necromancer": 0.5, "Skeleton_Golem": 0.95,
+	"imp": 0.3, "zombie": 0.35, "rotting_zombie": 0.38, "wraith": 0.4, "grave_maw": 0.3, "archfiend": 0.28}
+const LARGE := ["Skeleton_Golem"]  # on the large rig (anims_large.res)
 ## The moves of each rig: walk, run (fast ones), idle, attack (touch), shoot
 ## (its bolts), cast (rings, puddles, bursts, lasers), summon, death.
 const MOVES := {
@@ -43,6 +41,9 @@ const MOVES := {
 		"shoot": "floater_cast", "cast": "floater_cast", "summon": "floater_cast", "death": "floater_death", "hit": "floater_hit"},
 }
 const BONES := {"walk": "Skeletons_Walking", "idle": "Skeletons_Idle", "death": "Skeletons_Death"}  # the skeletons' own
+const WING_BEAT := 5.0  # rad/s of a wing flap
+const WING_ARC := 0.45  # rad a wing swings
+const WING_AXIS := Vector3(0, 0, 1)  # the model's forward: the wings swing up and down about it
 const RUN_FROM := 125.0  # px/s: faster ones run
 const STRIDE := 2.4  # m/s a walk cycle covers at scale 1 (calibration knob: feet not sliding)
 const STRIDE_RUN := 4.5
@@ -64,13 +65,13 @@ const LOOKS := {
 	"hell_imp": {"argile": "imp", "rig": "medium", "tint": Color(1.2, 0.75, 0.45), "glow": Color(0.3, 0.07, 0.0), "fx": ["fire"]},
 	"archer": {"model": "Skeleton_Rogue", "right": "Crossbow"},
 	"marksman": {"model": "Skeleton_Rogue", "right": "Crossbow", "left": "Quiver", "tex": "skeleton_texture_B.png"},
-	"zombie": {"model": "Monstrosity", "tint": Color(0.8, 0.95, 0.75), "moves": {"walk": "Walking_A"}},
-	"rotting_zombie": {"model": "Monstrosity", "tex": "monstrosity_texture_B.png", "tint": Color(0.75, 1.0, 0.45), "fx": ["drip"]},
+	"zombie": {"argile": "zombie", "rig": "medium", "tint": Color(1.45, 1.75, 1.3), "moves": {"walk": "Walking_C"}},
+	"rotting_zombie": {"argile": "rotting_zombie", "rig": "medium", "tint": Color(1.5, 1.6, 1.1), "fx": ["drip"], "moves": {"walk": "Walking_C"}},
 	"skeletal_warrior": {"model": "Skeleton_Warrior", "hide": ["Helmet"], "right": "Axe", "bones": true},
 	"skeletal_warrior_helmet": {"model": "Skeleton_Warrior", "right": "Axe", "bones": true},
 	"skeletal_knight": {"model": "Skeleton_Warrior", "right": "Blade", "left": "Shield_Large_A", "tex": "skeleton_texture_B.png", "tint": Color(0.8, 0.88, 1.0)},
 	"skeletal_knight_gauntlets": {"model": "Skeleton_Warrior", "right": "Mace_Large", "left": "Shield_Large_A", "tex": "skeleton_texture_B.png", "tint": Color(0.8, 0.88, 1.0), "eyes": Color(1.0, 0.3, 0.2)},
-	"wraith": {"model": "Skeleton_Rogue", "hide": ["LegLeft", "LegRight"], "fx": ["ghost"], "float": 0.35},
+	"wraith": {"argile": "wraith", "rig": "none", "fx": ["ghost"], "float": 0.35, "sway": 0.06},
 	"poison_mage": {"model": "Skeleton_Mage", "right": "Staff", "robe": Color(0.3, 0.75, 0.15), "eyes": Color(0.5, 1.0, 0.2), "fx": ["poison_aura"]},
 	"poison_mage_shield": {"model": "Skeleton_Mage", "right": "Staff", "robe": Color(0.3, 0.75, 0.15), "eyes": Color(0.5, 1.0, 0.2), "fx": ["poison_aura", "shield"]},
 	"frost_mage": {"model": "Skeleton_Mage", "right": "Staff", "robe": Color(0.35, 0.7, 1.0), "eyes": Color(0.5, 0.9, 1.0), "fx": ["frost_aura"]},
@@ -88,7 +89,7 @@ const LOOKS := {
 	"pyre_lord": {"model": "Skeleton_Golem", "right": "Mace_Large", "tint": Color(0.5, 0.38, 0.32), "eyes": Color(1.0, 0.5, 0.1), "glow": Color(0.3, 0.07, 0.0), "fx": ["fire", "fire_aura"], "size": 0.75},
 	"blight_eye": {"eye": true, "fx": ["poison_aura"]},
 	"grave_maw": {"argile": "grave_maw", "rig": "none", "tint": Color(0.85, 0.82, 0.8), "fx": ["shadow_aura"], "sway": 0.12, "size": 0.8},
-	"archfiend": {"model": "Tiefling", "tint": Color(1.2, 0.45, 0.35), "glow": Color(0.25, 0.03, 0.0), "fx": ["fire", "fire_aura", "wings"], "size": 0.6},
+	"archfiend": {"argile": "archfiend", "rig": "medium", "tint": Color(0.9, 0.7, 0.7), "glow": Color(0.12, 0.02, 0.0), "fx": ["fire", "fire_aura"]},
 }
 
 static var _templates := {}  # look -> Node3D, built once
@@ -110,6 +111,7 @@ var _last_hp := -1.0  # at the last frame: a drop flashes it
 var _scale := 1.0  # scale_for its look and radius
 var _tint := Color(0, 0, 0, 0)  # the flash shader parameter set
 var _statused := false  # had statuses last frame
+var _wings := []  # [bone, its rest rotation, its flap axis] of its wings (tools/rig_monster.py extra bones): they flap
 
 
 ## A body for `look`, sized to hit radius `r` (px).
@@ -129,6 +131,12 @@ func _ready() -> void:
 	_scale = scale_for(look, radius)
 	body.scale = Vector3.ONE * _scale
 	alive += 1
+	var skel := body.get_node_or_null("Rig/Skeleton3D") as Skeleton3D
+	for side in ["l", "r"]:
+		var b := skel.find_bone("wing." + side) if skel else -1
+		if b >= 0:
+			var axis := skel.get_bone_global_rest(b).basis.inverse() * WING_AXIS  # in the bone's frame
+			_wings.append([b, skel.get_bone_rest(b).basis.get_rotation_quaternion(), axis.normalized() * (1.0 if side == "l" else -1.0)])
 	if anim:
 		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		play("idle")
@@ -276,6 +284,11 @@ func advance(dt: float) -> void:
 		return
 	anim.advance(_pending)
 	_pending = 0.0
+	if _wings:
+		var skel: Skeleton3D = body.get_node("Rig/Skeleton3D")
+		var a := sin(age * WING_BEAT) * WING_ARC
+		for w in _wings:
+			skel.set_bone_pose_rotation(w[0], w[1] * Quaternion(w[2], a))
 
 
 ## Burned away from the feet up (0..1), for its death.
@@ -329,7 +342,7 @@ static func _template(look_name: String) -> Node3D:
 	parts = parts.filter(func(p): return not s.get("hide", []).any(func(h): return String(p[3]).ends_with("_" + h)))
 	var m := MeshInstance3D.new()
 	m.name = "Body"
-	m.mesh = _merge(parts, skel, skin, s, load(DIR + s.get("tex", TEXTURES.get(s.model, "weapons/skeleton_texture_A.png"))))
+	m.mesh = _merge(parts, skel, skin, s, load(DIR + s.get("tex", "weapons/skeleton_texture_A.png")))
 	m.skin = skin
 	m.skeleton = NodePath("..")
 	for n in skel.get_children():

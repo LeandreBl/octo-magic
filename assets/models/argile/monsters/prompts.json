@@ -1,0 +1,262 @@
+{
+ "style": "hand-painted stylized fantasy game creature, chunky readable shapes, bold silhouette, painted textures, dark graveyard mood, full body, single character, centered, front view, plain white background, soft studio lighting, no shadow",
+ "image": "GPT image (Codex CLI) from '<prompt>, <style>', then: python3 tools/argile.py model <image> <name>.glb --kind <kind> --faces <faces>",
+ "monsters": {
+  "grave_maw": {
+   "prompt": "a giant grave worm monster rearing up out of the ground: a thick segmented pale rotting worm body with grave-dirt and roots on it, a huge round maw at the top ringed with rows of jagged teeth, glowing red throat, no legs, no arms",
+   "kind": "creature",
+   "faces": 6000,
+   "texture": 1024,
+   "rig": "none (moved whole: game/monster3d.gd _body_moves)"
+  },
+  "archfiend": {
+   "prompt": "a towering archfiend demon in T-pose, big leathery bat wings spread wide, crimson skin with molten cracks, curved black horns, clawed hands and hoofed digitigrade legs, glowing orange eyes",
+   "kind": "character",
+   "faces": 6000,
+   "texture": 1024,
+   "joints": {
+    "pelvis": [
+     0.0,
+     -0.06
+    ],
+    "spine": [
+     0.0,
+     0.02
+    ],
+    "chest": [
+     0.0,
+     0.12
+    ],
+    "neck": [
+     0.0,
+     0.2
+    ],
+    "head_top": [
+     0.0,
+     0.27
+    ],
+    "shoulder": [
+     0.08,
+     0.17
+    ],
+    "elbow": [
+     0.2,
+     0.16
+    ],
+    "wrist": [
+     0.31,
+     0.15
+    ],
+    "hand": [
+     0.38,
+     0.14
+    ],
+    "hip": [
+     0.05,
+     -0.08
+    ],
+    "knee": [
+     0.08,
+     -0.17
+    ],
+    "ankle": [
+     0.09,
+     -0.25
+    ],
+    "extra": [
+     [
+      "wing",
+      "chest",
+      [
+       0.1,
+       0.2
+      ],
+      [
+       0.42,
+       0.08
+      ],
+      [
+       0.3,
+       0.02
+      ]
+     ]
+    ]
+   }
+  },
+  "imp": {
+   "prompt": "a small mischievous imp demon in A-pose, red-orange skin, big pointed ears, little horns, potbelly, thin limbs with claws, a thin tail, glowing yellow eyes, wicked grin",
+   "kind": "character",
+   "faces": 3000,
+   "texture": 512,
+   "joints": {
+    "pelvis": [
+     0.0,
+     -0.18
+    ],
+    "spine": [
+     0.0,
+     -0.08
+    ],
+    "chest": [
+     0.0,
+     0.06
+    ],
+    "neck": [
+     0.0,
+     0.19
+    ],
+    "head_top": [
+     0.0,
+     0.45
+    ],
+    "shoulder": [
+     0.09,
+     0.16
+    ],
+    "elbow": [
+     0.18,
+     0.05
+    ],
+    "wrist": [
+     0.27,
+     -0.1
+    ],
+    "hand": [
+     0.37,
+     -0.18
+    ],
+    "hip": [
+     0.056,
+     -0.2
+    ],
+    "knee": [
+     0.12,
+     -0.3
+    ],
+    "ankle": [
+     0.136,
+     -0.44
+    ]
+   }
+  },
+  "zombie": {
+   "prompt": "a hulking shambling zombie in A-pose, grey-green rotting skin, torn ragged shirt and trousers, exposed ribs, hunched shoulders, long arms, glowing pale eyes",
+   "kind": "character",
+   "faces": 4000,
+   "texture": 512,
+   "joints": {
+    "pelvis": [
+     0.0,
+     0.0
+    ],
+    "spine": [
+     0.0,
+     0.12
+    ],
+    "chest": [
+     0.0,
+     0.26
+    ],
+    "neck": [
+     0.0,
+     0.36
+    ],
+    "head_top": [
+     0.0,
+     0.49
+    ],
+    "shoulder": [
+     0.13,
+     0.3
+    ],
+    "elbow": [
+     0.27,
+     0.14
+    ],
+    "wrist": [
+     0.37,
+     0.0
+    ],
+    "hand": [
+     0.4,
+     -0.13
+    ],
+    "hip": [
+     0.08,
+     -0.02
+    ],
+    "knee": [
+     0.15,
+     -0.22
+    ],
+    "ankle": [
+     0.17,
+     -0.43
+    ]
+   }
+  },
+  "rotting_zombie": {
+   "prompt": "a bloated rotting zombie in A-pose, sickly green swollen flesh oozing toxic slime, pustules, torn rags, hunched, glowing green eyes",
+   "kind": "character",
+   "faces": 4000,
+   "texture": 512,
+   "joints": {
+    "pelvis": [
+     0.0,
+     -0.05
+    ],
+    "spine": [
+     0.0,
+     0.08
+    ],
+    "chest": [
+     0.0,
+     0.24
+    ],
+    "neck": [
+     0.0,
+     0.38
+    ],
+    "head_top": [
+     0.0,
+     0.49
+    ],
+    "shoulder": [
+     0.17,
+     0.32
+    ],
+    "elbow": [
+     0.33,
+     0.17
+    ],
+    "wrist": [
+     0.4,
+     0.0
+    ],
+    "hand": [
+     0.42,
+     -0.1
+    ],
+    "hip": [
+     0.12,
+     -0.08
+    ],
+    "knee": [
+     0.18,
+     -0.28
+    ],
+    "ankle": [
+     0.2,
+     -0.43
+    ]
+   }
+  },
+  "wraith": {
+   "prompt": "a floating hooded wraith ghost: tattered dark grey-blue cloak trailing into wisps with no legs, skeletal clawed hands, a skull face in the hood with glowing cyan eyes",
+   "kind": "creature",
+   "faces": 3000,
+   "texture": 512,
+   "rig": "none (moved whole: game/monster3d.gd _body_moves)"
+  }
+ }
+}
