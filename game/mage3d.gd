@@ -13,8 +13,15 @@ const SKIN := preload("res://game/octo.gdshader")
 const EYE := preload("res://game/octo_eye.gdshader")
 const SHIELD := preload("res://game/shield.gdshader")
 const ARMS := 8
-const HAT := 0.28  # the hat's felt: the dye this dark
-const GOLD := Color("#e0a93a")
+## The body: a painted model made with the owner's Argile Forge
+## (assets/models/argile/mage/), without its tentacles (they are physics).
+const BODY_MODEL := "res://assets/models/argile/mage/octo.glb"
+const BODY_SIZE := 1.6  # m: the model's tallest side, hat included
+const HAT_Y := 1.0  # m: above it, a triangle is the hat's
+const BASE_HUE := 0.72  # the paint's violet, turned to the dye's hue
+const SKIN_PAINT := Color("#34307c")  # the body's skin as painted: the arms' color
+const EYE_AT := Vector3(0.17, 0.83, -0.36)  # m: the right eye's socket in the model (glowing eyeballs: they blink)
+const EYE_R := 0.085  # m
 ## Each staff's crystal (its flash, its light); its model is STAFF_MODEL % id.
 const STAFFS := {"staff_oak": Color("#8fe9ff"), "staff_ember": Color("#ff7a2a"),
 	"staff_willow": Color("#8dffa0"), "staff_crystal": Color("#6ff0ff")}
@@ -60,7 +67,6 @@ var _stars := Node3D.new()  # stun
 var _ring := MeshInstance3D.new()  # a glow on the ground: quad (purple), meditation (blue)
 var _arrows: Array = []
 var _gem_mat := StandardMaterial3D.new()
-var _felt := StandardMaterial3D.new()
 var _hurt := 0.0
 var _down := 0.0  # 0 to 1: collapsed
 var _shield_was := 0.0
@@ -74,6 +80,7 @@ var _uniforms := {}  # what the skins were last given
 static var _tube: ArrayMesh
 static var _spark: StandardMaterial3D
 static var _eye_mat: ShaderMaterial
+static var _parts: Array  # the body's model in two meshes: the mantle, the hat
 
 
 func _init(dye := Color("#3a2a99"), size := 1.2) -> void:
@@ -98,7 +105,6 @@ func _init(dye := Color("#3a2a99"), size := 1.2) -> void:
 ## The skin in the player's color (look.hat).
 func set_dye(c: Color) -> void:
 	_set_skin("dye", c)
-	_felt.albedo_color = Color.from_hsv(c.h, c.s * 0.8, maxf(c.v, 0.4) * HAT)
 
 
 ## One frame: the body at `center` (world px) heading `heading` (rad, 2D);
@@ -178,6 +184,7 @@ func _pose(delta: float) -> void:
 	body.scale = Vector3(1.0 + 0.03 * breathe + 0.15 * _down, 1.0 - 0.02 * breathe - 0.5 * _down, 1.0 + 0.15 * _down)
 	hat.rotation.z = 1.1 * _down  # knocked off its head
 	hat.position.x = 0.35 * _down
+	hat.position.y = HAT_Y - 0.3 * _down
 	_blink -= delta
 	if _blink < -BLINK:
 		_blink = randf_range(2.0, 6.0)
@@ -300,65 +307,24 @@ func _arm() -> MeshInstance3D:
 
 
 func _build_body() -> void:
-	var skirt := _mesh(_sphere(0.44, 0.22), skin, Vector3(0, 0.26, 0.04))  # the web the arms leave from
-	skirt.scale = Vector3(1.0, 1.0, 1.08)
-	body.add_child(skirt)
-	var head := _mesh(_sphere(0.4, 0.44), skin, Vector3(0, 0.6, 0.06))
-	head.scale = Vector3(1.0, 1.0, 1.08)
-	body.add_child(head)
+	if not _parts:
+		_parts = _split(ArgileModel.mesh(BODY_MODEL, BODY_SIZE), HAT_Y)
+	skin.set_shader_parameter("tex", (_parts[0].surface_get_material(0) as StandardMaterial3D).albedo_texture)
+	_set_skin("base_hue", BASE_HUE)
+	_set_skin("skin_paint", SKIN_PAINT)
+	body.add_child(_mesh(_parts[0], skin, Vector3.ZERO))
 	if not _eye_mat:
 		_eye_mat = ShaderMaterial.new()
 		_eye_mat.shader = EYE
 	for s in [-1.0, 1.0]:
-		var e := _mesh(_sphere(0.13, 0.13), _eye_mat, Vector3(0.17 * s, 0.52, -0.3))
-		e.rotation = Vector3(0.55, -0.4 * s, 0.0)  # looking up and a little outward: at the camera
+		var e := _mesh(_sphere(EYE_R, EYE_R), _eye_mat, EYE_AT * Vector3(s, 1, 1))
+		e.rotation = Vector3(0.35, -0.3 * s, 0.0)  # looking up and a little outward: at the camera
 		body.add_child(e)
 		_eyes.append(e)
-	# The hat: a wide brim, a crooked cone in two parts, a golden band.
-	hat.position = Vector3(0, 0.92, 0.12)
-	hat.rotation.x = 0.12  # tipped back: the eyes show under it
+	# The hat, a mesh of its own pivoting on its brim: knocked off when down.
+	hat.position = Vector3(0, HAT_Y, 0)
 	body.add_child(hat)
-	var felt := _felt
-	felt.roughness = 0.85
-	var brim := CylinderMesh.new()
-	brim.top_radius = 0.28
-	brim.bottom_radius = 0.48
-	brim.height = 0.07
-	brim.radial_segments = 32
-	hat.add_child(_mesh(brim, felt, Vector3.ZERO))
-	var low := CylinderMesh.new()
-	low.top_radius = 0.13
-	low.bottom_radius = 0.28
-	low.height = 0.42
-	low.radial_segments = 20
-	var cone := _mesh(low, felt, Vector3(0, 0.22, 0.02))
-	cone.rotation.x = 0.18  # leaning back
-	hat.add_child(cone)
-	var tip_mesh := CylinderMesh.new()
-	tip_mesh.top_radius = 0.0
-	tip_mesh.bottom_radius = 0.13
-	tip_mesh.height = 0.38
-	tip_mesh.radial_segments = 16
-	var tip := _mesh(tip_mesh, felt, Vector3(0, 0.16, 0.0))
-	var bend := Node3D.new()
-	bend.position = Vector3(0, 0.2, 0)
-	bend.rotation.x = 0.55  # the crooked tip
-	cone.add_child(bend)
-	bend.add_child(tip)
-	var band := CylinderMesh.new()
-	band.top_radius = 0.255
-	band.bottom_radius = 0.285
-	band.height = 0.09
-	band.radial_segments = 24
-	var gold := StandardMaterial3D.new()
-	gold.albedo_color = GOLD
-	gold.metallic = 0.9
-	gold.roughness = 0.3
-	gold.emission_enabled = true
-	gold.emission = GOLD
-	gold.emission_energy_multiplier = 0.25
-	var b := _mesh(band, gold, Vector3(0, -0.17, 0))
-	cone.add_child(b)
+	hat.add_child(_mesh(_parts[1], skin, Vector3(0, -HAT_Y, 0)))
 	_stars.position = Vector3(0, 1.75, 0.08)
 	body.add_child(_stars)
 	for k in 3:
@@ -582,6 +548,33 @@ static func _sphere(r: float, half_h: float) -> SphereMesh:
 	s.radial_segments = 24
 	s.rings = 12
 	return s
+
+
+## `m` cut in two at the height `y`: [the triangles under it, those over it],
+## turned to face -z (the forge's models face +z).
+static func _split(m: Mesh, y: float) -> Array:
+	var arrays := m.surface_get_arrays(0)
+	var out := []
+	for over in [false, true]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for t in range(0, idx.size(), 3):
+			if (v[idx[t]].y + v[idx[t + 1]].y + v[idx[t + 2]].y > 3.0 * y) != over:
+				continue
+			for k in 3:
+				var i: int = idx[t + k]
+				st.set_normal(Vector3(-n[i].x, n[i].y, -n[i].z))
+				st.set_uv(uv[i])
+				st.add_vertex(Vector3(-v[i].x, v[i].y, -v[i].z))
+		st.index()
+		var part := st.commit()
+		part.surface_set_material(0, m.surface_get_material(0))
+		out.append(part)
+	return out
 
 
 func _mesh(m: Mesh, mat: Material, at: Vector3) -> MeshInstance3D:
