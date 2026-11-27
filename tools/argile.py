@@ -9,6 +9,7 @@ waits for it and downloads what it made.
     ARGILE_PASSWORD_FILE=path python3 tools/argile.py model image.png out.glb [--kind prop] [--faces 8000]
     ARGILE_PASSWORD_FILE=path python3 tools/argile.py text3d "a wizard staff" out.glb [--kind prop]
     ARGILE_PASSWORD_FILE=path python3 tools/argile.py forge "a wizard staff" out.glb  (image, then model)
+    ARGILE_PASSWORD_FILE=path python3 tools/argile.py get <task id> out.glb  (waits for a started task, downloads its model)
     ARGILE_PASSWORD_FILE=path python3 tools/argile.py animate <model task id> out.glb --rig snake --clips snake_idle,snake_slither
       (rigs a model the forge made, then bakes clips of its library on it: GET /api/v1/animations lists them)
 
@@ -28,7 +29,7 @@ import uuid
 SITE = "https://argile-forge.fr"
 API = SITE + "/api/v1"
 POLL = 5.0  # s between two looks at a running task
-TIMEOUT = 1800.0  # s: a task still running after that is given up
+TIMEOUT = 7200.0  # s: a task still queued or running after that is given up (the queue is shared)
 
 
 class Forge:
@@ -114,6 +115,9 @@ def main():
     i.add_argument("--aspect", default="1:1")
     i.add_argument("--for-3d", action="store_true", help="isolated object on white, ready for image-to-3d")
     i.add_argument("--pose", default="", help="a-pose or t-pose (characters to rig)")
+    g = sub.add_parser("get", help="wait for a task started earlier, download its model")
+    g.add_argument("source", help="the task id")
+    g.add_argument("out")
     an = sub.add_parser("animate", help="rig a model task, then animate it: a GLB with its clips")
     an.add_argument("source", help="the id of the forge task that made the model")
     an.add_argument("out")
@@ -139,15 +143,20 @@ def main():
         for k, url in enumerate(out["image_urls"]):
             print(forge.download(url, os.path.join(a.out_dir, f"{k}.png")))
         return
+    if a.cmd == "get":
+        out = forge.wait(forge.call("GET", "/tasks/" + a.source))
+        print(forge.download(out["model_urls"]["glb"], a.out))
+        return
     if a.cmd == "animate":
         rig = {"height_meters": a.height or 1.7, "fingers": False} if a.rig == "humanoid" else \
             {"rig_type": a.rig, **({"height_meters": a.height} if a.height else {})}
+        rig["compute_provider"] = "modal"  # the default (runpod) may be off
         t = forge.start({"type": "rig", "name": os.path.basename(a.out) + " (rig)", "inputs": {"model": {"task_id": a.source}},
                          "params": rig, "parent_id": a.source})
         forge.wait(t)
         out = forge.run({"type": "animate", "name": os.path.basename(a.out), "inputs": {"model": {"task_id": t["id"]}},
                          "params": {"action_ids": a.clips.split(","), "fps": 30, "in_place": True, "formats": ["glb"],
-                                    "armature_only": False}, "parent_id": t["id"]})
+                                    "armature_only": False, "compute_provider": "modal"}, "parent_id": t["id"]})
         print(forge.download(out["model_urls"]["glb"], a.out))
         return
     if a.cmd == "model":

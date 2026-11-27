@@ -10,6 +10,7 @@ extends Node3D
 const SHADER := preload("res://game/monster.gdshader")
 const DIR := "res://assets/models/kaykit/"
 const ARGILE := "res://assets/models/argile/monsters/"  # the owner's Argile Forge: rigged and animated GLBs
+const KK_HIPS := Vector3(0, 0.405663, 0)  # the KayKit medium skeleton's hips above its root (rest)
 const BLEND := 0.15  # s of blending between two moves
 const RISE := 0.5  # s: a new monster climbs out of the ground
 const FLASH := 0.12  # s of white when hit
@@ -17,7 +18,7 @@ const FLASH := 0.12  # s of white when hit
 ## that its body covers its hit circle (radius, in px).
 const FOOT := {"Skeleton_Minion": 0.5, "Skeleton_Warrior": 0.55, "Skeleton_Rogue": 0.5, "Skeleton_Mage": 0.6,
 	"Necromancer": 0.5, "Skeleton_Golem": 0.95, "Monstrosity": 0.9, "Tiefling": 0.48,
-	"imp": 0.5, "zombie": 0.6, "rotting_zombie": 0.7, "wraith": 0.6, "grave_maw": 0.8, "archfiend": 0.7}
+	"imp": 0.3, "zombie": 0.6, "rotting_zombie": 0.7, "wraith": 0.6, "grave_maw": 0.3, "archfiend": 0.7}
 const LARGE := ["Skeleton_Golem", "Monstrosity"]
 ## Each model's atlas (the GLBs' own are not imported), skeletons' by default.
 const TEXTURES := {"Monstrosity": "monstrosity_texture_A.png", "Tiefling": "tiefling_texture.png"}  # on the large rig (anims_large.res)
@@ -36,6 +37,8 @@ const MOVES := {
 		"death": "kk_death_a", "hit": "cls_hit_light"},
 	"snake": {"walk": "snake_slither", "run": "snake_run", "idle": "snake_idle", "attack": "snake_attack",
 		"shoot": "snake_cast", "cast": "snake_cast", "summon": "snake_alert", "death": "snake_death", "hit": "snake_hit"},
+	"none": {"walk": "walk", "idle": "idle", "attack": "attack", "shoot": "attack", "cast": "cast", "summon": "cast",
+		"death": "death", "hit": "hit"},  # an unrigged body (_body_moves)
 	"floater": {"walk": "floater_float", "run": "floater_run", "idle": "floater_idle", "attack": "floater_attack",
 		"shoot": "floater_cast", "cast": "floater_cast", "summon": "floater_cast", "death": "floater_death", "hit": "floater_hit"},
 }
@@ -53,11 +56,12 @@ const STATUS_FX := ["freeze", "stun", "burn", "poison"]  # statuses shown by an 
 ##   tex (another atlas), tint (its bones or skin), robe (its purple cloth
 ##   recolored), eyes (their glow), glow (emission), size (x its footprint),
 ##   fx (MonsterFx effects on it), bones (the skeletons' own moves), moves (its
-##   own move names), float (m above the ground).
+##   own move names), float (m above the ground), sway (an unrigged body's
+##   undulation, monster.gdshader).
 const LOOKS := {
 	"skeleton": {"model": "Skeleton_Minion", "right": "Blade", "bones": true},
-	"imp": {"model": "Tiefling", "tint": Color(1.0, 0.75, 0.7), "eyes": Color(1.0, 0.5, 0.1), "size": 1.1},
-	"hell_imp": {"model": "Tiefling", "tint": Color(1.3, 0.6, 0.25), "glow": Color(0.35, 0.08, 0.0), "fx": ["fire"], "size": 1.1},
+	"imp": {"argile": "imp", "rig": "medium", "eyes": Color(1.0, 0.8, 0.1)},
+	"hell_imp": {"argile": "imp", "rig": "medium", "tint": Color(1.2, 0.75, 0.45), "glow": Color(0.3, 0.07, 0.0), "fx": ["fire"]},
 	"archer": {"model": "Skeleton_Rogue", "right": "Crossbow"},
 	"marksman": {"model": "Skeleton_Rogue", "right": "Crossbow", "left": "Quiver", "tex": "skeleton_texture_B.png"},
 	"zombie": {"model": "Monstrosity", "tint": Color(0.8, 0.95, 0.75), "moves": {"walk": "Walking_A"}},
@@ -83,7 +87,7 @@ const LOOKS := {
 	"bone_herald": {"model": "Skeleton_Golem", "right": "Golem_Axe_Large", "tint": Color(1.1, 1.05, 0.95), "eyes": Color(0.4, 1.0, 0.3), "fx": ["bone_aura"], "size": 0.75},
 	"pyre_lord": {"model": "Skeleton_Golem", "right": "Mace_Large", "tint": Color(0.5, 0.38, 0.32), "eyes": Color(1.0, 0.5, 0.1), "glow": Color(0.3, 0.07, 0.0), "fx": ["fire", "fire_aura"], "size": 0.75},
 	"blight_eye": {"eye": true, "fx": ["poison_aura"]},
-	"grave_maw": {"model": "Skeleton_Golem", "right": "Scythe", "tex": "skeleton_texture_B.png", "tint": Color(0.42, 0.44, 0.5), "eyes": Color(1.0, 0.15, 0.1), "fx": ["shadow_aura"], "size": 0.75},
+	"grave_maw": {"argile": "grave_maw", "rig": "none", "tint": Color(0.85, 0.82, 0.8), "fx": ["shadow_aura"], "sway": 0.12, "size": 0.8},
 	"archfiend": {"model": "Tiefling", "tint": Color(1.2, 0.45, 0.35), "glow": Color(0.25, 0.03, 0.0), "fx": ["fire", "fire_aura", "wings"], "size": 0.6},
 }
 
@@ -346,50 +350,69 @@ static func _template(look_name: String) -> Node3D:
 	return root
 
 
-## The body of an Argile look: its GLB's skinned meshes merged into one
-## ("Rig/Skeleton3D/Body"), its clips in an AnimationPlayer, their tracks
-## renamed to "Rig/Skeleton3D:<bone>" (as the KayKit libraries).
+## The body of an Argile look: its GLB's meshes merged into one ("Rig/Body",
+## "Rig/Skeleton3D/Body" when skinned), its moves in an AnimationPlayer: its
+## own clips, their tracks renamed to "Rig/Skeleton3D:<bone>" (as the KayKit
+## libraries), or for an unrigged one (rig "none") moves of its whole body.
 static func _argile_template(look_name: String, s: Dictionary, root: Node3D) -> Node3D:
 	var scene: Node3D = load(ARGILE + s.argile + ".glb").instantiate()
-	var skel: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
+	var skels := scene.find_children("*", "Skeleton3D", true, false)
+	var skel: Skeleton3D = skels[0] if skels else null
 	var parts := []
 	var skin: Skin
 	var tex: Texture2D
 	for mi in scene.find_children("*", "MeshInstance3D", true, false):
 		skin = mi.skin
-		parts.append([mi.mesh, Transform3D.IDENTITY, -1, mi.name])
+		var xf := Transform3D.IDENTITY
+		if not skel:  # the forge centers a model on the origin: on its feet, centered
+			var box: AABB = mi.transform * mi.mesh.get_aabb()
+			xf = Transform3D(Basis(), -Vector3(box.get_center().x, box.position.y, box.get_center().z)) * mi.transform
+		parts.append([mi.mesh, xf, -1 if skel else -2, mi.name])
 		var mat := mi.get_active_material(0) as BaseMaterial3D
 		if mat and mat.albedo_texture:
 			tex = mat.albedo_texture
 	var rig := Node3D.new()
 	rig.name = "Rig"
 	root.add_child(rig)
-	var player: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
-	var lib := AnimationLibrary.new()
-	var loops := ["walk", "run", "idle"].map(func(k): return MOVES[rig_of(s)][k])
-	for a_name in player.get_animation_list():
-		var a: Animation = player.get_animation(a_name).duplicate(true)
-		for t in range(a.get_track_count() - 1, -1, -1):
-			var path := String(a.track_get_path(t))
-			if not ":" in path:
-				a.remove_track(t)
-				continue
-			a.track_set_path(t, NodePath("Rig/Skeleton3D:" + path.get_slice(":", 1)))
-		a.loop_mode = Animation.LOOP_LINEAR if a_name in loops else Animation.LOOP_NONE
-		lib.add_animation(a_name, a)
-	skel.owner = null
-	skel.get_parent().remove_child(skel)
-	skel.name = "Skeleton3D"
-	rig.add_child(skel)
-	for n in skel.get_children():
-		skel.remove_child(n)
-		n.free()
+	var lib: AnimationLibrary
+	var holder: Node3D = rig
+	var players := scene.find_children("*", "AnimationPlayer", true, false)
+	if skel and not players:  # rigged on a KayKit skeleton (tools/rig_monster.py): its library, refitted
+		lib = _refit(rig_of(s), skel)
+	if skel:
+		skel.owner = null
+		skel.get_parent().remove_child(skel)
+		skel.name = "Skeleton3D"
+		rig.add_child(skel)
+		for n in skel.get_children():
+			skel.remove_child(n)
+			n.free()
+		holder = skel
+	if skel and players:
+		lib = AnimationLibrary.new()
+		var player: AnimationPlayer = players[0]
+		var loops := ["walk", "run", "idle"].map(func(k): return MOVES[rig_of(s)][k])
+		for a_name in player.get_animation_list():
+			var a: Animation = player.get_animation(a_name).duplicate(true)
+			for t in range(a.get_track_count() - 1, -1, -1):
+				var path := String(a.track_get_path(t))
+				if not ":" in path:
+					a.remove_track(t)
+					continue
+				a.track_set_path(t, NodePath("Rig/Skeleton3D:" + path.get_slice(":", 1)))
+			a.loop_mode = Animation.LOOP_LINEAR if a_name in loops else Animation.LOOP_NONE
+			lib.add_animation(a_name, a)
+	elif not skel:
+		if not _libs.has("none"):
+			_libs["none"] = _body_moves()
+		lib = _libs["none"]
 	var m := MeshInstance3D.new()
 	m.name = "Body"
 	m.mesh = _merge(parts, skel, skin, s, tex)
-	m.skin = skin
-	m.skeleton = NodePath("..")
-	skel.add_child(m)
+	if skel:
+		m.skin = skin
+		m.skeleton = NodePath("..")
+	holder.add_child(m)
 	scene.free()
 	var p := AnimationPlayer.new()
 	p.name = "AnimationPlayer"
@@ -401,6 +424,62 @@ static func _argile_template(look_name: String, s: Dictionary, root: Node3D) -> 
 	return root
 
 
+## The KayKit library of `rig_name` for a skeleton refitted to another body
+## (tools/rig_monster.py): only rotations drive it, but the hips' height (its
+## bob scaled to its size); the other bones keep their own lengths.
+static func _refit(rig_name: String, skel: Skeleton3D) -> AnimationLibrary:
+	if not _libs.has(rig_name):
+		_libs[rig_name] = load(DIR + "anims_%s.res" % rig_name)
+	var hips := skel.get_bone_rest(skel.find_bone("hips")).origin
+	var k := hips.length() / KK_HIPS.length()
+	var lib := AnimationLibrary.new()
+	for a_name in _libs[rig_name].get_animation_list():
+		var a: Animation = _libs[rig_name].get_animation(a_name).duplicate(true)
+		for t in range(a.get_track_count() - 1, -1, -1):
+			var type := a.track_get_type(t)
+			if type == Animation.TYPE_SCALE_3D or type == Animation.TYPE_POSITION_3D and not String(a.track_get_path(t)).ends_with(":hips"):
+				a.remove_track(t)
+			elif type == Animation.TYPE_POSITION_3D:
+				for i in a.track_get_key_count(t):
+					a.track_set_key_value(t, i, hips + (a.track_get_key_value(t, i) - KK_HIPS) * k)
+		lib.add_animation(a_name, a)
+	return lib
+
+
+## Moves of an unrigged body (MOVES "none"), keyed on its "Rig" node: it
+## sways, lunges, rears up, recoils, sinks into the ground. The mesh's own
+## undulation is the shader's (sway).
+static func _body_moves() -> AnimationLibrary:
+	var lib := AnimationLibrary.new()
+	# name: [length, loops, {property: [[time, value]...]}]
+	var moves := {
+		"idle": [2.4, true, {"rotation": [[0.0, Vector3.ZERO], [1.2, Vector3(0.04, 0, 0.05)], [2.4, Vector3.ZERO]],
+			"scale": [[0.0, Vector3.ONE], [1.2, Vector3(0.97, 1.05, 0.97)], [2.4, Vector3.ONE]]}],
+		"walk": [1.2, true, {"rotation": [[0.0, Vector3(0.12, 0, -0.08)], [0.6, Vector3(0.12, 0, 0.08)], [1.2, Vector3(0.12, 0, -0.08)]],
+			"position": [[0.0, Vector3.ZERO], [0.3, Vector3(0, 0.06, 0)], [0.6, Vector3.ZERO], [0.9, Vector3(0, 0.06, 0)], [1.2, Vector3.ZERO]]}],
+		"attack": [0.8, false, {"rotation": [[0.0, Vector3.ZERO], [0.3, Vector3(-0.25, 0, 0)], [0.45, Vector3(0.7, 0, 0)], [0.8, Vector3.ZERO]],
+			"scale": [[0.0, Vector3.ONE], [0.3, Vector3(0.9, 1.15, 0.9)], [0.45, Vector3(1.15, 0.95, 1.15)], [0.8, Vector3.ONE]]}],
+		"cast": [1.2, false, {"rotation": [[0.0, Vector3.ZERO], [0.4, Vector3(-0.3, 0, 0)], [0.8, Vector3(-0.3, 0, 0)], [1.2, Vector3.ZERO]],
+			"scale": [[0.0, Vector3.ONE], [0.4, Vector3(0.85, 1.3, 0.85)], [0.6, Vector3(1.0, 1.2, 1.0)], [0.8, Vector3(0.85, 1.3, 0.85)], [1.2, Vector3.ONE]]}],
+		"hit": [0.4, false, {"rotation": [[0.0, Vector3.ZERO], [0.1, Vector3(-0.25, 0, 0)], [0.4, Vector3.ZERO]],
+			"scale": [[0.0, Vector3.ONE], [0.1, Vector3(1.1, 0.9, 1.1)], [0.4, Vector3.ONE]]}],
+		"death": [1.6, false, {"rotation": [[0.0, Vector3.ZERO], [0.3, Vector3(-0.3, 0, 0.2)], [1.6, Vector3(0.6, 0, 0.4)]],
+			"position": [[0.0, Vector3.ZERO], [0.3, Vector3(0, 0.1, 0)], [1.6, Vector3(0, -0.9, 0)]]}],
+	}
+	for name in moves:
+		var a := Animation.new()
+		a.length = moves[name][0]
+		a.loop_mode = Animation.LOOP_LINEAR if moves[name][1] else Animation.LOOP_NONE
+		for prop in moves[name][2]:
+			var t := a.add_track(Animation.TYPE_VALUE)
+			a.track_set_path(t, NodePath("Rig:" + prop))
+			a.track_set_interpolation_type(t, Animation.INTERPOLATION_CUBIC)
+			for key in moves[name][2][prop]:
+				a.track_insert_key(t, key[0], key[1])
+		lib.add_animation(name, a)
+	return lib
+
+
 ## One mesh of the model's `parts` ([mesh, transform, bone name or -1 when
 ## skinned]: bone-attached ones bound wholly to their bone), on two surfaces:
 ## the atlas (monster.gdshader), the glowing eyes.
@@ -409,7 +488,7 @@ static func _merge(parts: Array, skel: Skeleton3D, skin: Skin, s: Dictionary, te
 	var eyes := _Arrays.new()
 	for p in parts:
 		var mesh: Mesh = p[0]
-		var bind := -1
+		var bind: int = -1 if p[2] is String else p[2]  # -1 skinned, -2 unrigged
 		var xf: Transform3D = p[1]
 		if p[2] is String:
 			for b in skin.get_bind_count():
@@ -427,10 +506,11 @@ static func _merge(parts: Array, skel: Skeleton3D, skin: Skin, s: Dictionary, te
 	mat.set_shader_parameter("tint", s.get("tint", Color.WHITE))
 	mat.set_shader_parameter("robe", s.robe if s.has("robe") else PURPLE)
 	mat.set_shader_parameter("glow", s.get("glow", Color.BLACK))
-	mat.set_shader_parameter("top", s.get("top", 2.0))
+	mat.set_shader_parameter("sway", s.get("sway", 0.0))
 	if "ghost" in s.get("fx", []):
 		mat = MonsterFx.ghost_material(tex)
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body.arrays())
+	mat.set_shader_parameter("top", out.get_aabb().end.y)  # the dissolve sweeps its height
 	out.surface_set_material(0, mat)
 	if eyes.verts.size() > 0:
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, eyes.arrays())
@@ -458,7 +538,9 @@ class _Arrays:
 			verts.append(xf * v[i])
 			normals.append((xf.basis * n[i]).normalized())
 		uvs.append_array(a[Mesh.ARRAY_TEX_UV] if a[Mesh.ARRAY_TEX_UV] else PackedVector2Array(range(v.size()).map(func(_i): return Vector2.ZERO)))
-		if bone >= 0:
+		if bone == -2:
+			pass  # unrigged
+		elif bone >= 0:
 			for i in v.size():
 				bones.append_array([bone, 0, 0, 0])
 				weights.append_array([1.0, 0.0, 0.0, 0.0])
@@ -484,7 +566,8 @@ class _Arrays:
 		a[Mesh.ARRAY_VERTEX] = verts
 		a[Mesh.ARRAY_NORMAL] = normals
 		a[Mesh.ARRAY_TEX_UV] = uvs
-		a[Mesh.ARRAY_BONES] = bones
-		a[Mesh.ARRAY_WEIGHTS] = weights
+		if bones.size() > 0:
+			a[Mesh.ARRAY_BONES] = bones
+			a[Mesh.ARRAY_WEIGHTS] = weights
 		a[Mesh.ARRAY_INDEX] = index
 		return a

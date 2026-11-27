@@ -9,6 +9,7 @@ uniform vec4 robe : source_color = vec4(0.0);  // the purple cloth turns this co
 uniform vec3 glow : source_color = vec3(0.0);  // emission over the body (burning, cursed)
 uniform vec3 edge : source_color = vec3(1.0, 0.5, 0.15);  // the dissolve's burning rim
 uniform float top = 2.0;  // m: the model's height, for the dissolve sweep
+uniform float sway = 0.0;  // an unrigged body (a worm) undulates: m of bend at its top
 instance uniform vec4 flash : source_color = vec4(0.0);  // hit flash or status tint, a: strength
 instance uniform float dissolve = 0.0;  // 0..1: burned away from the feet up
 
@@ -38,6 +39,10 @@ float noise(vec3 x) {
 
 void vertex() {
 	local = VERTEX;
+	if (sway > 0.0) {
+		float k = VERTEX.y / top;
+		VERTEX.xz += vec2(sin(TIME * 2.3 + k * 4.0), cos(TIME * 1.7 + k * 3.0)) * sway * k * k;
+	}
 }
 
 void fragment() {
