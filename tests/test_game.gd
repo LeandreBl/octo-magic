@@ -752,8 +752,8 @@ func _test_play() -> void:
 	player.hp = player.stats.hp
 	player.hurt(1.0, true)
 	await process_frame
-	check(player.statuses.has("burn") and player._dye[1].get_shader_parameter("status") == Player.STATUS_FILTERS.burn,
-		"fire damage burns the mage: its tentacles take the burn filter")
+	check(player.statuses.has("burn") and player.mage.skin.get_shader_parameter("status") == Player.STATUS_FILTERS.burn
+		and player.mage.fx.burn.emitting, "fire damage burns the mage: its skin takes the burn tint, flames rise")
 	player.statuses = {}
 	zombie.take_damage(1e9)
 	check(root.find_children("*", "Node2D", true, false).any(func(n): return n is Enemy.Zone and n.fx == "poison" and n.dps > 0.0),

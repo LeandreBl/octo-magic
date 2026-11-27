@@ -7,7 +7,8 @@ extends Node2D
 ## SHIELD_WAIT seconds after it breaks; "potions": POTIONS heals of POTION_HEAL,
 ## drunk below POTION_AT of the max HP; "blaze_of_glory": BLAZE bursts out of
 ## the mage as it dies (its kills count); "weird_eye": arrows to the grimoires
-## and scrolls on the floor (drawn for the local mage).
+## and scrolls on the floor (shown for the local mage).
+## Its look: game/mage3d.gd (the 3D octopus, its tentacles and effects).
 ## Every number of the mage comes from `stats` (game/stats.gd, from the loadout).
 ## Coop (see main.gd): the owner peer steers its mage (position, aim, firing
 ## are synced from it); the host owns the rest (hp, mana, loadout, statuses)
@@ -17,7 +18,7 @@ extends Node2D
 signal died
 
 const ZOOM := 4.0 / 3.0  # on the mage: an art pixel (Arena.SCALE 1.5) is 2 screen pixels, the arena (Arena.RECT) about 2.4x2.8 screens
-const SIZE := 1.2  # the mage drawn this much bigger than its art (sprite, tentacles, gem); the hitbox `radius` stays
+const SIZE := 1.2  # the tentacles this much longer than their art (game/tentacle.gd); the hitbox `radius` stays
 const STICK_RANGE := 80.0
 const MISSILE_FAN := 12.0  # degrees between Plura Tela missiles, on a spell with no spread
 const STILL_TIME := 3.0  # s without moving before the mage channels
@@ -27,31 +28,22 @@ const PASSIVES := ["shield", "potions", "blaze_of_glory", "weird_eye"]
 const POTIONS := 3
 const POTION_AT := 0.3
 const POTION_HEAL := 0.5
-## A status's filter on the mage (rgb, a: strength), the first one it has wins.
+## A status's tint on the mage's skin (rgb, a: strength), the first one it has wins.
 const STATUS_FILTERS := {"quad": Color(0.7, 0.4, 1.0, 0.5), "freeze": Color(0.45, 0.8, 1.0, 0.6),
 	"stun": Color(1.0, 0.95, 0.4, 0.45), "burn": Color(1.0, 0.45, 0.15, 0.55), "poison": Color(0.4, 0.9, 0.3, 0.55)}
-const BURN_TIME := 0.6  # s: the burn filter after the last fire damage
+const BURN_TIME := 0.6  # s: the burn look after the last fire damage
 const BLAZE := {"name": "Blaze of glory", "element": "fire", "color": "#ff7a1f", "cooldown": 1.0,
 	"emit": {"pattern": "radial", "count": 24, "body": {"shape": "bolt", "speed": 380, "size": 10, "lifetime": 0.9,
 		"on_hit": [{"type": "damage", "amount": 80}, {"type": "status", "status": "burn", "power": 5, "duration": 2}]}}}
 const RATIO_STEPS := 20.0  # a cast short of mana deals its share of damage in 1/20 steps
 const LEVEL_UP_HEAL := 100.0  # health and mana a level-up gives back (capped at the max)
-## The octopus seen from above (PixelLab, tools/make_octopus.py): strips of
-## square frames, head to the top, turned toward where it goes. Its ground
-## tentacles are not in them: TENTACLES of game/tentacle.gd under the body.
-## "cast": the staff struck forward, played once per non-channeled cast.
-const SPRITES := {"idle": preload("res://assets/octo/idle.png"), "cast": preload("res://assets/octo/cast.png")}
+## The UI's 2D portrait (ui/theme.gd octo) still draws the PixelLab sprite
+## (assets/octo/) with these tentacles and this dye.
 const Tentacle := preload("res://game/tentacle.gd")
 const TENTACLES := 8
-const CAST_TIME := 0.4  # s: the staff strike and the gem's flash, once per cast
-## Where the staff's crystal is in each frame, in pixels from the center, head
-## up: spells leave from it and it flashes on a cast. Measured on the PixelLab
-## strips (centroid of the bright blue pixels); remeasure when they are redrawn.
-const GEM := {"idle": [Vector2(17, -20.7)],
-	"cast": [Vector2(17, -18.6), Vector2(17, -15.6), Vector2(-14.9, -29.3), Vector2(-11.8, -27.8),
-		Vector2(-11.3, -28.5), Vector2(-7.7, -28.3), Vector2(1.1, -26.2), Vector2(7.8, -24)]}
-const GEM_GLOW := Color("#8fe9ff")
 const DYE := preload("res://game/dye.gdshader")
+const CAST_TIME := 0.4  # s: the staff strike and the crystal's flash, once per cast
+const WEIRD_EYE := 96.0  # px: drops farther than this get an arrow
 
 var run: Object  # spells and mana costs: a Loadout in game, a Run in tests
 var peer_id := 1  # the owner's peer; 1 = host (or solo)
@@ -89,7 +81,7 @@ var velocity := Vector2.ZERO  # px/s, from its synced position (smoothed)
 var _heard_hp: float = stats.hp  # hosts and peers hear hurts on the synced hp
 var _touch_move := {}  # finger index -> [start, current]
 var _touch_aim := {}
-var _dye := [dyed(true), dyed(false)]  # look.hat on the body sprite, on the tentacles
+var mage := Mage3D.new(Color(look.hat), SIZE)  # its look
 
 
 ## Full HP and mana with these stats, at the start of a run.
@@ -104,19 +96,7 @@ func setup(s: Dictionary) -> void:
 
 func _ready() -> void:
 	add_to_group("players")
-	scale = Vector2.ONE * SIZE
-	material = _dye[0]
-	for i in TENTACLES:
-		var t := Tentacle.new((i + 0.5) * TAU / TENTACLES, i % 2)
-		t.size = SIZE
-		t.material = _dye[1]
-		add_child(t)
-	for m in _dye:
-		dye(m, look.hat)
-	var body3d := MeshInstance3D.new()  # placeholder until the 3D octopus
-	body3d.mesh = SphereMesh.new()
-	body3d.name = "Body3D"
-	add_child(body3d)
+	add_child(mage)
 	if peer_id == multiplayer.get_unique_id():  # this peer's mage stays mid-screen, the map scrolls
 		var ear := AudioListener2D.new()  # world sounds are heard from the mage, not the edge-clamped camera
 		add_child(ear)
@@ -177,8 +157,8 @@ func _apply(l: Dictionary) -> void:
 	for k in l.look:
 		if l.look[k] or k == "ring":
 			look[k] = l.look[k]
-	for m in _dye:
-		dye(m, look.hat)
+	if Color.html_is_valid(look.hat):
+		mage.set_dye(Color(look.hat))
 	if l.fresh:
 		setup(l.stats)
 	else:  # a skill: the extra health and mana come filled
@@ -188,6 +168,8 @@ func _apply(l: Dictionary) -> void:
 	if l.refill:  # a level-up
 		hp = minf(stats.hp, hp + LEVEL_UP_HEAL)
 		mana = minf(stats.mana, mana + LEVEL_UP_HEAL)
+		if is_inside_tree():
+			mage.level_up()
 	if l.passives != passives:  # a new run
 		passives = l.passives
 		shield = SHIELD_HP if "shield" in passives else 0.0
@@ -269,9 +251,6 @@ func _stick(slot: Dictionary) -> Vector2:
 
 
 func _physics_process(delta: float) -> void:
-	queue_redraw()
-	if has_node("Body3D"):
-		$Body3D.position = View.at(position, 0.5)
 	var step := position - _last_pos  # from the synced position: the same on every peer
 	_last_pos = position
 	if delta > 0.0:  # smoothed over the synced jitter: what predicting enemies lead
@@ -287,10 +266,10 @@ func _physics_process(delta: float) -> void:
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e.global_position.distance_to(global_position) < (Tentacle.ROOT + Tentacle.LENGTH) * SIZE + e.radius:
 			near.append([e.global_position, e.radius])
-	for c in get_children():
-		if c is Tentacle:
-			c.follow(global_position, _angle, delta, t, Arena.RECT, near, true)
+	_show()
+	mage.step(global_position, _angle, delta, t, Arena.RECT, near, true)
 	if hp < _heard_hp - 0.5:
+		mage.hurt()
 		if hp <= 0.0:
 			Sfx.play("death", null if peer_id == multiplayer.get_unique_id() else global_position)
 		elif peer_id == multiplayer.get_unique_id():
@@ -427,27 +406,16 @@ func _animate_cast(s: Dictionary) -> void:
 		_cast_t = CAST_TIME
 
 
-## The animation and frame drawn now: the cast strip while a cast plays (not
-## while channeling: a beam or cone only glows), else the idle loop.
-func _frame() -> Array:
-	var anim := "cast" if _cast_t > 0.0 and _channel_t <= 0.0 else "idle"
-	var frames: int = SPRITES[anim].get_width() / SPRITES[anim].get_height()
-	var f := int(Arena.clock * 8.0) % frames
-	if anim == "cast":
-		f = clampi(int((1.0 - _cast_t / CAST_TIME) * frames), 0, frames - 1)
-	return [anim, f]
-
-
-## The staff's crystal of the frame drawn now, in the sprite's coordinates.
-func _gem_local() -> Vector2:
-	var af := _frame()
-	var pts: Array = GEM[af[0]]
-	return pts[mini(af[1], pts.size() - 1)]
-
-
-## The staff's crystal, in global coordinates, as drawn now.
+## The staff's crystal, in global coordinates, where it is now (the 3D
+## crystal over the ground): spells leave from it.
 func gem() -> Vector2:
-	return global_position + SIZE * _gem_local().rotated(_angle + PI / 2.0)
+	var c := Mage3D.crystal_at(_swing(), _channel_t > 0.0).rotated(Vector3.UP, View.yaw(_angle))
+	return global_position + View.flat(c)
+
+
+## The cast's staff strike: 1 as it starts, 0 at its end or while channeling.
+func _swing() -> float:
+	return maxf(_cast_t, 0.0) / CAST_TIME if _channel_t <= 0.0 else 0.0
 
 
 ## Standing still with the Meditatio skill: mana regen times stats.still_regen.
@@ -456,40 +424,23 @@ func channeling() -> bool:
 	return stats.still_regen > 1.0 and _still > STILL_TIME
 
 
-func _draw() -> void:
-	modulate.a = 1.0 if hp > 0.0 else 0.3  # down until the next run
-	if channeling() and hp > 0.0:  # mana spirals in
-		for i in 3:
-			var a := Arena.clock * 3.0 + i * TAU / 3.0
-			draw_arc(Vector2.ZERO, radius + 4.0 + 2.0 * sin(Arena.clock * 4.0), a, a + 1.2, 8, Color(0.4, 0.7, 1.0, 0.6), 2.0)
-	var af := _frame()
-	var tex: Texture2D = SPRITES[af[0]]
-	var f: int = af[1]
-	var size := float(tex.get_height())
-	draw_set_transform(Vector2.ZERO, _angle + PI / 2.0)  # the sprite's head is up
-	var filter := Color.TRANSPARENT  # on the body and the tentacles (game/dye.gdshader)
+## The 3D look's state, from the mage's: cast, statuses, shield, arrows.
+func _show() -> void:
+	mage.cast = _swing()
+	mage.channel = _channel_t > 0.0
+	mage.meditating = channeling()
+	mage.statuses = statuses
+	mage.dead = hp <= 0.0
+	mage.shield = shield / SHIELD_HP
+	var tint := Color.TRANSPARENT
 	for st in STATUS_FILTERS:
 		if statuses.has(st):
-			filter = STATUS_FILTERS[st]
+			tint = STATUS_FILTERS[st]
 			break
-	for m in _dye:
-		m.set_shader_parameter("status", filter)
-	draw_texture_rect_region(tex, Rect2(Vector2(-size, -size) / 2.0, Vector2(size, size)), Rect2(f * size, 0, size, size))
-	# The gem's glow: a flash fading over a cast, a steady flicker while channeling.
-	var glow := 0.7 + 0.3 * sin(Arena.clock * 25.0) if _channel_t > 0.0 else maxf(0.0, _cast_t / CAST_TIME)
-	var gem_at := _gem_local()
-	if glow > 0.0:
-		draw_circle(gem_at, 6.0 * glow, Color(GEM_GLOW, 0.35 * glow))
-		draw_circle(gem_at, 3.5 * glow, Color(GEM_GLOW, 0.7 * glow))
-		draw_circle(gem_at, 1.5 * glow, Color(Color.WHITE, glow))
-	draw_set_transform(Vector2.ZERO)
-	if shield > 0.0:
-		draw_arc(Vector2.ZERO, radius + 6, 0.0, TAU, 32, Color(0.5, 0.85, 1.0, 0.3 + 0.5 * shield / SHIELD_HP), 3.0)
+	mage.status_tint = tint
+	mage.arrows.clear()
 	if "weird_eye" in passives and peer_id == multiplayer.get_unique_id():
 		for d in get_tree().get_nodes_in_group("pickups"):
-			var to: Vector2 = (d.position - position) / SIZE
-			if (d.kind.begins_with("grimoire") or d.kind == "scroll") and to.length() > 80.0:
-				var u := to.normalized()
-				var tip := u * 34.0
-				draw_colored_polygon(PackedVector2Array([tip, tip - u * 9.0 + u.orthogonal() * 5.0,
-					tip - u * 9.0 - u.orthogonal() * 5.0]), Color("#ffd54f"))
+			var to: Vector2 = d.position - position
+			if (d.kind.begins_with("grimoire") or d.kind == "scroll") and to.length() > WEIRD_EYE:
+				mage.arrows.append(to.normalized())

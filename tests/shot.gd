@@ -4,7 +4,10 @@ extends SceneTree
 ##   godot --audio-driver Dummy --path . --script tests/shot.gd -- out.png [key=value...]
 ## spell=<game/spells.json id>  the primary spell (default: the profile's)
 ## enemies=skeleton,zombie:3    kinds (Run.ENEMIES) around the mage, :n of them
-## drops=gold,mana,scroll       pickups around the mage
+## drops=gold,mana,scroll       pickups around the mage (they stay on the floor)
+## status=burn,quad             statuses on the mage (Player.STATUS_FILTERS), shield=1 its shield
+## fov=12                       a closer camera (degrees, View.FOV by default)
+## move=x,y                     the mage walks this way, px/s
 ## fire=1                       casts the primary spell all along, at aim
 ## aim=x,y                      where the mage aims, px from it (default 200,0)
 ## frames=90                    frames before the shot
@@ -37,11 +40,13 @@ func _initialize() -> void:
 			n.free()
 	var aim := Vector2(float(o.aim.get_slice(",", 0)), float(o.aim.get_slice(",", 1)))
 	var k := 0
+	var asked := []  # the enemies asked for: the waves' are cleared every frame
 	for spec in (o.enemies.split(",") if o.has("enemies") else []):
 		for i in (int(spec.get_slice(":", 1)) if ":" in spec else 1):
 			var at := p.position + aim.normalized().rotated(k * 0.5 - 0.6) * (140.0 + 30.0 * (k % 3))
 			k += 1
 			main.spawned += 1
+			asked.append("E%d" % main.spawned)
 			main.spawner.spawn({"kind": "enemy", "name": "E%d" % main.spawned, "type": spec.get_slice(":", 0),
 				"stats": root.get_node("Run").enemy_stats(spec.get_slice(":", 0), 1), "pos": at})
 	var d := 0
@@ -59,6 +64,19 @@ func _initialize() -> void:
 	for i in frames + (shots - 1) * int(o.every) + 1:
 		p.aim = aim.normalized()
 		p.mana = p.stats.mana
+		for e in main.get_children():
+			if e.is_in_group("enemies") and not str(e.name) in asked:
+				e.free()
+		if o.has("fov") and View.world:
+			View.world.camera.fov = float(o.fov)
+		if o.has("drops"):
+			p.stats.pickup = 0.0  # the drops stay where they are shown
+		for st in (o.status.split(",") if o.has("status") else []):
+			p.statuses[st] = [1.0, 1.0]
+		if o.get("shield") == "1":
+			p.shield = p.SHIELD_HP * 0.7
+		if o.has("move"):
+			p.position += Vector2(float(o.move.get_slice(",", 0)), float(o.move.get_slice(",", 1))) / 60.0
 		if i == frames - 20 and o.get("level") == "1":
 			main._level_blast()
 		if i == frames - 15 and o.get("kill") == "1":

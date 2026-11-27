@@ -1,6 +1,7 @@
 extends Line2D
-## One ground tentacle of the octopus mage (game/player.gd), drawn under its body
-## sprite: seen from above, the hat is on top.
+## One ground tentacle of the octopus mage: its physics, in 2D pixels. In game
+## game/mage3d.gd lays a 3D tube along `chain`; the UI's 2D portrait (ui/theme.gd)
+## still draws it as this Line2D, under the body sprite.
 ## A muscular arm, not a rope: a Verlet chain pinned at the body that keeps its
 ## length and resists bending, each joint pulled toward a target curve (the tip
 ## curls more than the base), its first segment aimed at its tip's spot. Moving,
@@ -208,6 +209,11 @@ func follow(center: Vector2, heading: float, delta: float, t: float,
 	for i in POINTS:
 		local[i] = local[i].round()  # whole pixels: the texture stays crisp
 	points = local
+
+
+## How high a stepping tip is lifted: 0 planted, 1 mid-step.
+func lifted() -> float:
+	return sin(PI * (1.0 - maxf(_step_t, 0.0) / _step_len)) if _step_t > 0.0 else 0.0
 
 
 ## `p` pushed out of the obstacles' circles, then of the map's zones (`map`), then inside the walls.
