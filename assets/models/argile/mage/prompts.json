@@ -1,0 +1,9 @@
+{
+ "octo": {
+  "reference": "GPT image (Codex CLI)",
+  "prompt": "Use your image generation tool to create a single game character concept painting for an image-to-3D model generator: an octopus wizard bust, stylized hand-painted fantasy style (chunky readable shapes, painted textures like Hades or WoW), front three-quarter view. Big rounded deep indigo-blue octopus head/mantle with painted lighter spots, two big golden amber eyes with dark pupils, a tall crooked dark violet wizard hat with a golden band, a high velvet wizard robe collar around the base of the head with gold trim and glowing cyan runes, a golden amulet with a cyan gem. The body ends below the collar in a smooth rounded bottom, NO tentacles, NO arms. Whole object visible, centered, plain light grey background, soft even lighting, no shadows on background, no text.",
+  "kind": "character",
+  "faces": 10000,
+  "texture": 1024
+ }
+}

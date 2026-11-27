@@ -55,7 +55,7 @@ vec3 dyed(vec3 c) {
 	float off = fract(h.x - base_hue + 0.5) - 0.5;  // how far from the violet, signed
 	float m = smoothstep(0.16, 0.1, abs(off)) * smoothstep(0.08, 0.2, h.y);
 	vec3 o = vec3(fract(d.x + off * 0.3),  // skin and robe kept apart, a little
-		 h.y * clamp(d.y / 0.7, 0.0, 1.15), h.z * clamp(mix(1.0, d.z / 0.6, 0.5), 0.75, 1.35));
+		 h.y * clamp(d.y / 0.7, 0.0, 1.15) * 0.78, h.z * 1.12 * clamp(mix(1.0, d.z / 0.6, 0.5), 0.75, 1.35));  // softer than the raw paint under the blue moonlight
 	return mix(c, hsv2rgb(o), m);
 }
 

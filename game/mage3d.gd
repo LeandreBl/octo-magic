@@ -1,9 +1,10 @@
 class_name Mage3D
 extends Node3D
-## The octopus mage in 3D, built in code (no CC0 octopus fits): a wet, dyed
-## skin (game/octo.gdshader), golden eyes, a wizard hat, a staff held by a
+## The octopus mage in 3D: a painted body made with Argile Forge (mantle, hat,
+## robe collar; dyed by game/octo.gdshader), glowing eyes, a staff held by a
 ## tentacle with a glowing crystal, and 8 ground tentacles: tubes laid along
-## the Verlet chains of game/tentacle.gd (the physics stays 2D, in pixels).
+## the Verlet chains of game/tentacle.gd (the physics stays 2D, in pixels),
+## painted like the body.
 ## game/player.gd owns one per mage and sets its state each frame (cast,
 ## channel, statuses...); the UI can show one in a SubViewport: Mage3D.new(hat),
 ## then step() every frame. Faces -z: View.yaw turns it toward a 2D heading.
@@ -29,7 +30,7 @@ const STAFF_MODEL := "res://assets/models/argile/items/%s.glb"
 ## The staff, held at GRIP (body space, m): it turns about it to strike, the
 ## crystal STAFF_TOP above it. Player.gem() is where the crystal is over the
 ## ground: spells leave from there.
-const GRIP := Vector3(0.52, 0.72, -0.28)
+const GRIP := Vector3(0.68, 0.72, -0.3)
 const STAFF_TOP := 1.05  # m from the grip to the crystal
 const STAFF_LOW := 0.68  # m from the grip down to the staff's foot
 const STRIKE := 1.15  # rad: the staff swung forward at the height of a strike
@@ -221,7 +222,7 @@ func _lay_arms() -> void:
 		_arm_mats[i].set_shader_parameter("pts", pts)
 	# The arm holding the staff: from the body's side, up and around the grip.
 	var g := GRIP
-	var grip := PackedVector3Array([Vector3(0.22, 0.32, -0.05), Vector3(0.38, 0.42, -0.14), Vector3(0.5, 0.55, -0.24),
+	var grip := PackedVector3Array([Vector3(0.36, 0.3, -0.1), Vector3(0.52, 0.4, -0.18), Vector3(0.64, 0.55, -0.26),
 		g + Vector3(-0.07, 0.0, 0.03), g + Vector3(0.02, 0.06, 0.08), g + Vector3(0.08, 0.12, -0.02)])
 	var to_world := global_transform if is_inside_tree() else transform
 	for k in grip.size():
