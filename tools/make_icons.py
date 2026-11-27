@@ -21,18 +21,14 @@ import sheet  # noqa: E402
 OUT = ROOT / "assets/icons"
 STYLE = ("fantasy game inventory icon, a single object or symbol, no character, no person,"
          " no creature, no scenery, transparent background, centered, bold readable shape")
-# English art briefs (an object or symbol), as the forge's icon_brief.
+# English art briefs (an object or symbol), as the forge's icon_brief. The game
+# renders its spell icons from their 3D look (spell/spell_icon.gd): these are the website's (web/).
 SPELLS = {
-    "fireball": "a big blazing ball of fire with a short flaming tail, orange and yellow",
-    "lightning": "a single bright blue-white jagged lightning bolt striking diagonally, crackling electric glow",
-    "magic_missile": "a glowing violet magic arrowhead curving toward a small target rune",
-    "frost_jet": "a wide spray of freezing icy wind and snowflakes blowing out sideways from a glowing frost rune, pale cyan, not food",
     "frost_shard": "a sharp pale blue ice crystal shard, frosty glints",
     "spark": "a bright yellow electric spark burst with small crackling lightning arcs",
     "venom_dart": "a green poisoned dart dripping venom",
     "arcane_missiles": "three glowing violet magic arrows flying in parallel, arcane energy trails",
     "fire_nova": "a ring of fire flames bursting outward in a circle",
-    # used by the website only (web/): stat and element icons
     "frost_ring": "a circle of ice spikes and snowflakes, pale cyan",
     "toxic_cloud": "a cracked glass potion flask releasing a green toxic cloud",
     "thunder_chain": "a zigzag yellow lightning bolt chained in several links",

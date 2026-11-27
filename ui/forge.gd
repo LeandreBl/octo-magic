@@ -170,6 +170,7 @@ func _ready() -> void:
 	picker.add_theme_constant_override("separation", 20)
 	view.add_child(picker)
 	_icon = UITheme.icon_rect(null, 96)
+	_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR  # a rendered spell (SpellIcon)
 	for side in [["back", -1, "Previous spell"], ["next", 1, "Next spell"]]:
 		var arrow := _chalk_button(Vector2(48, 48))
 		arrow.icon = UITheme.glyph(side[0], Color.WHITE)

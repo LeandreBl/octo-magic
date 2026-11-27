@@ -254,7 +254,9 @@ func _slot(slot: String) -> Control:
 	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR  # a rendered 3D look, not pixels
+	icon.material = CanvasItemMaterial.new()
+	icon.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD  # SpellIcon.live: light rendered on black
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(icon)
 	var cd := ColorRect.new()
@@ -273,7 +275,7 @@ func _slot(slot: String) -> Control:
 	var label := UITheme.label("", "", 14)
 	under.add_child(label)
 	box.add_child(under)
-	_slots[slot] = [icon, cd, null, null, label, panel, secs]
+	_slots[slot] = [icon, cd, null, null, label, panel, secs]  # [3]: its live icon's viewport
 	return box
 
 
@@ -304,7 +306,11 @@ func _process(_delta: float) -> void:
 		var cost := Run.mana_cost(slot)
 		if not is_same(sp, ui[2]):
 			ui[2] = sp
-			ui[0].texture = _icon(sp)
+			if ui[3]:
+				ui[3].queue_free()
+			var live := SpellIcon.live(sp, self)  # the slot plays its spell
+			ui[0].texture = live[0]
+			ui[3] = live[1]
 		ui[4].text = Spell.label(sp)  # follows a language change
 		var left: float = p.cooldowns.get(slot, 0.0)
 		ui[1].offset_top = -ui[5].size.y * clampf(left / sp.cooldown, 0.0, 1.0)
@@ -327,23 +333,6 @@ func _size_gauges(hp_max: float, mana_max: float) -> void:
 	_boss_bar.custom_minimum_size.x = roundf((total * per + DIVIDER.get_width() * 2) * BOSS_WIDTH)
 
 
-## The spell's icon, else the first frame of its projectile, else a disc of its color.
+## The spell's icon: its 3D look rendered (SpellIcon), base or forged.
 static func _icon(s: Dictionary) -> Texture2D:
-	if s.icon_file:
-		return SpellArt.sheet(s, s.icon_file)
-	if not s.icon.is_empty():
-		return SpellArt.texture(s.icon, s.palette)
-	if UITheme.spell_icon(s):
-		return UITheme.spell_icon(s)
-	var anim := SpellArt.animation(s, s.emit.body)
-	if not anim.is_empty():
-		var a := AtlasTexture.new()
-		a.atlas = anim[0]
-		a.region = Rect2(0, 0, anim[1].size, anim[1].size)
-		return a
-	var img := Image.create_empty(12, 12, false, Image.FORMAT_RGBA8)
-	for y in 12:
-		for x in 12:
-			if Vector2(x - 5.5, y - 5.5).length() < 5.5:
-				img.set_pixel(x, y, Color(s.color))
-	return ImageTexture.create_from_image(img)
+	return SpellIcon.of(s)

@@ -433,6 +433,7 @@ func _title() -> Control:
 	var s_row := _hbox(10)
 	plate.add_child(s_row)
 	_title_spell_icon = UITheme.icon_rect(null, 40)
+	_title_spell_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR  # a rendered spell (SpellIcon)
 	s_row.add_child(_title_spell_icon)
 	_title_spell = UITheme.label("", "", 22, UITheme.GOLD)
 	s_row.add_child(_title_spell)

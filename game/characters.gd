@@ -194,6 +194,7 @@ func _spell_card(e: Dictionary) -> Button:
 	card.minimum_size_changed.connect(func():
 		b.custom_minimum_size.y = maxf(300, card.get_combined_minimum_size().y + 24))
 	var pic := UITheme.icon_rect(HUD._icon(e.spell), 72)
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR  # a rendered spell (SpellIcon)
 	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	card.add_child(pic)
 	for line in [[Spell.label(e.spell), 22, UITheme.GOLD], [Spell.describe(e.spell), 15, UITheme.TEXT],

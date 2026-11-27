@@ -215,14 +215,6 @@ static func icon(id: String) -> Texture2D:
 	return load(path) if ResourceLoader.exists(path) else null
 
 
-## The icon of a base spell, found by name (spell dicts carry no id).
-static func spell_icon(s: Dictionary) -> Texture2D:
-	for e in Profile.base_spells:
-		if e.spell.name == s.name:
-			return icon(e.id)
-	return null
-
-
 ## A GLYPHS entry as a texture, each pixel `px` screen pixels.
 static func glyph(id: String, color: Color, px := 4) -> ImageTexture:
 	var rows: Array = GLYPHS[id]
