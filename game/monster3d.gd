@@ -81,7 +81,7 @@ const LOOKS := {
 	"archfiend": {"argile": "archfiend", "rig": "medium", "tint": Color(0.9, 0.7, 0.7), "glow": Color(0.12, 0.02, 0.0), "fx": ["fire", "fire_aura"]},
 }
 
-static var _templates := {}  # look -> Node3D, built once
+static var _templates := {}  # look -> Node3D, built once (freed with the world: View)
 static var alive := 0  # bodies in the tree
 static var _libs := {}  # rig -> AnimationLibrary
 
@@ -292,6 +292,13 @@ func set_dissolve(k: float) -> void:
 ## The body of `look`, built once: the model's parts (but its hidden ones) and
 ## weapons merged into one skinned mesh ("Rig/Skeleton3D/Body"), an
 ## AnimationPlayer with its rig's moves.
+## The built looks freed (the world is gone; a new one builds them again).
+static func free_templates() -> void:
+	for t in _templates.values():
+		t.free()
+	_templates.clear()
+
+
 static func _template(look_name: String) -> Node3D:
 	if _templates.has(look_name):
 		return _templates[look_name]

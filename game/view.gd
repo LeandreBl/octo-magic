@@ -93,6 +93,7 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if world == self:
 		world = null
+		Monster3D.free_templates()  # out of the tree: nothing else frees them
 
 
 func _ready() -> void:

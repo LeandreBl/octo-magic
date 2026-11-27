@@ -49,8 +49,8 @@ var _wave_seen := 0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ready_box = UITheme.frame({"rings": [[UITheme.GOLD, 4]], "bg": UITheme.PANEL, "drop": 4}, 0)
-	_busy_box = UITheme.frame({"rings": [[UITheme.OUTLINE, 4]], "bg": UITheme.PANEL, "drop": 4}, 0)
+	_ready_box = UITheme.painted("slot", 0, UITheme.LIT)
+	_busy_box = UITheme.painted("slot", 0, UITheme.DIM)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -73,7 +73,7 @@ func _ready() -> void:
 	pause.pressed.connect(paused.emit)
 	left.add_child(pause)
 	var score := _plate(left, Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_BEGIN)
-	_score = UITheme.label("", "", 15, UITheme.TEXT_DIM)
+	_score = UITheme.label("", "", 17, UITheme.TEXT_DIM)
 	score.add_child(_score)
 
 	# Top center: HP, XP and mana in one frame, sized by their max; under
@@ -271,7 +271,7 @@ func _slot(slot: String) -> Control:
 	panel.add_child(secs)
 	var under := _box(HBoxContainer.new(), 6)
 	under.alignment = BoxContainer.ALIGNMENT_CENTER
-	var label := UITheme.label("", "", 14)
+	var label := UITheme.label("", "", 16)
 	under.add_child(label)
 	box.add_child(under)
 	_slots[slot] = [icon, cd, null, null, label, panel, secs]  # [3]: its live icon's viewport

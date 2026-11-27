@@ -123,6 +123,7 @@ func _ready() -> void:
 	root.add_child(_toasts)
 	main.toast.connect(toast)
 	get_viewport().size_changed.connect(_layout)
+	get_viewport().gui_focus_changed.connect(_pop)
 	_layout()
 	_logged_in = Online.logged_in()  # a session restored at launch: its last character
 	show_screen("title")
@@ -258,11 +259,23 @@ func _process(_delta: float) -> void:
 	_title_stage.get_node("Spell").position.y = feet.y - head.y
 
 
+## The control taking the focus (a gamepad or the keys moving through a
+## screen) swells a little and settles; not one already moving (a dealt card).
+func _pop(c: Control) -> void:
+	if current == "" or not c is Button or c.scale != Vector2.ONE:
+		return
+	c.pivot_offset = c.size / 2
+	var tw := c.create_tween().set_ignore_time_scale()
+	tw.tween_property(c, "scale", Vector2(1.05, 1.05), 0.07).set_ease(Tween.EASE_OUT)
+	tw.tween_property(c, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 func _update_prompt() -> void:
 	_prompt.visible = Settings.pad and current != ""
 	var ok := tr("%s: confirm") % Settings.pad_button("A", tr("Cross"))
 	var cancel := "  ·  " + tr("%s: back") % Settings.pad_button("B", tr("Circle"))
 	_prompt.text = ok + ("" if current in ["title", "end", "levelup"] else cancel)
+	_level_hint.visible = not Settings.pad  # the pad's prompt takes its place
 
 
 ## Tracks the device in use: prompts, and focus back on the screen when the
@@ -559,6 +572,18 @@ func _title() -> Control:
 	return bg
 
 
+## A full screen backdrop: the painted graveyard at night (tools/paint_ui.py),
+## dark on the menus' side, lit by `light`.
+func _backdrop(light: Color) -> TextureRect:
+	var paint := TextureRect.new()
+	paint.texture = preload("res://assets/ui/title_bg.jpg")
+	paint.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	paint.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	paint.self_modulate = light
+	paint.mouse_filter = Control.MOUSE_FILTER_STOP  # like a screen: no click to the world behind
+	return paint
+
+
 ## A title menu section: a tall button with an icon, its name and what is in it.
 func _tile(name: String, sub: String, tex: Texture2D, action: Callable) -> Button:
 	var b := _button("", action)
@@ -589,11 +614,10 @@ func _forge_button() -> Button:
 	b.add_theme_font_size_override("font_size", 30)
 	b.icon = UITheme.icon("scroll")
 	b.expand_icon = false
-	var seal := {"rings": [[UITheme.OUTLINE, 4], [UITheme.GOLD_DIM, 2]], "bg": Color("#7a2f17"), "top": Color("#94401f"),
-		"bottom": Color("#55200f"), "drop": 5}
-	b.add_theme_stylebox_override("normal", UITheme.frame(seal, 10))
-	b.add_theme_stylebox_override("hover", UITheme.frame(seal.merged({"bg": Color("#8e3a1d")}, true), 10))
-	b.add_theme_stylebox_override("pressed", UITheme.frame(seal.merged({"drop": 0, "top": Color("#55200f")}, true), 10, 5))
+	var seal := Color(0.95, 0.42, 0.3)  # the gold plate as sealing-wax red copper
+	b.add_theme_stylebox_override("normal", UITheme.painted("primary", 12, seal))
+	b.add_theme_stylebox_override("hover", UITheme.painted("primary", 12, seal * UITheme.LIT))
+	b.add_theme_stylebox_override("pressed", UITheme.painted("primary", 12, seal * UITheme.PRESSED, 3))
 	for c in ["font_color", "font_focus_color"]:
 		b.add_theme_color_override(c, UITheme.PARCH_LIGHT)
 	return b
@@ -602,7 +626,7 @@ func _forge_button() -> Button:
 func _refresh_title() -> void:
 	if not _title_gold:
 		return
-	_title_gold.text = str(Profile.gold)
+	UITheme.count(_title_gold, Profile.gold)
 	var w := int(Profile.run.get("wave", -1)) + 1
 	_title_play.text = tr("Continue · wave %d") % w if w > 0 else tr("Play")
 	var spell: Dictionary = Profile.equipped_spells().primary
@@ -627,6 +651,7 @@ func _menu(title: String, buttons: Array, extra: Control = null) -> Control:
 	var head := UITheme.label(title, "Header")
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(head)
+	box.add_child(UITheme.divider())
 	if extra:
 		box.add_child(extra)
 	for b in buttons:
@@ -727,7 +752,10 @@ func _pause_screen() -> Control:
 	var left := _vbox(14)
 	left.custom_minimum_size.x = 340
 	panel.add_child(left)
-	left.add_child(UITheme.label("Pause", "Header"))
+	var head := UITheme.label("Pause", "Header")
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	left.add_child(head)
+	left.add_child(UITheme.divider(300))
 	var resume_b := _button("Resume", resume, "Primary")
 	left.add_child(resume_b)
 	center.set_meta("focus", resume_b)
@@ -799,6 +827,7 @@ var _level_title: Label
 var _level_more: Label
 var _level_icon: TextureRect  # the grimoire's
 var _level_sub: Label
+var _level_hint: Label  # keys and mouse: how to pick
 var _cards_ready := false  # the choice fully shown: a click meant for a spell can't pick a card
 var _arm_tween: Tween
 
@@ -816,6 +845,7 @@ func _levelup_screen() -> Control:
 	box.add_child(_level_title)
 	_level_sub = UITheme.label("", "", 20, UITheme.TEXT)  # over the dimmed, still bright world
 	_level_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(UITheme.divider(420))
 	box.add_child(_level_sub)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 18
@@ -828,7 +858,8 @@ func _levelup_screen() -> Control:
 	box.add_child(gap)
 	var hints := _hbox(22)
 	hints.alignment = BoxContainer.ALIGNMENT_CENTER
-	hints.add_child(UITheme.label("1 · 2 · 3 or click to pick", "Caption"))
+	_level_hint = UITheme.label("1 · 2 · 3 or click to pick", "Caption")
+	hints.add_child(_level_hint)
 	_level_more = UITheme.label("", "", 16, UITheme.GOLD)
 	hints.add_child(_level_more)
 	box.add_child(hints)
@@ -920,6 +951,7 @@ func _show_level_up(offers: Array) -> void:
 		num.add_child(n)
 		b.add_child(num)
 		_level_box.add_child(b)
+		_deal(b, i)
 	screens.levelup.set_meta("focus", _level_box.get_child(0))
 	show_screen("levelup")
 	Sfx.play("level_up")
@@ -928,6 +960,18 @@ func _show_level_up(offers: Array) -> void:
 	_arm_tween = create_tween().set_ignore_time_scale()
 	_arm_tween.tween_interval(LEVEL_UP_FADE)
 	_arm_tween.tween_callback(_arm_cards)
+
+
+## Card `i` is dealt: it turns face up and swells into place, one after the
+## other, all done before the choice is armed (LEVEL_UP_FADE).
+func _deal(card: Control, i: int) -> void:
+	card.resized.connect(func(): card.pivot_offset = card.size / 2)
+	card.scale = Vector2(0.05, 0.8)
+	card.modulate.a = 0.0
+	var tw := card.create_tween().set_ignore_time_scale().set_parallel()
+	var at := 0.05 + i * 0.08
+	tw.tween_property(card, "modulate:a", 1.0, 0.12).set_delay(at)
+	tw.tween_property(card, "scale", Vector2.ONE, 0.3).set_delay(at).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## A skill's levels as pips: the ones it has in gold, the one this card gives
@@ -987,9 +1031,17 @@ func _slow_time(name: String) -> void:
 
 ## A warm radial glow, centred on the screen (the camera follows the mage).
 func _make_halo() -> TextureRect:
+	var h := _glow(Color(UITheme.GOLD_LIGHT, 0.9), Color(UITheme.GOLD, 0.55))
+	add_screen(h)
+	h.resized.connect(func(): h.pivot_offset = h.size / 2)
+	return h
+
+
+## A radial glow of `core`, through `mid`, to nothing; added light.
+func _glow(core: Color, mid := Color.TRANSPARENT) -> TextureRect:
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.5, 0.9])
-	g.colors = PackedColorArray([Color(UITheme.GOLD_LIGHT, 0.9), Color(UITheme.GOLD, 0.55), Color(UITheme.GOLD, 0.0)])
+	g.colors = PackedColorArray([core, mid if mid.a > 0 else Color(core, core.a / 3), Color(core, 0.0)])
 	var tex := GradientTexture2D.new()
 	tex.gradient = g
 	tex.fill = GradientTexture2D.FILL_RADIAL
@@ -1002,8 +1054,6 @@ func _make_halo() -> TextureRect:
 	var mat := CanvasItemMaterial.new()
 	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	h.material = mat
-	add_screen(h)
-	h.resized.connect(func(): h.pivot_offset = h.size / 2)
 	return h
 
 
@@ -1023,8 +1073,7 @@ var _end_again: Button
 ## End of run, full screen: what the run was worth, then the way back (again,
 ## the forge for the scrolls, the main menu).
 func _end_screen() -> Control:
-	var bg := ColorRect.new()
-	bg.color = UITheme.INK
+	var bg := _backdrop(Color(0.35, 0.35, 0.45))  # dimmed: the figures stand out
 	var m := _margin(64, 40, 64, 40)
 	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.add_child(m)
@@ -1036,6 +1085,7 @@ func _end_screen() -> Control:
 	col.add_child(head)
 	_end_sub = UITheme.label("", "", 22, UITheme.TEXT_DIM)
 	_end_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(UITheme.divider(480))
 	col.add_child(_end_sub)
 	# the run's figures on the left, its news (achievements, unlocks) on the
 	# right in a card that scrolls: a long list no longer pushes the buttons off
@@ -1137,16 +1187,13 @@ func _news(color: Color, head: String, text: String) -> void:
 func _on_run_ended() -> void:
 	var r: Dictionary = main.last_run
 	_end_sub.text = tr("The octo-mage fell at wave %d.") % r.wave
-	_end_tiles.wave.text = str(r.wave)
-	_end_tiles.level.text = str(r.level)
-	_end_tiles.kills.text = str(r.kills)
-	_end_tiles.bosses.text = str(r.bosses)
-	_end_tiles.score.text = str(r.score)
+	for k in ["wave", "level", "kills", "bosses", "score"]:  # the run's worth adds up
+		UITheme.count(_end_tiles[k], r[k], "%d", 0, 1.2)
 	var best: bool = not Profile.scores.is_empty() and r.score > 0 and r.score >= Profile.scores[0].score
 	_end_score_name.text = tr("Score · record!") if best else "Score"
 	_end_tiles.score.add_theme_color_override("font_color", UITheme.GOLD if best else UITheme.TEXT)
-	_end_gold.text = tr("+%d gold") % r.gold
-	_end_scrolls.text = tr("+%d scroll(s)") % r.scrolls
+	UITheme.count(_end_gold, r.gold, tr("+%d gold"), 0, 1.4)
+	UITheme.count(_end_scrolls, r.scrolls, tr("+%d scroll(s)"), 0, 1.4)
 	for c in _end_news.get_children():
 		c.queue_free()
 	_end_card.hide()  # shown back by the first _news

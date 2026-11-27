@@ -85,8 +85,7 @@ func _ready() -> void:
 	var mage := PanelContainer.new()
 	mage.custom_minimum_size.x = 280
 	mage.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	mage.add_theme_stylebox_override("panel", UITheme.frame({"rings": [[UITheme.OUTLINE, 4], [UITheme.RIM, 2]],
-		"bg": UITheme.PANEL, "rivets": UITheme.GOLD, "drop": 6}, 16))
+	mage.add_theme_stylebox_override("panel", UITheme.painted("panel", 16))
 	body.add_child(mage)
 	var col := _vbox(10)
 	mage.add_child(col)
@@ -144,7 +143,7 @@ func _rebuild() -> void:
 	for c in _content.get_children():  # not free(): a pressed button is mid-signal
 		_content.remove_child(c)
 		c.queue_free()
-	_gold.text = str(Profile.gold)
+	UITheme.count(_gold, Profile.gold)  # spent: it counts down
 	_blank.text = str(Profile.blank_scrolls)
 	match _tab:
 		"Equipment":
@@ -227,11 +226,9 @@ func _card(parent: Control, tex: Texture2D, name: String, details: String, on: b
 	b.theme_type_variation = "Card"
 	b.custom_minimum_size = Vector2(220, 176)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	b.pressed.connect(fn)
 	if on:
-		b.add_theme_stylebox_override("normal", UITheme.frame({"rings": [[UITheme.GOLD, 4], [UITheme.RIM, 2]],
-			"bg": UITheme.PANEL, "drop": 6}, 14))
+		b.add_theme_stylebox_override("normal", UITheme.painted("card", 14, UITheme.GOLD_TINT))
 		b.add_theme_stylebox_override("disabled", b.get_theme_stylebox("normal"))
 	var col := _vbox(6)
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)

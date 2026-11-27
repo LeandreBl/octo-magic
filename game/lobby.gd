@@ -125,8 +125,7 @@ func _hbox(gap: int) -> HBoxContainer:
 
 func _panel(parent: Control) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UITheme.frame({"rings": [[UITheme.OUTLINE, 4], [UITheme.RIM, 2]],
-		"bg": UITheme.PANEL, "rivets": UITheme.GOLD, "drop": 6}, 20))
+	p.add_theme_stylebox_override("panel", UITheme.painted("panel", 20))
 	parent.add_child(p)
 	return p
 
@@ -153,7 +152,7 @@ func _seat(id: int) -> Control:
 		p.add_child(l)
 		return p
 	var me := id == multiplayer.get_unique_id()
-	p.add_theme_stylebox_override("panel", UITheme.flat(UITheme.INK, UITheme.GOLD if me else UITheme.OUTLINE, 3, 10, 0))
+	p.add_theme_stylebox_override("panel", UITheme.painted("well", 10, UITheme.LIT if me else Color.WHITE))
 	var row := _hbox(12)
 	p.add_child(row)
 	var mage := UITheme.octo(56, false, null if me else "")  # the others' colors are not known here

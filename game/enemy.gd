@@ -81,7 +81,8 @@ func _ready() -> void:
 	add_child(body)
 	if data.get("boss", false):
 		_voice_in = 0.5  # it roars as it comes
-		Staging.boss(self)
+		body.rise = Staging.RISE  # under the ground from its first frame
+		Staging.boss.call_deferred(self)  # its parent is busy adding it: the staging joins next
 
 
 func _process(delta: float) -> void:

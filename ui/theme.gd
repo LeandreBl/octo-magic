@@ -1,7 +1,7 @@
 extends RefCounted
-## The shared "abyssal grimoire" Theme, over the 3D world: smooth rounded
-## boxes with a thin rim and soft shadows; deep ink-blue panels with a blue
-## rim, slate-blue buttons, gold accent.
+## The shared "abyssal grimoire" Theme, over the 3D world: hand-painted frames
+## (blackened iron and antique gold, 9-sliced: assets/ui, tools/paint_ui.py);
+## deep ink-blue panels, slate-blue buttons, gold accent.
 ## Type variations:
 ## - Label: "Header" (screen title, manuscript font),
 ##   "Subheader" (section title), "Caption" (small dim text), "Big" (numbers).
@@ -37,6 +37,12 @@ const PARCH_BROWN := Color("#6e5428")
 const PARCH_RED := Color("#5a2a12")
 const SHADOW := Color(0, 0, 0, 0.55)
 const RADIUS := 10  # px: the corners of panels and buttons
+## A painted frame's light (StyleBoxTexture.modulate_color) by state.
+const LIT := Color(1.25, 1.2, 1.1)
+const PRESSED := Color(0.8, 0.8, 0.85)
+const DIM := Color(0.6, 0.6, 0.7, 0.85)
+const GOLD_TINT := Color(1.35, 1.1, 0.6)  # a silver frame gilded (chosen, equipped)
+const CORNER := 0.2  # of a painted frame's width: its 9-patch corners (tools/paint_ui.py)
 
 ## Fonts (assets/fonts, SIL OFL): Fredoka, a smooth rounded sans, for the whole
 ## game; Uncial Antiqua, an old manuscript hand, for titles and what is
@@ -83,39 +89,36 @@ static func make() -> Theme:
 	t.set_font_size("font_size", "Caption", 16)
 	t.set_color("font_color", "Caption", TEXT_DIM)
 
-	var panel := {"rings": [[OUTLINE, 4], [RIM, 2]], "bg": PANEL, "rivets": GOLD, "drop": 6}
-	t.set_stylebox("panel", "PanelContainer", frame(panel, 28))
-	t.set_stylebox("panel", "Panel", frame(panel, 0))
+	# Painted frames (assets/ui, tools/paint_ui.py), 9-sliced; the states of a
+	# button are its painting lit or dimmed, the content sunk when pressed.
+	t.set_stylebox("panel", "PanelContainer", painted("panel", 28))
+	t.set_stylebox("panel", "Panel", painted("panel", 0))
 	t.set_type_variation("Plate", "PanelContainer")
-	t.set_stylebox("panel", "Plate", frame({"rings": [[OUTLINE, 4], [RIM, 2]], "bg": Color(PANEL, 0.92), "drop": 4}, 10))
+	t.set_stylebox("panel", "Plate", painted("button", 10, Color(0.85, 0.85, 0.9, 0.95)))
 	t.set_type_variation("Tile", "PanelContainer")
-	t.set_stylebox("panel", "Tile", frame({"rings": [[OUTLINE, 4], [RIM, 2]], "bg": PANEL, "drop": 4}, 14))
+	t.set_stylebox("panel", "Tile", painted("well", 14, Color(1.25, 1.25, 1.35)))
 	t.set_type_variation("Well", "PanelContainer")
-	t.set_stylebox("panel", "Well", frame({"rings": [[OUTLINE, 3]], "bg": INK}, 14))
+	t.set_stylebox("panel", "Well", painted("well", 14))
 	t.set_type_variation("Parchment", "PanelContainer")
 	t.set_stylebox("panel", "Parchment", frame({"rings": [[OUTLINE, 4], [Color("#cdb47c"), 4], [PARCH, 4],
 		[Color("#a9884a"), 2]], "bg": PARCH, "drop": 6}, 30))
 	t.set_type_variation("Badge", "PanelContainer")
 	t.set_stylebox("panel", "Badge", flat(TEXT, OUTLINE, 2, 6, 0))
 	t.set_type_variation("Slot", "Panel")
-	t.set_stylebox("panel", "Slot", frame({"rings": [[OUTLINE, 4]], "bg": PANEL, "drop": 4}, 0))
+	t.set_stylebox("panel", "Slot", painted("slot", 0))
 
-	var button := {"rings": [[OUTLINE, 4]], "bg": BUTTON, "top": Color("#2f4569"), "bottom": Color("#16233a"), "drop": 5}
-	var hover := button.merged({"bg": BUTTON_HI, "top": Color("#3a5480"), "bottom": Color("#1b2a44")}, true)
-	var pressed := button.merged({"bg": Color("#1a2840"), "top": Color("#16233a"), "bottom": Color("#1a2840"), "drop": 0}, true)
 	for type in ["Button", "OptionButton", "CheckButton", "Card", "Primary", "Danger", "SideTab"]:
-		t.set_stylebox("normal", type, frame(button, 10))
-		t.set_stylebox("hover", type, frame(hover, 10))
-		t.set_stylebox("pressed", type, frame(pressed, 10, 5))
-		t.set_stylebox("hover_pressed", type, frame(pressed, 10, 5))
-		t.set_stylebox("disabled", type, frame(button.merged({"bg": Color("#18233a"), "top": Color("#18233a"),
-			"bottom": Color("#18233a"), "drop": 0}, true), 10))
-		t.set_stylebox("focus", type, focus(GOLD))
-		t.set_color("font_color", type, TEXT)
-		t.set_color("font_hover_color", type, GOLD)
-		t.set_color("font_focus_color", type, GOLD)
-		t.set_color("font_pressed_color", type, GOLD)
-		t.set_color("font_hover_pressed_color", type, GOLD)
+		var id := "card" if type == "Card" else "primary" if type == "Primary" else "button"
+		var m := 14 if type == "Card" else 12
+		t.set_stylebox("normal", type, painted(id, m))
+		t.set_stylebox("hover", type, painted(id, m, LIT))
+		t.set_stylebox("pressed", type, painted(id, m, PRESSED, 3))
+		t.set_stylebox("hover_pressed", type, painted(id, m, PRESSED, 3))
+		t.set_stylebox("disabled", type, painted(id, m, DIM))
+		t.set_stylebox("focus", type, focus(TEXT if type in ["Primary", "Card"] else GOLD))
+		t.set_color("font_color", type, ON_GOLD if type == "Primary" else TEXT)
+		for c in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+			t.set_color(c, type, ON_GOLD if type == "Primary" else GOLD)
 		t.set_color("font_disabled_color", type, Color(TEXT_DIM, 0.7))
 		t.set_color("icon_disabled_color", type, Color(1, 1, 1, 0.5))
 		t.set_constant("h_separation", type, 10)
@@ -124,29 +127,14 @@ static func make() -> Theme:
 	# Primary: the one gold button of a screen (Play, Resume, Start...).
 	t.set_type_variation("Primary", "Button")
 	t.set_font("font", "Primary", BODY_BOLD)
-	var gold := {"rings": [[OUTLINE, 4]], "bg": GOLD, "top": GOLD_LIGHT, "bottom": GOLD_DIM, "bevel": 5, "drop": 5}
-	t.set_stylebox("normal", "Primary", frame(gold, 10))
-	t.set_stylebox("hover", "Primary", frame(gold.merged({"bg": Color("#ffd56e")}, true), 10))
-	t.set_stylebox("pressed", "Primary", frame(gold.merged({"top": GOLD_DIM, "drop": 0}, true), 10, 5))
-	t.set_stylebox("focus", "Primary", focus(TEXT))
-	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		t.set_color(c, "Primary", ON_GOLD)
 	t.set_type_variation("Danger", "Button")
 	t.set_color("font_color", "Danger", BAD)
-
 	# Card: a big button holding its own controls (level-up choice, shop item).
 	t.set_type_variation("Card", "Button")
-	var card := {"rings": [[OUTLINE, 4], [RIM, 2]], "bg": PANEL, "drop": 6}
-	t.set_stylebox("normal", "Card", frame(card, 14))
-	t.set_stylebox("hover", "Card", frame({"rings": [[GOLD, 4], [RIM, 2]], "bg": PANEL_HI, "drop": 6}, 14))
-	t.set_stylebox("pressed", "Card", frame({"rings": [[GOLD, 4], [GOLD, 2]], "bg": PANEL_HI, "drop": 0}, 14, 5))
-	t.set_stylebox("disabled", "Card", frame({"rings": [[OUTLINE, 4], [RIM, 2]], "bg": Color(PANEL, 0.6), "drop": 6}, 14))
-	t.set_stylebox("focus", "Card", focus(TEXT))
-
 	# SideTab: a vertical tab (toggle in a ButtonGroup), gold when chosen.
 	t.set_type_variation("SideTab", "Button")
-	t.set_stylebox("pressed", "SideTab", frame(gold, 10))
-	t.set_stylebox("hover_pressed", "SideTab", frame(gold, 10))
+	t.set_stylebox("pressed", "SideTab", painted("primary", 12))
+	t.set_stylebox("hover_pressed", "SideTab", painted("primary", 12, LIT))
 	t.set_color("font_pressed_color", "SideTab", ON_GOLD)
 	t.set_color("font_hover_pressed_color", "SideTab", ON_GOLD)
 	# Tab: a horizontal tab, underlined in gold when chosen.
@@ -209,6 +197,34 @@ static func make() -> Theme:
 
 
 # --- helpers for the screens ---------------------------------------------------
+
+## `label` counts from the number it last showed (`from` if given, else
+## none: it jumps) to `to`, written with `fmt`, then pops; real time.
+static func count(label: Label, to: int, fmt := "%d", from := -1, secs := 0.9) -> void:
+	var start: int = from if from >= 0 else label.get_meta("count", to)
+	label.set_meta("count", to)
+	if label.has_meta("tween"):
+		label.get_meta("tween").kill()
+	var write := func(v: float): label.text = fmt % roundi(v)
+	write.call(start)
+	if start == to or not label.is_inside_tree():
+		write.call(to)
+		return
+	var tw := label.create_tween().set_ignore_time_scale()
+	label.set_meta("tween", tw)
+	tw.tween_method(write, float(start), float(to), secs).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func(): label.pivot_offset = label.size / 2)
+	tw.tween_property(label, "scale", Vector2(1.25, 1.25), 0.08)
+	tw.tween_property(label, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## The painted gold flourish under a screen's title, `px` wide.
+static func divider(px := 360) -> TextureRect:
+	var r := icon_rect(load("res://assets/ui/divider.png"), px)
+	r.custom_minimum_size.y = px * 0.08
+	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return r
+
 
 ## An icon from assets/icons (tools/paint_icons.py), null when missing.
 static func icon(id: String) -> Texture2D:
@@ -379,6 +395,21 @@ static func octo(px: int, animate := true, hat: Variant = null) -> TextureRect:
 	sway.timeout.connect(func(): step.call(sway.wait_time))
 	r.add_child(sway)
 	return r
+## A painted frame of assets/ui (tools/paint_ui.py) 9-sliced: its corners kept,
+## the rest stretched; `margin` around the content (sunk by `nudge`),
+## lit or tinted by `tint`.
+static func painted(id: String, margin: int, tint := Color.WHITE, nudge := 0) -> StyleBoxTexture:
+	var tex: Texture2D = load("res://assets/ui/%s.png" % id)
+	var b := StyleBoxTexture.new()
+	b.texture = tex
+	b.set_texture_margin_all(roundf(tex.get_width() * CORNER))
+	b.modulate_color = tint
+	b.set_content_margin_all(margin)
+	b.content_margin_top += nudge
+	b.content_margin_bottom -= nudge
+	return b
+
+
 ## A bar fill colored like `color`, a lighter band on top, for ProgressBar "fill".
 static func fill(color: Color) -> StyleBoxFlat:
 	var b := flat(color, color.lightened(0.35), 0, 0, 0)
@@ -443,9 +474,11 @@ static func _label(t: Theme, variation: String, font: Font, size: int, color: Co
 	t.set_font("font", variation, font)
 	t.set_font_size("font_size", variation, size)
 	t.set_color("font_color", variation, color)
-	t.set_color("font_shadow_color", variation, OUTLINE)
-	t.set_constant("shadow_offset_x", variation, shadow)
+	t.set_color("font_shadow_color", variation, Color(OUTLINE, 0.8))
+	t.set_constant("shadow_offset_x", variation, 0)
 	t.set_constant("shadow_offset_y", variation, shadow)
+	t.set_color("font_outline_color", variation, OUTLINE)  # embossed: readable over the world and paintings
+	t.set_constant("outline_size", variation, maxi(4, size / 10))
 
 
 static func _weight(w: int) -> FontVariation:

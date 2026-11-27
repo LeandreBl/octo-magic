@@ -140,6 +140,11 @@ and the spells are words you write on scrolls, forged by an AI.
 - Keyboard and mouse, gamepad, or touch (left half moves, right half aims).
 - Options: language (English, French), UI size, fullscreen, volumes, key
   rebinding.
+- A hand-painted interface (`ui/theme.gd`): iron and gold frames, gold and
+  slate buttons, cards and spell slots painted with GPT image
+  (`tools/paint_ui.py`, prompts in `assets/ui/prompts.json`) and 9-sliced, a
+  painted graveyard behind the end screen; level-up cards dealt
+  one by one, gold and run figures counting up, the gamepad's focus swelling.
 - 14 music tracks (`assets/music/CREDITS.md`), retro sound effects synthesized
   at startup (`game/sfx.gd`).
 
@@ -154,7 +159,7 @@ and the spells are words you write on scrolls, forged by an AI.
 - `ui/`: every screen (entry `ui/ui.gd`), HUD, shop, forge, options
   (`user://settings.cfg`), theme.
 - `server/`: the spell forge (Python). `backend/`: the NestJS server. `web/`:
-  the website. `tools/`: the icon painter, the map editor and asset tools.
+  the website. `tools/`: the icon and UI painters, the map editor and asset tools.
 - Design decisions: `docs/design.md`.
 
 ## Run
