@@ -22,6 +22,7 @@ const SKY := Color(0.02, 0.025, 0.05)
 const EDGE := 128.0  # world px beyond the arena the camera may show (the wall, the woods), like the 2D camera's limits
 const SIDES := 0.75  # of the seen box's width held in: the view is a trapezoid, its far corners may see farther out
 
+const FLASHES_MAX := 8  # flash lights at once: each lit object pays a pass per light (Compatibility)
 static var world: View  # the one in the tree, or null (tests)
 
 var camera := Camera3D.new()
@@ -30,6 +31,7 @@ var env := WorldEnvironment.new()
 var focus := Vector3.ZERO  # where the camera looks: its mage, eased
 var shake := 0.0  # m of camera shake left, decaying (View.quake)
 var _focused := false
+var _flashes := 0  # View.flash lights alive
 
 
 ## A world pixel at height h (meters) above the ground.
@@ -155,9 +157,11 @@ static func quake(strength: float) -> void:
 ## A burst of light at a world pixel (an explosion, a level-up): grows to
 ## `radius` px, fades out over `time` s.
 static func flash(at_px: Vector2, radius: float, time: float, color := Color(1.0, 0.7, 0.3)) -> void:
-	if not world:
+	if not world or world._flashes >= FLASHES_MAX:
 		return
+	world._flashes += 1
 	var l := OmniLight3D.new()
+	l.tree_exited.connect(func(): if world: world._flashes -= 1)
 	l.light_color = color
 	l.omni_range = radius * PX * 0.4
 	l.light_energy = 4.0

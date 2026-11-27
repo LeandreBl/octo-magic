@@ -477,7 +477,7 @@ static func blast(parent: Node, at: Vector2, radius: float, color: Color) -> voi
 	n.add_child(_particles("spark", 28, 1.0, _pm(Color(1.0, 0.85, 0.5), color, {"dir": Vector3.UP, "spread": 80.0,
 		"vel": Vector2(3.0, 7.0), "grav": Vector3(0, -9, 0), "scale": Vector2(0.4, 0.8), "align": true}), true))
 	_ring(n, Vector3(0, -0.57, 0), r * 1.15, 0.45, Color(1.0, 0.55, 0.2))
-	var l := _light(n, Color(1.0, 0.6, 0.25), r * 3.0, 6.0, true)
+	var l := _light(n, Color(1.0, 0.6, 0.25), r * 3.0, 6.0)
 	if l:
 		l.create_tween().tween_property(l, "light_energy", 0.0, 0.6).set_ease(Tween.EASE_OUT)
 	View.quake(0.12)
@@ -568,9 +568,11 @@ static func _particles(mesh: String, amount: int, life: float, pm: ParticleProce
 
 
 ## A light from the pool, child of `parent`; null when MAX_LIGHTS are lit
-## (unless `always`).
+## (unless `always`). A light in a spell icon's own viewport (SpellIcon) is
+## not the arena's: outside the pool, else the HUD's live icons hold it all run.
 static func _light(parent: Node, c: Color, range_m: float, energy: float, always := false) -> OmniLight3D:
-	if lights >= MAX_LIGHTS and not always:
+	var counted := not parent.is_inside_tree() or parent.get_viewport() == parent.get_tree().root
+	if counted and lights >= MAX_LIGHTS and not always:
 		return null
 	var l := OmniLight3D.new()
 	l.light_color = c
@@ -578,8 +580,9 @@ static func _light(parent: Node, c: Color, range_m: float, energy: float, always
 	l.omni_attenuation = 1.6
 	l.light_energy = energy
 	parent.add_child(l)
-	lights += 1
-	l.tree_exited.connect(func(): lights -= 1)
+	if counted:
+		lights += 1
+		l.tree_exited.connect(func(): lights -= 1)
 	return l
 
 

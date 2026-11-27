@@ -57,6 +57,7 @@ static func _stage(spell: Dictionary) -> SubViewport:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(SIZE, SIZE)
 	vp.own_world_3d = true
+	vp.process_mode = Node.PROCESS_MODE_ALWAYS  # the menus pause the tree: its bodies must still fly
 	vp.msaa_3d = Viewport.MSAA_4X
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var env := WorldEnvironment.new()

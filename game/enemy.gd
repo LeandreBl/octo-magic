@@ -12,9 +12,11 @@ signal killed(enemy: Node2D)
 signal summoned(kind: String, pos: Vector2, hp: float)  # summon spells, spawned by main.gd (hp: share of a real one's)
 
 const CROWD := 120  # no summons past this many enemies
-## Half the world seen on a 16:9 screen (1280x720 / Player.ZOOM): its spells
-## reach the mage only from within it (see in_view), whatever the real window.
-const VIEW := Vector2(480.0, 270.0)
+## Half the world seen on a 16:9 screen: its spells reach the mage only from
+## within it (see in_view), whatever the real window. The 3D camera leans
+## (View): the ground seen is a trapezoid, its narrow bottom edge about +-410 px
+## wide; the box keeps inside it.
+const VIEW := Vector2(410.0, 270.0)  # ponytail: a box inside the trapezoid, the trapezoid itself if the top corners matter
 ## The move each spell type plays (Monster3D: its model's animation for it),
 ## and for how long; "attack" also plays on a touch.
 const SPELL_ANIM := {"summon": ["summon", 0.7], "ring": ["summon", 0.7],
