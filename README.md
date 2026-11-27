@@ -60,6 +60,9 @@ and the spells are words you write on scrolls, forged by an AI.
   laser), Grave Maw (50, + vanishes and bites), Archfiend (60 and every 10th
   wave after, + fire pools hatching hell imps, more each time). A boss dies in
   a staggering explosion (`game/boss_death.gd`) and scatters gold.
+- Look (`game/monster3d.gd`, `game/monster_fx.gd`): KayKit models (CC0,
+  `assets/models/kaykit/`), rigged and animated (walk, attacks, casts, deaths),
+  recolored by kind, with auras, statuses and attacks as real VFX.
 
 ### The mage
 - An octopus seen from above (PixelLab sprites), with 8 physics tentacles that

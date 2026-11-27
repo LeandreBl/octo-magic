@@ -17,9 +17,22 @@ sys.path.insert(0, str(ROOT / "server"))
 sys.path.insert(0, str(ROOT / "tools"))
 import art  # noqa: E402
 import sheet  # noqa: E402
-from make_monsters import _strip  # noqa: E402
 
 OUT = ROOT / "assets/forge"
+
+
+def _strip(frames: list[bytes]) -> bytes:
+    """Same-size PNG frames -> one horizontal strip."""
+    imgs = [sheet.read_png(f) for f in frames]
+    w, h = imgs[0][0], imgs[0][1]
+    n = len(imgs)
+    out = bytearray(w * n * h * 4)
+    for i, (_, _, px) in enumerate(imgs):
+        for y in range(h):
+            out[(y * w * n + i * w) * 4:(y * w * n + i * w + w) * 4] = px[y * w * 4:(y + 1) * w * 4]
+    return sheet.write_png(w * n, h, out)
+
+
 # Elder Futhark runes (glyphs.png, one per frame): their shapes, so they differ.
 RUNES = [
     "Kenaz: an arrowhead shape like the less-than sign <",

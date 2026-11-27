@@ -1,5 +1,4 @@
-"""PixelLab client: animated VFX sprite sheets and icons for spells, and
-animated sprites for the monsters, seen from above (tools/make_monsters.py).
+"""PixelLab client: animated VFX sprite sheets and icons for spells.
 
 Token: PIXELLAB_TOKEN, or the file ~/.config/octo-magic/pixellab.token.
 """

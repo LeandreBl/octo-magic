@@ -57,17 +57,6 @@ var predicts := false  # leads its mage (PREDICT_SHARE of them, see lead)
 var _way := Vector2.ZERO  # its last Arena.way (_steer)
 var body: Monster3D  # its look
 
-static var _textures := {}
-
-
-## res://assets/monsters/<file>.png, null when missing (main.gd's level halo).
-static func art(file: String) -> Texture2D:
-	if not _textures.has(file):
-		var path := "res://assets/monsters/%s.png" % file
-		_textures[file] = load(path) if ResourceLoader.exists(path) else null
-	return _textures[file]
-
-
 func setup(k: String, s: Dictionary) -> void:
 	kind = k
 	data = s

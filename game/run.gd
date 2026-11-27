@@ -195,7 +195,7 @@ func finish() -> Dictionary:
 
 ## Monster kinds: the undead and creatures of the graveyard. Stats at wave 1;
 ## "from": first wave it shows up in, with "weight" (0: only summoned, or a
-## boss). Look: "color" (its zones), sprites in assets/monsters/<kind>/.
+## boss). Look: "color" (its zones), its 3D body in Monster3D.LOOKS.
 ## "ai" moves it (game/enemy.gd): chase, weave (zigzags in), still (archers, mages: hold still once on screen,
 ## see Enemy.VIEW, walk in when the mage is off it).
 ## "xp": its worth at wave 1, by how hard it is to kill and how dangerous it is
@@ -203,12 +203,12 @@ func finish() -> Dictionary:
 ## "heavy": share of knockback taken.
 ## "spells": its own casts, each every "every" seconds (see Enemy.cast);
 ## "dmg" scales its "damage". "shot": the effect its shots fly as
-## (assets/monsters/fx/). "effect": [status, power, seconds] put on the mage
+## (MonsterFx.SHOTS). "effect": [status, power, seconds] put on the mage
 ## by its touch and its shots (Player.afflict; poison: power x damage per s).
 ## "fire": its touch and shots deal fire damage (Stats "fire"; the fire pools always do).
 ## "gunk": [radius, seconds] of poison pool left where it dies.
 ## "variant": [name, chance, {stat: factor}]: some wear it (helmet, shield...),
-## drawn from assets/monsters/<kind>_<name>/.
+## its look <kind>_<name> (Monster3D.LOOKS).
 ## "kills": added to the run's kills when it falls (the boss monsters).
 ## "loot": richer drops (life and mana orbs, Quad Damage), see main.gd.
 const ENEMIES := {
