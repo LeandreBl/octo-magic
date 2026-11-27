@@ -138,6 +138,9 @@ func _apply(l: Dictionary) -> void:
 			look[k] = l.look[k]
 	if Color.html_is_valid(look.hat):
 		mage.set_dye(Color(look.hat))
+	for id in Mage3D.STAFFS:  # the look carries the staff's color: its item
+		if Color.html_is_valid(look.staff) and Color(look.staff).is_equal_approx(Color(Profile.ITEMS[id].color)):
+			mage.set_staff(id)
 	if l.fresh:
 		setup(l.stats)
 	else:  # a skill: the extra health and mana come filled

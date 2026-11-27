@@ -1,0 +1,13 @@
+{
+  "how": "image-to-3d (tools/argile.py model) of the icon painting of the same id (assets/icons/prompts.json, tools/paint_icons.py), its transparent background made white; the staffs' paintings turned upright. staff_oak: forge of the prompt below. Then tools/shrink_glb.py (512 px textures).",
+  "models": {
+    "staff_oak": {"faces": 8000, "prompt": "a gnarled oak wood wizard staff with a pale blue crystal held by twisted branches at its top, stylized hand-painted fantasy game asset"},
+    "staff_ember": {"faces": 4000, "image": "staff_ember"},
+    "staff_willow": {"faces": 4000, "image": "staff_willow"},
+    "staff_crystal": {"faces": 4000, "image": "staff_crystal"},
+    "gold": {"faces": 3000, "image": "gold"},
+    "scroll": {"faces": 2500, "image": "scroll"},
+    "drop_grimoire_hero": {"faces": 3000, "image": "drop_grimoire_hero"},
+    "drop_grimoire_spell": {"faces": 3000, "image": "drop_grimoire_spell"}
+  }
+}

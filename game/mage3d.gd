@@ -15,8 +15,10 @@ const SHIELD := preload("res://game/shield.gdshader")
 const ARMS := 8
 const HAT := 0.28  # the hat's felt: the dye this dark
 const GOLD := Color("#e0a93a")
-const WOOD := Color("#9a6a45")
-const GEM := Color("#8fe9ff")  # the staff's crystal, and its light
+## Each staff's crystal (its flash, its light); its model is STAFF_MODEL % id.
+const STAFFS := {"staff_oak": Color("#8fe9ff"), "staff_ember": Color("#ff7a2a"),
+	"staff_willow": Color("#8dffa0"), "staff_crystal": Color("#6ff0ff")}
+const STAFF_MODEL := "res://assets/models/argile/items/%s.glb"
 ## The staff, held at GRIP (body space, m): it turns about it to strike, the
 ## crystal STAFF_TOP above it. Player.gem() is where the crystal is over the
 ## ground: spells leave from there.
@@ -46,6 +48,7 @@ var body := Node3D.new()  # what bobs and leans: the head, eyes, hat
 var hat := Node3D.new()
 var staff := Node3D.new()  # pivots at GRIP
 var crystal := MeshInstance3D.new()
+var _wood := MeshInstance3D.new()  # the staff's model, its foot STAFF_LOW under the grip
 var light := OmniLight3D.new()
 var bubble := MeshInstance3D.new()  # the shield
 var fx := {}  # name -> GPUParticles3D: burn, poison, freeze, quad, meditate, crystal, level
@@ -369,33 +372,15 @@ func _build_body() -> void:
 func _build_staff() -> void:
 	staff.position = GRIP
 	add_child(staff)
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = WOOD
-	wood.roughness = 0.7
-	var shaft := CylinderMesh.new()
-	shaft.top_radius = 0.035
-	shaft.bottom_radius = 0.045
-	shaft.height = STAFF_LOW + STAFF_TOP - 0.12
-	shaft.radial_segments = 8
-	staff.add_child(_mesh(shaft, wood, Vector3(0, (STAFF_TOP - 0.12 - STAFF_LOW) / 2.0, 0)))
-	var claw := CylinderMesh.new()  # a gold cup holding the crystal
-	claw.top_radius = 0.09
-	claw.bottom_radius = 0.03
-	claw.height = 0.12
-	claw.radial_segments = 8
-	var gold := StandardMaterial3D.new()
-	gold.albedo_color = GOLD
-	gold.metallic = 0.9
-	gold.roughness = 0.3
-	staff.add_child(_mesh(claw, gold, Vector3(0, STAFF_TOP - 0.13, 0)))
-	var gem := SphereMesh.new()
-	gem.radius = 0.1
-	gem.height = 0.32
+	_wood.position.y = -STAFF_LOW
+	_wood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	staff.add_child(_wood)
+	var gem := SphereMesh.new()  # the flash of a cast, over the model's own crystal
+	gem.radius = 0.07
+	gem.height = 0.22
 	gem.radial_segments = 6
 	gem.rings = 2  # facets
-	_gem_mat.albedo_color = GEM
 	_gem_mat.emission_enabled = true
-	_gem_mat.emission = GEM
 	_gem_mat.roughness = 0.1
 	_gem_mat.metallic = 0.3
 	crystal.mesh = gem
@@ -403,10 +388,21 @@ func _build_staff() -> void:
 	crystal.position = Vector3(0, STAFF_TOP, 0)
 	crystal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	staff.add_child(crystal)
-	light.light_color = GEM
 	light.omni_attenuation = 1.5
 	light.position = Vector3(0, STAFF_TOP, 0)
 	staff.add_child(light)
+	set_staff("staff_oak")
+
+
+## The staff in hand: an item of Profile.ITEMS ("staff_ember"...), its model
+## and its crystal's light.
+func set_staff(id: String) -> void:
+	if not STAFFS.has(id) or not ResourceLoader.exists(STAFF_MODEL % id):
+		id = "staff_oak"
+	_wood.mesh = ArgileModel.mesh(STAFF_MODEL % id, STAFF_LOW + STAFF_TOP + 0.08)
+	_gem_mat.albedo_color = STAFFS[id]
+	_gem_mat.emission = STAFFS[id]
+	light.light_color = STAFFS[id]
 
 
 func _build_fx() -> void:
