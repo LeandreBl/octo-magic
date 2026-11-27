@@ -16,9 +16,11 @@ const FOV := 40.0  # vertical, degrees
 ## what the 2D camera showed (1280x720 / Player.ZOOM px).
 const DISTANCE := 24.0
 const FOLLOW := 10.0  # how fast the camera catches up with its mage, per second
-const MOON := Color(0.55, 0.65, 1.0)
-const AMBIENT := Color(0.32, 0.36, 0.55)
+const MOON := Color(0.6, 0.66, 0.85)
+const AMBIENT := Color(0.24, 0.27, 0.38)
 const SKY := Color(0.02, 0.025, 0.05)
+const EDGE := 128.0  # world px beyond the arena the camera may show (the wall, the woods), like the 2D camera's limits
+const SIDES := 0.75  # of the seen box's width held in: the view is a trapezoid, its far corners may see farther out
 
 static var world: View  # the one in the tree, or null (tests)
 
@@ -63,7 +65,7 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	moon.light_color = MOON
-	moon.light_energy = 0.55
+	moon.light_energy = 0.5
 	moon.rotation = Vector3(deg_to_rad(-55.0), deg_to_rad(-30.0), 0.0)
 	moon.shadow_enabled = true
 	moon.directional_shadow_max_distance = 60.0
@@ -73,7 +75,7 @@ func _ready() -> void:
 	e.background_color = SKY
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = AMBIENT
-	e.ambient_light_energy = 0.6
+	e.ambient_light_energy = 0.5
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_exposure = 1.1
 	e.glow_enabled = true  # emissive spells, lamps and eyes bloom
@@ -92,13 +94,28 @@ func _process(delta: float) -> void:
 	var main := get_parent()
 	var p: Node2D = main.local_player() if main and main.has_method("local_player") else null
 	if p:
-		var to := at(p.global_position)
+		var to := at(_held(p.global_position))
 		focus = to if not _focused else focus.lerp(to, minf(1.0, FOLLOW * delta))
 		_focused = true
 	var back := Vector3(0.0, sin(deg_to_rad(PITCH)), cos(deg_to_rad(PITCH))) * DISTANCE
 	shake = move_toward(shake, 0.0, delta * 1.5)
 	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * shake
 	camera.position = focus + back + jolt
+
+
+## Where the camera looks for a mage at m: moved back toward the middle so
+## it shows little beyond the arena (Arena.RECT grown by EDGE).
+func _held(m: Vector2) -> Vector2:
+	var box := seen(m, get_viewport().get_visible_rect().size)
+	box = box.grow_individual(-box.size.x * (1.0 - SIDES) / 2.0, 0.0, -box.size.x * (1.0 - SIDES) / 2.0, 0.0)
+	var room := Arena.RECT.grow(EDGE)
+	var out := m
+	for k in 2:
+		if box.size[k] >= room.size[k]:
+			out[k] = m[k] + room.get_center()[k] - box.get_center()[k]
+		else:
+			out[k] = m[k] + maxf(0.0, room.position[k] - box.position[k]) - maxf(0.0, box.end[k] - room.end[k])
+	return out
 
 
 ## The ground point (world pixels) under a screen point, or under the mouse.

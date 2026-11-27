@@ -1,28 +1,14 @@
 class_name Arena
 extends Node2D
-## The run's map: a graveyard, two painted pictures drawn SCALE times: its
-## ground (assets/maps/graveyard/ground.png), and what stands up in the air
-## (above.png: trees, roofs, statues), drawn over the movers and
-## see-through inside the local mage's halo while it walks under one. Its obstacles are placed by hand in map.json
-## (tools/map_editor.py; in the pictures' pixels): polygons (buildings, walls,
-## fences, out of bounds) and circles (tombs, trunks, statues, lanterns).
-## Movers slide around them. The monsters come out of its open graves (spawns).
+## The run's map: a graveyard. Its obstacles are placed by hand in map.json
+## (tools/map_editor.py; in ground.png's pixels, scaled by SCALE): polygons
+## (buildings, walls, fences, out of bounds) and circles (tombs, trunks,
+## statues, lanterns). Movers slide around them. The monsters come out of its
+## open graves (spawns). It is seen in 3D (Map3D, its child), on that layout.
 
 const ART := "res://assets/maps/graveyard/"
 const SCALE := 1.5  # the pictures' pixels on the octopus' scale: a path about twice its width
 const RECT := Rect2(0, 0, 1536 * SCALE, 1024 * SCALE)  # ground.png's size, scaled
-const SEE := 140.0  # the mage's halo, in the world: what is above turns see-through inside it
-const FADED := 0.5
-const BODY := 20.0  # how far from its middle the mage's body is under something (world)
-## The night over the map: this much darker, but around its lamps (lamps) and every mage.
-const NIGHT := 0.72
-const LAMP_LIGHT := 110.0  # world
-const MAGE_LIGHT := 190.0  # world
-const MAGES_LIT := 8  # the shader's room for mages
-const LIGHTS := 48  # the shader's room for flashes (flash) and spells (the "spells" group, nearest the camera first)
-const SPELL_LIGHT := 90.0  # world: the least light around a spell
-const BEAM_LIGHT := 50.0  # world: the light around each point of a beam's arc
-const BOSS_LIGHT := 4.0  # a boss's light radius, in its radii (at least MAGE_LIGHT)
 
 static var clock := 0.0  # s of game time, scaled by Engine.time_scale: animations run on it
 static var _map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ART + "map.json"))
@@ -45,165 +31,21 @@ static var solids: Array = _map.circles.map(func(s): return [s[0] * SCALE, s[1] 
 static var spawns: Array = _map.spawns.map(func(s): return [s[0] * SCALE, s[1] * SCALE])
 static var START := Vector2(_map.start[0], _map.start[1]) * SCALE
 static var lamps: Array = _map.get("lamps", []).map(func(l): return Vector2(l[0], l[1]) * SCALE)  # lit in the night
-static var flashes := []  # [at, radius, color, start clock, time s]: flash
-
-var ground: Texture2D = load(ART + "ground.png")
-var above := Sprite2D.new()
-var above_img: Image  # to tell when the mage is under something
-var halo := 0.0  # 0 off .. 1 on: eased in and out
-var night := ColorRect.new()
 
 
 func _ready() -> void:
-	z_index = -1  # under the player, enemies and spells
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	above.texture = load(ART + "above.png")
-	above.centered = false
-	above.scale = Vector2.ONE * SCALE
-	above.z_as_relative = false
-	above.z_index = 10  # over the movers
-	var shader := Shader.new()
-	shader.code = """
-shader_type canvas_item;
-uniform vec2 mage;  // in UV
-uniform vec2 halo;  // its radius, in UV on each axis
-uniform float faded;
-uniform float on;  // 0 off .. 1 on
-void fragment() {
-	COLOR = texture(TEXTURE, UV);
-	COLOR.a *= mix(mix(1.0, faded, on), 1.0, smoothstep(0.85, 1.0, length((UV - mage) / halo)));
-}
-"""
-	above.material = ShaderMaterial.new()
-	above.material.shader = shader
-	above.material.set_shader_parameter("halo", Vector2.ONE * SEE / RECT.size)
-	above.material.set_shader_parameter("faded", FADED)
-	add_child(above)
-	night.size = RECT.size
-	night.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	night.z_as_relative = false
-	night.z_index = 10  # over the movers and above (drawn after it), under the spells (SpellBody.ABOVE_DECOR)
-	var dark := Shader.new()
-	dark.code = """
-shader_type canvas_item;
-render_mode blend_premul_alpha;  // dark over the map, plus the flashes' light
-uniform vec2 lamps[%d];
-uniform vec2 mages[%d];
-uniform int lit;  // mages used
-uniform float night;
-uniform vec4 flash_at[%d];  // flashes, then spells  // x, y, radius, strength
-uniform vec3 flash_color[%d];
-uniform int flashing;
-varying vec2 world;
-void vertex() { world = VERTEX; }
-float glow(vec2 at, float r) { return 1.0 - smoothstep(0.3 * r, r, distance(world, at)); }
-void fragment() {
-	float l = 0.0;
-	float flicker = 1.0 + 0.04 * sin(TIME * 9.0) * sin(TIME * 5.3);
-	for (int i = 0; i < %d; i++) l = max(l, glow(lamps[i], %f * flicker));
-	for (int i = 0; i < lit; i++) l = max(l, glow(mages[i], %f));
-	vec3 shine = vec3(0.0);
-	for (int i = 0; i < flashing; i++) {
-		float g = glow(flash_at[i].xy, flash_at[i].z) * flash_at[i].w;
-		l = max(l, g);
-		shine += flash_color[i] * g;
-	}
-	float a = night * (1.0 - l);
-	COLOR = vec4(vec3(0.01, 0.02, 0.06) * a + shine, a);
-}
-""" % [maxi(lamps.size(), 1), MAGES_LIT, LIGHTS, LIGHTS, maxi(lamps.size(), 1), LAMP_LIGHT, MAGE_LIGHT]
-	night.material = ShaderMaterial.new()
-	night.material.shader = dark
-	night.material.set_shader_parameter("lamps", PackedVector2Array(lamps if lamps else [Vector2(-1e5, -1e5)]))  # a GLSL array is never empty
-	night.material.set_shader_parameter("night", NIGHT)
-	add_child(night)
-	above_img = above.texture.get_image()
-	var floor3d := MeshInstance3D.new()  # placeholder ground until the 3D map
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(RECT.size.x, RECT.size.y) * View.PX
-	floor3d.mesh = plane
-	floor3d.position = View.at(RECT.get_center())
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.16, 0.2, 0.14)
-	floor3d.material_override = m
-	add_child(floor3d)
+	add_child(Map3D.new())
 	walk_all()  # walked now rather than at the first wave's spawn
-	# The mouse is a staff while the run's map is up: its gem, mirrored to the top left, points.
-	var staff: Image = load("res://assets/icons/staff_crystal.png").get_image()
-	staff.flip_x()
-	Input.set_custom_mouse_cursor(ImageTexture.create_from_image(staff), Input.CURSOR_ARROW, Vector2(6, 6))
-
-
-func _exit_tree() -> void:
-	Input.set_custom_mouse_cursor(null)
 
 
 func _process(delta: float) -> void:
 	clock += delta
-	var cam := get_viewport().get_camera_2d()
-	var mage: Vector2 = cam.get_parent().global_position if cam else Vector2(-1e4, -1e4)
-	above.material.set_shader_parameter("mage", mage / RECT.size)
-	halo = move_toward(halo, 1.0 if under(mage) else 0.0, delta * 6.0)
-	above.material.set_shader_parameter("on", halo)
-	var mages := PackedVector2Array(get_tree().get_nodes_in_group("players").slice(0, MAGES_LIT).map(func(p): return p.global_position))
-	night.material.set_shader_parameter("lit", mages.size())
-	mages.resize(MAGES_LIT)
-	night.material.set_shader_parameter("mages", mages)
-	flashes = flashes.filter(func(f): return clock < f[3] + f[4]).slice(-LIGHTS)
-	var at := PackedVector4Array()
-	var colors := PackedVector3Array()
-	for f in flashes:  # growing from a third of its radius, fading
-		var t: float = (clock - f[3]) / f[4]
-		at.append(Vector4(f[0].x, f[0].y, f[1] * (0.3 + 0.7 * sqrt(t)), (1.0 - t) * (1.0 - t)))
-		colors.append(Vector3(f[2].r, f[2].g, f[2].b))
-	for e in get_tree().get_nodes_in_group("enemies"):  # a boss glows in its own color around it
-		if e.hp > 0.0 and e.data.get("boss", false) and at.size() < LIGHTS:
-			var c := Color(e.data.color)
-			at.append(Vector4(e.global_position.x, e.global_position.y, maxf(e.radius * BOSS_LIGHT, MAGE_LIGHT), 1.0))
-			colors.append(Vector3(c.r, c.g, c.b) * 0.5)
-	var spells := get_tree().get_nodes_in_group("spells")
-	if spells.size() > LIGHTS - at.size():
-		spells.sort_custom(func(a, b): return a.global_position.distance_squared_to(mage) < b.global_position.distance_squared_to(mage))
-	for b in spells:  # their own color, dimmer, a zone's over its area; a beam's along its arc, uncolored and narrow (its points overlap: their colors summed to white)
-		var beam: bool = b.body.shape == "beam"
-		var r := BEAM_LIGHT if beam else maxf(b.body.size * (1.3 if b.body.shape == "zone" else 3.5), SPELL_LIGHT)
-		for p in (b.lit if beam and b.lit else [b.global_position]):
-			if at.size() < LIGHTS:
-				at.append(Vector4(p.x, p.y, r, b.modulate.a))
-				colors.append(Vector3.ZERO if beam else Vector3(b.color.r, b.color.g, b.color.b) * 0.6)
-	for d in get_tree().get_nodes_in_group("pickups"):  # scrolls and grimoires light the ground, breathing
-		var gl = d.GROUND_LIGHT.get(d.kind)
-		if gl and at.size() < LIGHTS:
-			var breath := 0.85 + 0.15 * sin(clock * 2.5 + d.get_instance_id() % 628 * 0.01)
-			at.append(Vector4(d.global_position.x, d.global_position.y, gl[0] * breath, 0.9))
-			colors.append(Vector3(gl[1].r, gl[1].g, gl[1].b) * breath)
-	night.material.set_shader_parameter("flashing", at.size())
-	at.resize(LIGHTS)
-	colors.resize(LIGHTS)
-	night.material.set_shader_parameter("flash_at", at)
-	night.material.set_shader_parameter("flash_color", colors)
 
 
-## A burst of light on the ground at `at` (an explosion, a level-up), over the
-## night: growing to radius, fading out over time s of game time; color is the
-## light it adds at its heart (darker, dimmer).
+## A burst of light at `at` (an explosion, a level-up): growing to radius,
+## fading out over time s; color is its light.
 static func flash(at: Vector2, radius: float, time: float, color := Color(1.0, 0.7, 0.3)) -> void:
-	flashes.append([at, radius, color, clock, time])
 	View.flash(at, radius, time, color)
-
-
-## Whether something above covers a mage at pos: its middle or its edge.
-func under(pos: Vector2) -> bool:
-	for k in 9:
-		var p := pos + (Vector2.from_angle(TAU * k / 8.0) * BODY if k else Vector2.ZERO)
-		var px := Vector2i(p / SCALE)
-		if Rect2i(Vector2i.ZERO, above_img.get_size()).has_point(px) and above_img.get_pixelv(px).a > 0.3:
-			return true
-	return false
-
-
-func _draw() -> void:
-	draw_texture_rect(ground, RECT, false)
 
 
 ## What a mage at each of mages sees (the camera follows it, stopped at the

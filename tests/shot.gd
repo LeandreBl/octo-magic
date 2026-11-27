@@ -16,6 +16,7 @@ extends SceneTree
 ## shots=1 every=10             several shots, out_1.png ... every n frames
 ## level=1 lead=20               a level-up halo `lead` frames before the shot
 ## kill=1                       the enemies die just before the shot
+## at=x,y                      the mage stands there (world px; default the start)
 
 
 func _initialize() -> void:
@@ -31,6 +32,8 @@ func _initialize() -> void:
 	main.start_run()
 	await process_frame
 	var p: Node2D = main.local_player()
+	if o.has("at"):
+		p.position = Vector2(float(o.at.get_slice(",", 0)), float(o.at.get_slice(",", 1)))
 	if o.has("spell"):
 		for b in root.get_node("Profile").base_spells:
 			if b.id == o.spell:
