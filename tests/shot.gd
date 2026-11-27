@@ -24,6 +24,7 @@ extends SceneTree
 ## staff=staff_ember            the staff in hand (Profile.ITEMS id)
 ## hat=c62828                   the mage's dye (look.hat): its skin's color
 ## grimoire=hero|spell          a grimoire opens: the level-up cards
+## stage=0.8                    the staged moment (a boss coming in) held that many s (real time) in
 
 
 const RunState := preload("res://game/run.gd")
@@ -90,6 +91,10 @@ func _initialize() -> void:
 	if o.get("fire") == "1":
 		p.held = {"primary": true}
 	Engine.time_scale = float(o.get("slow", "1"))
+	if o.has("stage"):  # the staged moment's real-time tweens (Staging, View.turn_to) held at `stage` s (a frame here takes seconds)
+		for t in get_processed_tweens():
+			t.custom_step(float(o.stage))
+			t.pause()
 	if o.has("grimoire"):
 		var run := root.get_node("Run")
 		run.pending.append(o.grimoire)

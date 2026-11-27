@@ -270,6 +270,7 @@ func _wave_started(w: int) -> void:
 	Run.wave = w
 	Run.changed.emit()
 	Sfx.play("boss" if Run.wave_plan(w).any(Run.is_boss) else "wave")
+	Staging.wave(Run.wave_type(w), self)
 
 
 ## An enemy's summon: `kind` at `pos`, at the current wave's stats, but

@@ -6,6 +6,7 @@ extends Node2D
 ## shockwave, a ring of blasts, its body burnt away, a white flash and a hard
 ## shake (View.quake).
 
+const RunState := preload("res://game/run.gd")
 const AGONY := 1.4  # s of staggering before the big blast
 const BLASTS := 10  # popping over its body during the agony
 const RING := 8  # blasts thrown around it by the big one
@@ -43,6 +44,7 @@ func _ready() -> void:
 	body.position = View.at(position, body.spec.get("float", 0.0))
 	body.rotation.y = View.yaw(angle) + PI
 	body.play("death", AGONY * 1.2)
+	Staging.fall(RunState.ENEMIES.get(look, {}).get("name", ""), position, get_parent(), AGONY)
 
 
 func _process(delta: float) -> void:
@@ -59,6 +61,7 @@ func _process(delta: float) -> void:
 		Sfx.play("boom")
 		Sfx.play("boss_die")
 		View.quake(SHAKE)
+		Staging.slow(0.2, 0.5, 1.2)  # the blast hangs in the air
 		var r := radius * View.PX
 		MonsterFx.explosion(get_parent(), View.at(position, r), r * 2.0)
 		MonsterFx.burst(get_parent(), View.at(position, r * 0.5), 30, 1.2, r * 0.6, r * 5.0,

@@ -48,6 +48,9 @@ var moon := DirectionalLight3D.new()
 var env := WorldEnvironment.new()
 var focus := Vector3.ZERO  # where the camera looks: its mage, eased
 var shake := 0.0  # m of camera shake left, decaying (View.quake)
+var stage := Vector2.ZERO  # world px the camera turns to for a moment (View.turn_to)
+var stage_w := 0.0  # 0 .. 1: how far it has turned there
+var _stage: Tween
 var _focused := false
 var _castle := 0.0  # 0 .. 1: how far the camera has drawn back toward the castle
 var _flashes := 0  # View.flash lights alive
@@ -128,7 +131,8 @@ func _process(delta: float) -> void:
 	var back := Vector3(0.0, sin(deg_to_rad(PITCH)), cos(deg_to_rad(PITCH))) * DISTANCE * (1.0 + CASTLE_BACK * _castle)
 	shake = move_toward(shake, 0.0, delta * 1.5)
 	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * shake
-	camera.position = focus + back + jolt
+	var look := focus.lerp(at(_held(stage)), stage_w) if stage_w > 0.0 else focus
+	camera.position = look + back + jolt
 
 
 ## Where the camera looks for a mage at m: moved back toward the middle so
@@ -214,6 +218,20 @@ func seen(mage: Vector2, size: Vector2) -> Rect2:
 		var t := -o.y / d.y if d.y < -1e-4 else 1e3
 		box = box.expand(flat(o + d * t))
 	return box
+
+
+## The camera turns to world pixel `px` over `look` s, stays `hold` s, then
+## back to its mage; in real time (the moment is often slowed, Staging.slow).
+static func turn_to(px: Vector2, look: float, hold: float) -> void:
+	if not world:
+		return
+	if world._stage:
+		world._stage.kill()
+	world.stage = px
+	world._stage = world.create_tween().set_ignore_time_scale()
+	world._stage.tween_property(world, "stage_w", 1.0, look).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	world._stage.tween_interval(hold)
+	world._stage.tween_property(world, "stage_w", 0.0, look).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 ## The camera shakes: strength in meters (a boss's death, a big blast).

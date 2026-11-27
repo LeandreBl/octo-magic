@@ -700,6 +700,7 @@ func _test_play() -> void:
 	archer.predicts = false
 	player.velocity = Vector2.ZERO
 	var lich: Enemy = get_nodes_in_group("enemies").filter(func(e): return e.kind == "boss")[0]
+	check(lich.body.rise == Staging.RISE, "a boss climbs out slowly, on stage")
 	check(lich.walk_speed(far) > player.stats.speed and lich.walk_speed(Vector2(100, 0)) == lich.speed, "a boss outruns the mage until in cast range")
 	for i in 90:  # the delayed parts: missile volleys, bites, imps hatching (the mage kept standing)
 		player.hp = player.stats.hp

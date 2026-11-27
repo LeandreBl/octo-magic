@@ -88,6 +88,7 @@ static var _libs := {}  # rig -> AnimationLibrary
 var look := "skeleton"
 var spec := {}
 var radius := 12.0
+var rise := RISE  # s it takes to climb out of the ground (a boss: Staging.RISE)
 var body: Node3D  # the duplicated template: Rig/Skeleton3D, the mesh, AnimationPlayer
 var anim: AnimationPlayer
 var mesh: MeshInstance3D
@@ -186,8 +187,8 @@ func follow(e: Node2D, delta: float) -> void:
 	var lift: float = spec.get("float", 0.0)
 	position = View.at(e.position, lift + (sin(age * 3.0) * 0.1 if lift > 0.0 else 0.0))
 	rotation.y = View.yaw(e._angle) + PI  # the models face +z
-	if age < RISE:  # climbs out of the ground
-		position.y -= (1.0 - ease(age / RISE, 0.4)) * height()
+	if age < rise:  # climbs out of the ground
+		position.y -= (1.0 - ease(age / rise, 0.4)) * height()
 	var rate := 1.0  # of its animation: frozen and stunned ones stop, slowed ones drag
 	if e.statuses.has("freeze") or e.statuses.has("stun"):
 		rate = 0.0

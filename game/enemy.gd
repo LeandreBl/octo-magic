@@ -81,6 +81,7 @@ func _ready() -> void:
 	add_child(body)
 	if data.get("boss", false):
 		_voice_in = 0.5  # it roars as it comes
+		Staging.boss(self)
 
 
 func _process(delta: float) -> void:

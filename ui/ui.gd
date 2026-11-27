@@ -947,6 +947,7 @@ func _arm_cards() -> void:
 ## Solo level-up: time almost stops while the halo blooms, then eases back to
 ## normal once the last upgrade is picked. Coop keeps the shared clock.
 func _slow_time(name: String) -> void:
+	Staging.release()
 	if _time_tween:
 		_time_tween.kill()
 	if name not in ["", "levelup"] or (name == "" and not _halo.visible):
