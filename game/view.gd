@@ -67,7 +67,7 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	moon.light_color = MOON
-	moon.light_energy = 0.42
+	moon.light_energy = 0.22  # dark: the lamps and the spells are what lights the way
 	moon.rotation = Vector3(deg_to_rad(-55.0), deg_to_rad(-30.0), 0.0)
 	moon.shadow_enabled = true
 	moon.directional_shadow_max_distance = 60.0
@@ -77,7 +77,7 @@ func _ready() -> void:
 	e.background_color = SKY
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = AMBIENT
-	e.ambient_light_energy = 0.35
+	e.ambient_light_energy = 0.14
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_exposure = 1.1
 	e.glow_enabled = true  # emissive spells, lamps and eyes bloom

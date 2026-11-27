@@ -15,8 +15,8 @@ const M := Arena.SCALE * View.PX  # meters per pixel of the map's pictures
 const OUT := 40.0  # m of ground and woods around the arena, as far as the camera sees
 const CHUNK := 6.0  # m: the ground's tiles, so each one is lit by the few lamps near it (8 lights an object at most)
 const LAMP_COLOR := Color(1.0, 0.6, 0.28)
-const LAMP_RANGE := 9.0  # m
-const LAMP_ENERGY := 6.0
+const LAMP_RANGE := 9.5  # m: an island of light, the dark between lamps
+const LAMP_ENERGY := 7.0
 const WALL_HEIGHT := 2.4  # m
 const SEE_RADIUS := 2.4  # m around the mage, at its distance, where what is in front turns see-through
 const MIST := Color(0.42, 0.5, 0.68)
@@ -80,9 +80,9 @@ func _process(_delta: float) -> void:
 		if i >= _mage_lights.size():
 			var l := OmniLight3D.new()
 			l.light_color = MAGE_LIGHT
-			l.omni_range = 6.0
+			l.omni_range = 4.5  # its own feet only: the lamps and spells light the rest
 			l.omni_attenuation = 1.4
-			l.light_energy = 1.1
+			l.light_energy = 0.7
 			add_child(l)
 			_mage_lights.append(l)
 		_mage_lights[i].visible = i < mages.size()

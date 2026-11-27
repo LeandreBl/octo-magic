@@ -158,7 +158,7 @@ func _bolt() -> void:
 			{"vel": Vector2(0.0, 0.25), "scale": Vector2(size * 2.2, size * 3.2), "radius": size * 0.3})))
 	if body.depth == 0:  # sub-casts come in numbers (radial bursts...): core, tail and trail only
 		_flavour(size * 0.5, 1.0, false)
-	light = _light(self, color, maxf(2.5, size * 14.0) * sqrt(glow), 1.6 * glow)
+	light = _light(self, color, maxf(3.5, size * 16.0) * sqrt(glow), 3.0 * glow)  # a bolt lights its way through the dark
 	if body.depth == 0:  # the cast's flash at the staff
 		SpellVfx.burst(body.get_parent(), View.at(body.origin, H), color, element, 0.6, false)
 
