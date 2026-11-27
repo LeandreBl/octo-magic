@@ -15,6 +15,16 @@ const FOV := 40.0  # vertical, degrees
 ## Meters from the camera to the mage: the ground seen around it spans about
 ## what the 2D camera showed (1280x720 / Player.ZOOM px).
 const DISTANCE := 24.0
+## Near the castle (the top of the arena, around its gate) the camera draws
+## back and looks up at it, so its towers and keep show: fully within
+## CASTLE_NEAR px of the top edge (its stairs), fading out over CASTLE_FADE px
+## more, CASTLE_HALF px either side of the middle; at most
+## CASTLE_BACK times farther, its aim CASTLE_LIFT m up the map; eased.
+const CASTLE_NEAR := 450.0
+const CASTLE_FADE := 450.0
+const CASTLE_HALF := 650.0
+const CASTLE_BACK := 0.55
+const CASTLE_LIFT := 6.0
 const FOLLOW := 10.0  # how fast the camera catches up with its mage, per second
 const MOON := Color(0.6, 0.66, 0.85)
 const AMBIENT := Color(0.24, 0.27, 0.38)
@@ -31,6 +41,7 @@ var env := WorldEnvironment.new()
 var focus := Vector3.ZERO  # where the camera looks: its mage, eased
 var shake := 0.0  # m of camera shake left, decaying (View.quake)
 var _focused := false
+var _castle := 0.0  # 0 .. 1: how far the camera has drawn back toward the castle
 var _flashes := 0  # View.flash lights alive
 
 
@@ -96,10 +107,14 @@ func _process(delta: float) -> void:
 	var main := get_parent()
 	var p: Node2D = main.local_player() if main and main.has_method("local_player") else null
 	if p:
-		var to := at(_held(p.global_position))
+		var m: Vector2 = p.global_position
+		var near := clampf(1.0 - (m.y - Arena.RECT.position.y - CASTLE_NEAR) / CASTLE_FADE, 0.0, 1.0) \
+			* clampf((CASTLE_HALF - absf(m.x - Arena.RECT.get_center().x)) / 200.0, 0.0, 1.0)
+		_castle = move_toward(_castle, smoothstep(0.0, 1.0, near), delta * 0.8)
+		var to := at(_held(m)) - Vector3(0.0, 0.0, CASTLE_LIFT * _castle)
 		focus = to if not _focused else focus.lerp(to, minf(1.0, FOLLOW * delta))
 		_focused = true
-	var back := Vector3(0.0, sin(deg_to_rad(PITCH)), cos(deg_to_rad(PITCH))) * DISTANCE
+	var back := Vector3(0.0, sin(deg_to_rad(PITCH)), cos(deg_to_rad(PITCH))) * DISTANCE * (1.0 + CASTLE_BACK * _castle)
 	shake = move_toward(shake, 0.0, delta * 1.5)
 	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * shake
 	camera.position = focus + back + jolt
