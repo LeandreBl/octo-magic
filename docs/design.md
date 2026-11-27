@@ -25,7 +25,7 @@
 
 ## Personnage
 - Le joueur est un **mage-poulpe** (la mascotte de l'icône), plus le boss (tâche #137) : en 3D construit en code (tâche #521, `game/mage3d.gd`) : peau mouillée teinte de sa couleur (`look.hat`), yeux, chapeau de sorcier, bâton tenu par un tentacule dont le cristal éclaire le sol, s'abat vers la visée à chaque sort et pulse tant qu'un rayon ou un cône tourne ; effets (bouclier, statuts, Meditatio, montée de niveau, chute) ; le même rendu en direct sert de portrait dans les menus (`UITheme.octo`). Ses 8 tentacules sont animés sous le corps par de la physique (tâche #172, `game/tentacle.gd`) : bras musculaire plutôt que corde (tâche #225) : chaîne Verlet ancrée au corps qui garde sa longueur et résiste à la flexion (chaque articulation tirée vers une courbe cible, le bout plus enroulé que la base) ; lentement il rampe : la pointe tient le sol comme une ventouse, et quand le corps s'en éloigne elle lâche, se replie en se levant et se déroule sur un appui plus loin (deux groupes alternés, la flexion court de la base au bout)  ; en mouvement les bras font avancer le corps (tâche #430, au lieu de bras tous balayés à l'opposé du déplacement) : ceux de l'avant vont chercher vers l'avant de leur côté, s'agrippent, balaient vers l'arrière pendant que le corps passe, puis lâchent et repartent en avant ; ceux de l'arrière poussent, le même geste dans l'autre sens : repliés sur le côté, ils s'agrippent et s'étirent vers l'arrière ; deux groupes décalés, l'appui glissant un peu pour un rythme plus lent ; à l'arrêt ils se tordent lentement, chacun à son rythme, et de temps en temps l'un se déplace ; chaque point est un corps qui se cogne aux murs de l'arène (rebond amorti) et est repoussé hors des ennemis proches (cercles), la pointe ne se pose jamais dedans (tâche #177) ; en 3D, un tube posé par le shader le long de la chaîne, levé quand il fait un pas. Purement visuels : la hitbox reste le corps, chaque pair les simule localement.
-- **Tous les sprites sont faits avec PixelLab** (personnages, ennemis, animations, icônes), pas dessinés en code. Pas de classes : chaque joueur personnalise son mage (apparence + équipement).
+- ~~Tous les sprites sont faits avec PixelLab~~ (tâche #521 : le monde est en 3D). Pas de classes : chaque joueur personnalise son mage (apparence + équipement).
 - Statistiques du mage en données (`game/stats.gd`, tâche #79) : PV, régénération de PV et de mana, mana, consommation de mana, vitesse, recharge, rayon de ramassage, armure, critique, dégâts, or, XP. Équipement, bonus permanents, perks et skills des grimoires sont tous des bonus : base + bonus additifs, puis multiplicatifs (`"stat%"`, cumulés), puis bornes ; l'hôte les borne encore en coop. Critique : par lancer, ×2 dégâts.
 - Sorts de base élémentaires (feu, glace, foudre, poison, arcane…), assets faits maison.
 
@@ -55,11 +55,10 @@
 - **Classement** : local pour l'instant. En ligne plus tard : le serveur signera chaque sort, un score ne sera accepté qu'avec des sorts signés.
 
 ## Direction artistique
-- Pixel art, univers heroic fantasy, sprites petits et peu détaillés.
-- Jeu en **haute résolution** : tout est en pixel art (personnages, ennemis, sorts, décor plus grand), agrandi d'un facteur entier sans lissage (filtre « nearest », pas de flou).
-- Sorts et effets aussi en pixel art, à la même taille de pixel que les sprites : effets procéduraux calés sur la grille de pixels (couche rendue en basse résolution puis agrandie sans lissage) ; l'interface et le texte restent en haute résolution.
-- Piste : la forge peut aussi générer un petit sprite pixel art par sort (projectile, icône).
-- Assets générés par IA (outils spécialisés pixel art) puis nettoyés à la main (grille, palette commune).
+- **3D vue de dessus** (tâche #521), plus de pixel art : la caméra suit le mage, inclinée ; nuit, brume, bloom, lumières réelles (lampadaires, sorts, cristal du bâton). Voir `docs/3d.md`.
+- Le jeu se joue en 2D (positions, collisions, réseau, tests en pixels) et se voit en 3D : chaque nœud du monde porte son rendu en `Node3D` (`View.at`).
+- Modèles CC0 (KayKit, Kenney) ou construits en code (le mage-poulpe, l'Œil de la peste) ; sorts et effets en particules et shaders, générés depuis les données du sort.
+- Interface : boîtes arrondies à ombre douce ; icônes HD rendues depuis la 3D (`tools/render_icons.gd`).
 
 ## Multijoueur
 - **Coopération** : les joueurs affrontent les vagues ensemble (8 max, hôte compris).

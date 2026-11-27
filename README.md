@@ -65,7 +65,7 @@ and the spells are words you write on scrolls, forged by an AI.
   recolored by kind, with auras, statuses and attacks as real VFX.
 
 ### The mage
-- An octopus seen from above (PixelLab sprites), with 8 physics tentacles that
+- An octopus seen in 3D from above (built in code, `game/mage3d.gd`), with 8 physics tentacles that
   drive it along (the front ones reach and pull, the rear ones push), and bump into walls and monsters
   (`game/tentacle.gd`, visual only).
 - Stats as data (`game/stats.gd`): HP, HP and mana regen, mana, mana cost,
@@ -135,7 +135,7 @@ and the spells are words you write on scrolls, forged by an AI.
 - `ui/`: every screen (entry `ui/ui.gd`), HUD, shop, forge, options
   (`user://settings.cfg`), theme.
 - `server/`: the spell forge (Python). `backend/`: the NestJS server. `web/`:
-  the website. `tools/`: PixelLab art generators and the map editor.
+  the website. `tools/`: the icon renderer, the map editor and asset tools.
 - Design decisions: `docs/design.md`.
 
 ## Run
