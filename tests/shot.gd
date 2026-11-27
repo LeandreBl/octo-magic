@@ -22,6 +22,7 @@ extends SceneTree
 ## estatus=freeze               the enemies take that status (freeze, stun, burn, poison, slow)
 ## slow=0.25                    game time that much slower (the software renderer drops frames)
 ## staff=staff_ember            the staff in hand (Profile.ITEMS id)
+## hat=c62828                   the mage's dye (look.hat): its skin's color
 ## grimoire=hero|spell          a grimoire opens: the level-up cards
 
 
@@ -43,6 +44,8 @@ func _initialize() -> void:
 	var p: Node2D = main.local_player()
 	if o.has("staff"):
 		p.mage.set_staff(o.staff)
+	if o.has("hat"):
+		p.mage.set_dye(Color(o.hat))
 	if o.has("at"):
 		p.position = Vector2(float(o.at.get_slice(",", 0)), float(o.at.get_slice(",", 1)))
 	if o.has("spell"):

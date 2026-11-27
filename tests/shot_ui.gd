@@ -3,6 +3,7 @@ extends SceneTree
 ## multiplayer...): needs a display, `xvfb-shot` in front on a machine without one.
 ##   godot --audio-driver Dummy --path . --script tests/shot_ui.gd -- out.png screen=shop [frames=60]
 ## (screen=title: as if logged in with a character, not the account form.)
+## tab=Look: the shop's tab; hat=c62828: the mage's dye (look.hat).
 
 
 func _initialize() -> void:
@@ -18,7 +19,15 @@ func _initialize() -> void:
 		var online := root.get_node("Online")
 		online.set("_refresh", "shot")
 		online.set("character", "shot")
+	if o.has("hat"):
+		root.get_node("Profile").look.hat = "#" + o.hat
+		root.get_node("Profile").changed.emit()  # the portraits repaint (not set_look: no save)
 	main.get_node("UI").show_screen(o.screen)
+	if o.has("tab"):
+		for n in root.find_children("*", "", true, false):
+			if n.get_script() and n.get_script().resource_path == "res://ui/shop.gd":
+				n._tab = o.tab
+				n._rebuild()
 	for i in int(o.frames):
 		await process_frame
 	root.get_texture().get_image().save_png(args[0])

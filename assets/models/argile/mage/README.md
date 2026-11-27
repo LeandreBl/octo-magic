@@ -8,4 +8,5 @@ Textures shrunk by `tools/shrink_glb.py --size 1024`.
 The model has no tentacles: game/mage3d.gd lays them along their physics
 (game/tentacle.gd), paints them to match (game/octo.gdshader), splits the
 model at the hat's brim so the hat can fall, and puts glowing eyeballs in
-its sockets.
+its sockets; the dye (look.hat) only turns its skin, never its clothes
+(Mage3D.skin_mask tells them apart by shape: their paint is the same violet).

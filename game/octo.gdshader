@@ -5,11 +5,14 @@ render_mode world_vertex_coords, cull_back;
 // its Verlet chain (`pts`, world meters, base to tip) here, so the script sends
 // 6 points a frame instead of a mesh; the tube is painted to match the body
 // (its skin color, lighter spots, pale suckers underneath).
-// The player's dye (look.hat) turns the violet of the paint (skin, hat, robe)
-// to its hue; the gold, the amber eyes and the cyan gem keep theirs.
+// The player's dye (look.hat) turns the violet of the skin's paint to its hue
+// (the body's vertex color says where the skin is: red 1); the hat and the
+// robe take `cloth` the same way, whatever the dye; the gold, the amber eyes
+// and the cyan gem keep theirs.
 
 uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform vec4 dye : source_color = vec4(0.23, 0.16, 0.6, 1.0);
+uniform vec4 cloth : source_color = vec4(0.23, 0.16, 0.6, 1.0);  // the hat's and the robe's
 uniform float base_hue = 0.72;  // the paint's violet: turned to the dye's hue
 uniform vec3 skin_paint : source_color = vec3(0.3, 0.25, 0.7);  // the body's skin as painted, for the arms
 uniform vec4 status = vec4(0.0);  // a status tint (Player.STATUS_FILTERS): rgb its color, a its strength
@@ -25,6 +28,7 @@ uniform float r1 = 0.012;  // m: at the tip
 varying float under;  // 1 on a tentacle's underside: lighter, with suckers
 varying float along;  // 0 at a tentacle's base, 1 at its tip
 varying vec3 wpos;
+varying float skin;  // 1 the octopus's skin (dyed), 0 its clothes
 
 vec3 cat(vec3 a, vec3 b, vec3 c, vec3 d, float t) {
 	return 0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t + (3.0 * b - a - 3.0 * c + d) * t * t * t);
@@ -49,9 +53,9 @@ vec3 hsv2rgb(vec3 c) {
 
 // The paint's violets and blues in the dye: hue turned, saturation and value
 // following the dye's (a grey or white dye greys it), never too dark to read.
-vec3 dyed(vec3 c) {
+vec3 dyed(vec3 c, vec3 to) {
 	vec3 h = rgb2hsv(c);
-	vec3 d = rgb2hsv(dye.rgb);
+	vec3 d = rgb2hsv(to);
 	float off = fract(h.x - base_hue + 0.5) - 0.5;  // how far from the violet, signed
 	float m = smoothstep(0.16, 0.1, abs(off)) * smoothstep(0.08, 0.2, h.y);
 	vec3 o = vec3(fract(d.x + off * 0.3),  // skin and robe kept apart, a little
@@ -66,6 +70,7 @@ float hash(vec2 p) {
 void vertex() {
 	under = 0.0;
 	along = 0.0;
+	skin = arm ? 1.0 : COLOR.r;
 	if (arm) {
 		float u = UV.y;
 		float f = u * 5.0;
@@ -110,10 +115,10 @@ void fragment() {
 		belly = mix(belly, vec3(1.0, 0.88, 0.9), rim_cup * 0.6);
 		c = mix(c, belly * (1.0 - 0.45 * cup), under);
 		c *= 1.0 - 0.25 * smoothstep(0.6, 1.0, along);  // the tip darker, as painted ends
-		c = dyed(c);
+		c = dyed(c, dye.rgb);
 	} else {
 		c = texture(tex, UV).rgb;
-		c = dyed(c);
+		c = mix(dyed(c, cloth.rgb), dyed(c, dye.rgb), skin);
 	}
 	float v = max(max(c.r, c.g), c.b);
 	c = mix(c, status.rgb * (0.35 + 0.9 * v), status.a);

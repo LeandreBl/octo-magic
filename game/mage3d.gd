@@ -22,6 +22,11 @@ const LEAN_BACK := 0.2  # rad: the body leans back, its face turned up
 const FACE_TURN := 0.7  # rad: at most, the body (not the arms) turned from its heading toward the camera: its face shows
 const TILT := 0.35  # rad: and away from the camera (world -z), whatever its heading: seen more from the side than from the top
 const HAT_Y := 1.0  # m: above it, a triangle is the hat's
+const SKIN_LOW := 0.62  # m: under it, the robe
+const COLLAR_Y := 0.72  # m: and under it, the collar, but in its opening: the snout
+const SKIN_HIGH := 1.13  # m: over it, the hat
+const HEAD_C := Vector3(0, 0.9, 0)  # m: the head's center, about
+const CLOTH := Color("#3a2a99")  # the hat's and the robe's dye: a deep violet, whatever the skin's
 const BASE_HUE := 0.72  # the paint's violet, turned to the dye's hue
 const SKIN_PAINT := Color("#34307c")  # the body's skin as painted: the arms' color
 const EYE_AT := Vector3(0.17, 0.83, -0.36)  # m: the right eye's socket in the model (glowing eyeballs: they blink)
@@ -326,6 +331,7 @@ func _build_body() -> void:
 		_parts = _split(ArgileModel.mesh(BODY_MODEL, BODY_SIZE), HAT_Y)
 	skin.set_shader_parameter("tex", (_parts[0].surface_get_material(0) as StandardMaterial3D).albedo_texture)
 	_set_skin("base_hue", BASE_HUE)
+	_set_skin("cloth", CLOTH)
 	_set_skin("skin_paint", SKIN_PAINT)
 	body.add_child(_mesh(_parts[0], skin, Vector3.ZERO))
 	if not _eye_mat:
@@ -566,30 +572,87 @@ static func _sphere(r: float, half_h: float) -> SphereMesh:
 
 
 ## `m` cut in two at the height `y`: [the triangles under it, those over it],
-## turned to face -z (the forge's models face +z).
+## turned to face -z (the forge's models face +z). Each vertex's color says
+## whose paint it is (skin_mask): red 1 the octopus's skin, 0 its clothes.
 static func _split(m: Mesh, y: float) -> Array:
 	var arrays := m.surface_get_arrays(0)
+	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var flip := PackedVector3Array()
+	for p in v:
+		flip.append(Vector3(-p.x, p.y, -p.z))
+	var mask := skin_mask(flip, idx)
 	var out := []
 	for over in [false, true]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var n: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		for t in range(0, idx.size(), 3):
 			if (v[idx[t]].y + v[idx[t + 1]].y + v[idx[t + 2]].y > 3.0 * y) != over:
 				continue
 			for k in 3:
 				var i: int = idx[t + k]
+				st.set_color(Color(mask[t / 3], 0, 0))
 				st.set_normal(Vector3(-n[i].x, n[i].y, -n[i].z))
 				st.set_uv(uv[i])
-				st.add_vertex(Vector3(-v[i].x, v[i].y, -v[i].z))
+				st.add_vertex(flip[i])
 		st.index()
 		var part := st.commit()
 		part.surface_set_material(0, m.surface_get_material(0))
 		out.append(part)
 	return out
+
+
+## Which of the body's triangles (`v` facing -z, m) are the octopus's skin (1)
+## and which its clothes (0): its paint does not tell them apart (both violet),
+## the shape does. The skin is the head under the brim, seen from the front:
+## its normals point away from the head's center (the brim's, a sheet over
+## it, do not), the robe and collar are under SKIN_LOW, the hat over
+## SKIN_HIGH and the crown's foot narrower than the forehead; the head's back
+## is under the brim, never seen. Then each triangle takes its
+## neighbors' clear majority, so no stray speck of the wrong paint stays.
+static func skin_mask(v: PackedVector3Array, idx: PackedInt32Array) -> PackedFloat32Array:
+	var tris := idx.size() / 3
+	var mask := PackedFloat32Array()
+	mask.resize(tris)
+	for t in tris:
+		var a := v[idx[3 * t]]
+		var b := v[idx[3 * t + 1]]
+		var c := v[idx[3 * t + 2]]
+		var p := (a + b + c) / 3.0
+		var r := Vector2(p.x, p.z).length()
+		var out := (c - a).cross(b - a).normalized().dot((p - HEAD_C).normalized())  # 1: facing away from the head's center
+		var skin := p.y > SKIN_LOW and p.y < SKIN_HIGH and p.z < 0.1 and r < 0.48 and not (p.y > 1.0 and r < 0.42 and p.z > -0.3) \
+			and (p.y > COLLAR_Y or absf(p.x) < 0.15) \
+			and (out > 0.82 or (p.z < -0.1 and p.y < 1.02))  # the eye sockets and the snout: facing forward
+		mask[t] = 1.0 if skin else 0.0
+	# Neighbors: the triangles sharing a vertex (welded by position: UV seams split them).
+	var weld := {}
+	var near := []  # per welded vertex, its triangles
+	var ids := PackedInt32Array()
+	ids.resize(idx.size())
+	for k in idx.size():
+		var key := v[idx[k]].snapped(Vector3.ONE * 1e-4)
+		if not weld.has(key):
+			weld[key] = near.size()
+			near.append([])
+		ids[k] = weld[key]
+		near[ids[k]].append(k / 3)
+	for pass_i in 2:
+		var next := mask.duplicate()
+		for t in tris:
+			var sum := 0.0
+			var cnt := 0
+			for k in 3:
+				for o in near[ids[3 * t + k]]:
+					sum += mask[o]
+					cnt += 1
+			var f := sum / cnt
+			if f > 0.7 or f < 0.3:  # a clear majority: a border stays where it is
+				next[t] = roundf(f)
+		mask = next
+	return mask
 
 
 func _mesh(m: Mesh, mat: Material, at: Vector3) -> MeshInstance3D:

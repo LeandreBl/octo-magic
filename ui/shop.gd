@@ -186,7 +186,7 @@ func _rebuild() -> void:
 			for id in Profile.AUGMENT_CATS[_cat]:
 				_augment_card(grid, id)
 		"Look":
-			_content.add_child(UITheme.label("Hat", "Subheader"))
+			_content.add_child(UITheme.label("Skin", "Subheader"))
 			var row := HFlowContainer.new()
 			row.add_theme_constant_override("h_separation", 12)
 			row.add_theme_constant_override("v_separation", 12)
