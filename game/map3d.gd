@@ -65,6 +65,7 @@ static func at(p: Array, h := 0.0) -> Vector3:
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS  # lamps and the mage's light behind the title menu (the world paused)
 	for e in _props:
 		call("_" + e.kind, e)
 	_wall()
@@ -83,7 +84,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	var t := Arena.clock
+	var t := Time.get_ticks_msec() / 1000.0  # real time: they flicker behind the menus too
 	for i in lamps.size():  # a candle's flicker: two beats, and now and then a dip
 		var l := lamps[i]
 		var dip := 0.75 if sin(t * 1.7 + i * 2.3) > 0.97 else 1.0
@@ -107,7 +108,7 @@ func _process(_delta: float) -> void:
 		_mage_lights[i].visible = i < mages.size()
 		if i < mages.size():
 			_mage_lights[i].position = View.at(mages[i].global_position, 2.6)
-	reticle.visible = p != null and not Settings.pad and View.world != null
+	reticle.visible = p != null and Run.active and not get_tree().paused and not Settings.pad and View.world != null
 	if reticle.visible:
 		reticle.position = View.at(View.world.ground(), 0.04)
 		reticle.rotation.y = t * 1.5

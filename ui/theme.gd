@@ -3,7 +3,7 @@ extends RefCounted
 ## boxes with a thin rim and soft shadows; deep ink-blue panels with a blue
 ## rim, slate-blue buttons, gold accent.
 ## Type variations:
-## - Label: "Title" (game name), "Header" (screen title, manuscript font),
+## - Label: "Header" (screen title, manuscript font),
 ##   "Subheader" (section title), "Caption" (small dim text), "Big" (numbers).
 ## - PanelContainer: "Plate" (HUD), "Tile" (stat box), "Well" (sunken box),
 ##   "Parchment" (the forge's parchment), "Badge" (small light tag).
@@ -76,7 +76,6 @@ static func make() -> Theme:
 	t.set_color("font_shadow_color", "Label", SHADOW)
 	t.set_constant("shadow_offset_x", "Label", 2)
 	t.set_constant("shadow_offset_y", "Label", 2)
-	_label(t, "Title", PARCHMENT, 84, GOLD, 5)
 	_label(t, "Header", PARCHMENT, 46, GOLD, 4)
 	_label(t, "Subheader", BODY_BOLD, 28, GOLD, 3)
 	_label(t, "Big", BODY_BOLD, 40, TEXT, 3)

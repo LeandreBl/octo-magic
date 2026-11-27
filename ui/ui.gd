@@ -122,12 +122,12 @@ func _ready() -> void:
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_toasts)
 	main.toast.connect(toast)
-	main.run_started.connect(_fade_in)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	_logged_in = Online.logged_in()  # a session restored at launch: its last character
 	show_screen("title")
 	Online.changed.connect(_on_session_changed)
+	_prepare()
 
 
 ## Just logged in: the characters screen. Otherwise the title menu, or what
@@ -183,7 +183,7 @@ func show_screen(name: String) -> void:
 		_tutorial.visible = name == ""
 	_toasts.visible = name not in ["", "levelup"]  # in the menus only
 	_dim.visible = name not in ["", "title", "shop", "forge", "end"]
-	_dim.color.a = 0.82 if Run.active else 1.0  # out of a run, only the idle mage would show: hide it
+	_dim.color.a = 0.82 if Run.active else 0.7  # out of a run, the title's graveyard shows through
 	if name == "levelup":
 		_dim.color.a = 0.45  # the slowed world shows through
 	get_tree().paused = not Run.active or (name not in ["", "levelup"] and main.solo())
@@ -213,33 +213,34 @@ func _focus_screen() -> void:
 		get_viewport().gui_get_focus_owner().release_focus()
 
 
-const RUN_FADE := 1.5  # seconds the screen takes to clear from black when a run starts
-
-
-## A run starts on a black screen that slowly clears to show the map.
-func _fade_in() -> void:
-	var black := ColorRect.new()
-	black.color = Color.BLACK
-	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	black.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(black)  # last child of the layer: above every screen
-	var tw := black.create_tween().set_ignore_time_scale()
-	tw.tween_property(black, "modulate:a", 0.0, RUN_FADE)
-	tw.tween_callback(black.queue_free)
-
-
 ## Screen transition: a fade, and the panel pops in (a slight overshoot).
 func _appear(screen: Control) -> void:
 	if screen == hud:
 		return
 	var tw := screen.create_tween().set_parallel().set_ignore_time_scale()  # level-up slow motion
 	screen.modulate.a = 0.0
-	tw.tween_property(screen, "modulate:a", 1.0, LEVEL_UP_FADE if screen == screens.get("levelup") else 0.12)
+	tw.tween_property(screen, "modulate:a", 1.0, LEVEL_UP_FADE if screen == screens.get("levelup") else TITLE_FADE if screen == screens.title else 0.12)
 	var panel: Control = screen.get_child(0) if screen is CenterContainer and screen.get_child_count() else null
 	if panel:
 		panel.pivot_offset = panel.size / 2
 		panel.scale = Vector2(0.9, 0.9)
 		tw.tween_property(panel, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+const TITLE_FADE := 0.4  # s the title menu takes to fade in or out over the graveyard
+
+
+## The title's name and spell kept on the 3D mage (View's title camera), in
+## the scaled UI's units.
+func _process(_delta: float) -> void:
+	var p: Node2D = main.local_player()
+	if current != "title" or not p or not View.world:
+		return
+	var cam := View.world.camera
+	var head := cam.unproject_position(View.at(p.global_position, 2.4)) / root.scale
+	var feet := cam.unproject_position(View.at(p.global_position, -0.3)) / root.scale
+	_title_stage.position = head
+	_title_stage.get_node("Spell").position.y = feet.y - head.y
 
 
 func _update_prompt() -> void:
@@ -379,60 +380,50 @@ var _title_glow: Panel  # a gold aura around the forge button while blank scroll
 var _title_spell: Label
 var _title_name: Label
 var _title_spell_icon: TextureRect
+var _title_stage: Control  # the name and spell, kept on the 3D mage
+var _title_logo: TextureRect
 
 
-## Title menu: name, Play, the spell forge and the menu on the left, the mage
-## on the right, the purse and account top right.
+## Title menu over the living graveyard (View: the mage waiting right, the
+## castle behind): the logo, Play, the spell forge and the menu on the left
+## on a shade that keeps them readable, the character's name and spell around
+## the 3D mage, the purse and account top right.
 func _title() -> Control:
-	var bg := ColorRect.new()
-	bg.color = UITheme.INK
-	# The deep: stepped bands, lighter toward the bottom.
-	var bands := _vbox(0)
-	bands.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	bands.offset_top = -360
-	bands.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg.add_child(bands)
-	for c in ["#0d1628", "#0f1a2f", "#112036", "#13253e", "#152a46"]:
-		var band := ColorRect.new()
-		band.color = Color(c)
-		band.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		band.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bands.add_child(band)
+	var bg := Control.new()
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shade := TextureRect.new()  # dark at the left edge, clear by the middle
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.3, 0.55])
+	g.colors = PackedColorArray([Color(UITheme.INK, 0.9), Color(UITheme.INK, 0.7), Color(UITheme.INK, 0.0)])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.width = 256
+	gt.height = 4
+	shade.texture = gt
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(shade)
 
-	# The mage, right, in rings of light.
-	var stage := Control.new()
-	stage.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	stage.offset_left = -560
-	stage.offset_right = -80
-	stage.offset_top = -240
-	stage.offset_bottom = 300
-	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg.add_child(stage)
-	for ring in [[0, 480, 0.10], [64, 352, 0.16]]:
-		var p := Panel.new()
-		p.add_theme_stylebox_override("panel", UITheme.flat(Color.TRANSPARENT, Color(UITheme.MANA, ring[2]), 8, 0, 0))
-		p.position = Vector2(ring[0], ring[0])
-		p.size = Vector2(ring[1], ring[1])
-		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		stage.add_child(p)
-	# Above the mage: the active character's name.
+	# Around the 3D mage (placed on it every frame, _process): its name above,
+	# the spell it starts the next run with under it.
+	_title_stage = Control.new()
+	_title_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(_title_stage)
 	_title_name = UITheme.label("", "Header")
 	_title_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_name.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # a name, not a string to translate
 	_title_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_title_name.position = Vector2(40, 64)
+	_title_name.position = Vector2(-200, -60)
 	_title_name.size = Vector2(400, 60)
-	stage.add_child(_title_name)
-	var mage := UITheme.octo(288)
-	mage.position = Vector2(96, 130)
-	mage.size = Vector2(288, 288)
-	stage.add_child(mage)
-	# Under the mage: the spell it starts the next run with.
+	_title_stage.add_child(_title_name)
 	var spell_box := CenterContainer.new()
-	spell_box.position = Vector2(0, 430)
+	spell_box.position = Vector2(-240, 0)
 	spell_box.size = Vector2(480, 64)
 	spell_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage.add_child(spell_box)
+	spell_box.name = "Spell"
+	_title_stage.add_child(spell_box)
 	var plate := PanelContainer.new()
 	plate.theme_type_variation = "Plate"
 	spell_box.add_child(plate)
@@ -452,7 +443,14 @@ func _title() -> Control:
 	left.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	left.custom_minimum_size.x = 400
 	m.add_child(left)
-	left.add_child(UITheme.label("Octo Magic", "Title"))
+	_title_logo = TextureRect.new()
+	_title_logo.texture = preload("res://assets/ui/logo.png")
+	_title_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_title_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_title_logo.custom_minimum_size = Vector2(420, 140)
+	_title_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_logo.tooltip_text = "Octo Magic"
+	left.add_child(_title_logo)
 	left.add_child(UITheme.label("Create your spells, combine them, survive the waves.", "", 22, UITheme.TEXT_DIM))
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 24
@@ -1148,21 +1146,26 @@ func _on_run_ended() -> void:
 	show_screen("end")
 
 
+var _launching := false  # preparing the graveyard, or the menu fading out on Play
+
+
 ## The HUD shows on run_started (in coop only the host starts the run).
 ## The first Play starts with the tutorial (Tutorial.due), then the run;
 ## `tutorial`: replayed from the options, back to the menu after it.
+## The menu fades out, then the run starts: the camera glides from the
+## title's view down to the mage's (View.TITLE_BLEND). The map and the
+## monsters' shaders are ready since launch (_prepare).
 func _play(tutorial := false) -> void:
 	if not Online.logged_in() or Online.character.is_empty():
 		show_screen("title")
 		return
-	var loader := _loader()  # the run's start blocks a few seconds on the web (the map, the monsters' shaders)
-	var what: Label = loader.get_node("What")
-	what.text = tr("The graveyard")
-	for i in 2:  # painted before the work starts
-		await get_tree().process_frame
-	var show_what := func(t: String): what.text = t
-	if View.world:
-		View.world.loading.connect(show_what)
+	if _launching:  # still preparing, or a second click while the menu fades
+		return
+	_launching = true
+	var title: Control = screens.title
+	if title.visible:
+		await title.create_tween().set_ignore_time_scale().tween_property(title, "modulate:a", 0.0, TITLE_FADE).finished
+	_launching = false
 	if tutorial or (Profile.run.is_empty() and Tutorial.due()):
 		_tutorial = Tutorial.new()
 		_tutorial.main = main
@@ -1177,11 +1180,27 @@ func _play(tutorial := false) -> void:
 		main.start_run()
 	else:
 		main.resume_run()
+
+
+## At launch, under the loading screen: the graveyard built and every monster
+## warmed (Main.ensure_map), then the living title shows. Play waits for it.
+func _prepare() -> void:
+	_launching = true
+	var loader := _loader()
+	var what: Label = loader.get_node("What")
+	what.text = tr("The graveyard")
+	for i in 2:  # painted before the work starts
+		await get_tree().process_frame
+	var show_what := func(t: String): what.text = t
 	if View.world:
+		View.world.loading.connect(show_what)
+	if main.ensure_map() and View.world:
 		await View.world.warmed  # the monsters' looks, shots, drops and spells drawn once (View.warm)
+	if View.world:
 		View.world.loading.disconnect(show_what)
+	_launching = false
 	var tw := loader.create_tween().set_ignore_time_scale()
-	tw.tween_property(loader, "modulate:a", 0.0, 0.3)
+	tw.tween_property(loader, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(loader.queue_free)
 
 

@@ -33,6 +33,17 @@ const SKY := Color(0.02, 0.025, 0.05)
 const EDGE := 128.0  # world px beyond the arena the camera may show (the wall, the woods), like the 2D camera's limits
 const SIDES := 0.75  # of the seen box's width held in: the view is a trapezoid, its far corners may see farther out
 
+## Out of a run (the title menu and its screens) the camera stands low near
+## the waiting mage, the castle behind it, swaying slowly; the mage stands
+## right of the menu, at TITLE_RIGHT of the screen's half-width. Launching a
+## run, it glides to the run's camera over TITLE_BLEND s (and back after).
+const TITLE_RADIUS := 9.0  # m from the mage
+const TITLE_HEIGHT := 2.6  # m above the ground
+const TITLE_RIGHT := 0.5
+const TITLE_BLEND := 1.8
+const SOULS := 7  # lost souls drifting over the graves behind the title menu
+const SOUL := Color(0.55, 0.8, 1.0)
+
 const FLASHES_MAX := 8  # flash lights at once: each lit object pays a pass per light (Compatibility)
 const Pickup := preload("res://game/pickup.gd")
 static var world: View
@@ -54,6 +65,9 @@ var _stage: Tween
 var _focused := false
 var _castle := 0.0  # 0 .. 1: how far the camera has drawn back toward the castle
 var _flashes := 0  # View.flash lights alive
+var title := 1.0  # 1: the title camera, 0: the run's; eased between (TITLE_BLEND)
+var _clock := 0.0  # s of real time: the title's slow moves (the world is paused there)
+var _souls := Node3D.new()
 
 
 ## A world pixel at height h (meters) above the ground.
@@ -82,6 +96,7 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS  # the title's camera, mage and souls move while the world is paused
 	camera.fov = FOV
 	camera.near = 0.5
 	camera.far = 200.0
@@ -114,9 +129,11 @@ func _ready() -> void:
 	e.fog_density = 0.012
 	env.environment = e
 	add_child(env)
+	_make_souls()
 
 
 func _process(delta: float) -> void:
+	_clock += delta
 	var main := get_parent()
 	var p: Node2D = main.local_player() if main and main.has_method("local_player") else null
 	if p:
@@ -132,7 +149,67 @@ func _process(delta: float) -> void:
 	shake = move_toward(shake, 0.0, delta * 1.5)
 	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * shake
 	var look := focus.lerp(at(_held(stage)), stage_w) if stage_w > 0.0 else focus
-	camera.position = look + back + jolt
+	var pose := Transform3D(Basis.from_euler(Vector3(-deg_to_rad(PITCH), 0.0, 0.0)), look + back + jolt)
+	title = move_toward(title, 0.0 if Run.active else 1.0, delta / TITLE_BLEND)
+	_souls.visible = title > 0.0
+	if title > 0.0 and p:
+		var k := smoothstep(0.0, 1.0, title)
+		pose = pose.interpolate_with(_title_pose(at(p.global_position)), k)
+		if not Run.active and p.hp > 0.0:  # the world is paused: the mage waits, facing the camera
+			var eye := flat(pose.origin) - p.global_position
+			p._angle = lerp_angle(p._angle, eye.angle(), minf(1.0, 2.0 * delta))
+			p.mage.step(p.global_position, p._angle, delta, _clock, Arena.RECT, [], true)
+		_drift_souls(at(p.global_position), 0.0 if not Run.active else (1.0 - title) * 14.0)
+	camera.transform = pose
+
+
+## The title's camera for a mage at m: low, south-east of it and looking
+## north past it to the castle, swaying slowly; shifted left so the mage
+## stands right of the menu.
+func _title_pose(m: Vector3) -> Transform3D:
+	var a := 0.62 + 0.12 * sin(_clock * 0.05)
+	var eye := m + Vector3(sin(a), 0.0, cos(a)) * TITLE_RADIUS + Vector3(0.0, TITLE_HEIGHT + 0.25 * sin(_clock * 0.13), 0.0)
+	var t := Transform3D(Basis(), eye).looking_at(m + Vector3(0.0, 1.9, 0.0))
+	var view := get_viewport().get_visible_rect().size
+	var half_w := TITLE_RADIUS * tan(deg_to_rad(FOV) / 2.0) * view.x / view.y
+	t.origin -= t.basis.x * half_w * TITLE_RIGHT
+	return t
+
+
+## A few pale souls, each a glowing wisp trailing motes, wandering over the
+## graves around the mage (title only).
+func _make_souls() -> void:
+	add_child(_souls)
+	var head := Mage3D.spark().duplicate() as StandardMaterial3D
+	head.vertex_color_use_as_albedo = false
+	head.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	head.albedo_color = Color(SOUL.r * 3.0, SOUL.g * 3.0, SOUL.b * 3.0)
+	for i in SOULS:
+		var s := Node3D.new()
+		var q := MeshInstance3D.new()
+		q.mesh = QuadMesh.new()
+		q.mesh.size = Vector2(0.55, 0.55)
+		q.material_override = head
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		s.add_child(q)
+		var trail := Mage3D.motes([Color(SOUL, 0.9), Color(SOUL.r * 0.6, SOUL.g * 0.7, SOUL.b, 0.0)], 24, 1.6, 0.22,
+			Vector3.ZERO, 0.0, Vector3(0.0, 0.25, 0.0), 0.15)
+		trail.emitting = true
+		s.add_child(trail)
+		_souls.add_child(s)
+
+
+## The souls on their slow loops: each its own orbit (radius, speed, height)
+## around a spot a few meters behind and beside the mage; `rise` m higher
+## (a run starting: they fly off into the night).
+func _drift_souls(m: Vector3, rise: float) -> void:
+	for i in _souls.get_child_count():
+		var s := _souls.get_child(i) as Node3D
+		var r := 4.0 + 2.2 * i
+		var w := (0.12 + 0.03 * (i % 3)) * (1.0 if i % 2 else -1.0)
+		var ang := _clock * w + i * 2.4
+		var c := m + Vector3(-2.0 + (i % 3) * 2.0, 0.0, -3.0 - i * 1.2)
+		s.position = c + Vector3(cos(ang) * r, 1.2 + 0.6 * sin(_clock * 0.7 + i) + 0.3 * (i % 2) + rise * (1.0 + 0.15 * i), sin(ang) * r * 0.6)
 
 
 ## Where the camera looks for a mage at m: moved back toward the middle so
@@ -209,7 +286,7 @@ func seen(mage: Vector2, size: Vector2) -> Rect2:
 	var box := Rect2(mage, Vector2.ZERO)
 	var aspect := size.x / size.y
 	var half_v := tan(deg_to_rad(FOV) / 2.0)
-	var basis := Basis.from_euler(camera.rotation)
+	var basis := Basis.from_euler(Vector3(-deg_to_rad(PITCH), 0.0, 0.0))  # the run's camera, not the title's
 	for k in 4:
 		var sx := (1.0 if k & 1 else -1.0) * half_v * aspect
 		var sy := (1.0 if k & 2 else -1.0) * half_v

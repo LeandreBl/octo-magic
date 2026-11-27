@@ -61,7 +61,8 @@ var tutorial: Node
 func _ready() -> void:
 	randomize()
 	if OS.has_feature("web"):
-		# The rune gate (web/godot-shell.html) opens its portal once this first frame is up.
+		# The rune gate (web/godot-shell.html) opens its portal once this first
+		# frame is up: the loading screen (ui/ui.gd) shows the graveyard being built.
 		(func(): JavaScriptBridge.eval("window.octoGameReady && window.octoGameReady()")).call_deferred()
 	spawner = MultiplayerSpawner.new()
 	spawner.spawn_function = _spawn
@@ -153,7 +154,7 @@ func _run_started(map: String, saved := {}) -> void:
 	map_name = map
 	Sfx.music(map)
 	for n in get_children():
-		if n is Node2D and not n.is_in_group("players"):
+		if n is Node2D and not n.is_in_group("players") and not (n is Arena):
 			n.free()
 	if saved.is_empty() or not Run.restore(saved):
 		saved = {}
@@ -163,9 +164,7 @@ func _run_started(map: String, saved := {}) -> void:
 	var p := local_player()
 	if p:
 		p.position = Arena.START
-	add_child(Arena.new())
-	if View.world:
-		View.world.warm()  # every monster's look built and its shaders compiled now, not at its first spawn
+	ensure_map()
 	get_tree().paused = false
 	send_loadout(true)
 	if p and not saved.is_empty():
@@ -441,14 +440,29 @@ func _spawn_player(id: int) -> void:
 
 
 ## Fresh world for a new session: the host (or solo) spawns its mage, a
-## joining peer waits for the host's spawns.
+## joining peer waits for the host's spawns. The map stays: it is the title
+## screen's backdrop, and the next run's.
 func _reset_world() -> void:
 	Sfx.music("")
 	for n in get_children():
-		if n is Node2D:
+		if n is Node2D and not (n is Arena):
 			n.free()
 	if multiplayer.is_server():
 		_spawn_player(1)
+
+
+## The graveyard, built once (at launch under the loading screen, ui/ui.gd;
+## then the title's backdrop and every run's map), with every monster's look
+## built and its shaders compiled (View.warm, View.warmed when done), not at
+## its first spawn mid-wave. False: it was already there.
+func ensure_map() -> bool:
+	for n in get_children():
+		if n is Arena:
+			return false
+	add_child(Arena.new())
+	if View.world:
+		View.world.warm()
+	return true
 
 
 func _on_peer_joined(id: int) -> void:

@@ -4,6 +4,7 @@ extends SceneTree
 ##   godot --audio-driver Dummy --path . --script tests/shot_ui.gd -- out.png screen=shop [frames=60]
 ## (screen=title: as if logged in with a character, not the account form.)
 ## tab=Look: the shop's tab; hat=c62828: the mage's dye (look.hat).
+## play=1: Play pressed on the title, the shot `frames` later (the camera's glide to the run).
 
 
 func _initialize() -> void:
@@ -19,6 +20,7 @@ func _initialize() -> void:
 		var online := root.get_node("Online")
 		online.set("_refresh", "shot")
 		online.set("character", "shot")
+		online.set("characters", [{"id": "shot", "name": "Octavia"}])
 	if o.has("hat"):
 		root.get_node("Profile").look.hat = "#" + o.hat
 		root.get_node("Profile").changed.emit()  # the portraits repaint (not set_look: no save)
@@ -28,6 +30,10 @@ func _initialize() -> void:
 			if n.get_script() and n.get_script().resource_path == "res://ui/shop.gd":
 				n._tab = o.tab
 				n._rebuild()
+	if o.has("play"):
+		for i in 30:  # the title settled first
+			await process_frame
+		main.get_node("UI")._play()
 	for i in int(o.frames):
 		await process_frame
 	root.get_texture().get_image().save_png(args[0])
