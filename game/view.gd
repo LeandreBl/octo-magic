@@ -150,16 +150,18 @@ func _process(delta: float) -> void:
 	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * shake
 	var look := focus.lerp(at(_held(stage)), stage_w) if stage_w > 0.0 else focus
 	var pose := Transform3D(Basis.from_euler(Vector3(-deg_to_rad(PITCH), 0.0, 0.0)), look + back + jolt)
-	title = move_toward(title, 0.0 if Run.active else 1.0, delta / TITLE_BLEND)
+	var run := get_node_or_null(^"/root/Run")  # an autoload: not a global this class may name (tests load it without)
+	var running: bool = run != null and run.active
+	title = move_toward(title, 0.0 if running else 1.0, delta / TITLE_BLEND)
 	_souls.visible = title > 0.0
 	if title > 0.0 and p:
 		var k := smoothstep(0.0, 1.0, title)
 		pose = pose.interpolate_with(_title_pose(at(p.global_position)), k)
-		if not Run.active and p.hp > 0.0:  # the world is paused: the mage waits, facing the camera
+		if not running and p.hp > 0.0:  # the world is paused: the mage waits, facing the camera
 			var eye := flat(pose.origin) - p.global_position
 			p._angle = lerp_angle(p._angle, eye.angle(), minf(1.0, 2.0 * delta))
 			p.mage.step(p.global_position, p._angle, delta, _clock, Arena.RECT, [], true)
-		_drift_souls(at(p.global_position), 0.0 if not Run.active else (1.0 - title) * 14.0)
+		_drift_souls(at(p.global_position), 0.0 if not running else (1.0 - title) * 14.0)
 	camera.transform = pose
 
 

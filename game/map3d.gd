@@ -108,7 +108,7 @@ func _process(_delta: float) -> void:
 		_mage_lights[i].visible = i < mages.size()
 		if i < mages.size():
 			_mage_lights[i].position = View.at(mages[i].global_position, 2.6)
-	reticle.visible = p != null and Run.active and not get_tree().paused and not Settings.pad and View.world != null
+	reticle.visible = p != null and View.world != null and View.world.title == 0.0 and not get_tree().paused and not Settings.pad
 	if reticle.visible:
 		reticle.position = View.at(View.world.ground(), 0.04)
 		reticle.rotation.y = t * 1.5
