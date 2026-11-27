@@ -1144,10 +1144,38 @@ func _play() -> void:
 	if not Online.logged_in() or Online.character.is_empty():
 		show_screen("title")
 		return
+	var loader := _loader()  # the run's start blocks a few seconds on the web (the map, the monsters' shaders)
+	for i in 2:  # painted before the work starts
+		await get_tree().process_frame
 	if Profile.run.is_empty():
 		main.start_run()
 	else:
 		main.resume_run()
+	for i in View.WARM_FRAMES + 2:  # the monsters' looks warmed (View.warm)
+		await get_tree().process_frame
+	var tw := loader.create_tween().set_ignore_time_scale()
+	tw.tween_property(loader, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(loader.queue_free)
+
+
+## A black screen saying the run is loading, above every screen, until freed.
+func _loader() -> Control:
+	var black := ColorRect.new()
+	black.color = Color.BLACK
+	black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	var mage := UITheme.octo(160)
+	mage.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(mage)
+	box.add_child(UITheme.label(tr("Loading…"), "Header"))
+	box.theme = root.theme
+	black.add_child(box)
+	add_child(black)  # last child of the layer: above every screen
+	return black
 
 
 ## Solo: the run is kept as it was at the start of the wave, Play continues it.

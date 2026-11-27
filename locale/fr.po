@@ -1184,3 +1184,6 @@ msgstr "Choisis une compétence de sort : elle monte d'un niveau"
 
 msgid "Single level"
 msgstr "Niveau unique"
+
+msgid "Loading…"
+msgstr "Chargement…"
