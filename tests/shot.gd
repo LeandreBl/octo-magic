@@ -3,6 +3,8 @@ extends SceneTree
 ## one, `xvfb-shot` (a private virtual X display) in front.
 ##   godot --audio-driver Dummy --path . --script tests/shot.gd -- out.png [key=value...]
 ## spell=<game/spells.json id>  the primary spell (default: the profile's)
+## spellfile=/tmp/s.json        the primary spell from a JSON file (a forged one)
+## stats=explode:60,chain:3     the mage's stats set (sub-skills: embers, explode...)
 ## enemies=skeleton,zombie:3    kinds (Run.ENEMIES) around the mage, :n of them
 ## drops=gold,mana,scroll       pickups around the mage (they stay on the floor)
 ## status=burn,quad             statuses on the mage (Player.STATUS_FILTERS), shield=1 its shield
@@ -12,7 +14,7 @@ extends SceneTree
 ## aim=x,y                      where the mage aims, px from it (default 200,0)
 ## frames=90                    frames before the shot
 ## shots=1 every=10             several shots, out_1.png ... every n frames
-## level=1                      a level-up halo just before the shot
+## level=1 lead=20               a level-up halo `lead` frames before the shot
 ## kill=1                       the enemies die just before the shot
 
 
@@ -34,6 +36,12 @@ func _initialize() -> void:
 			if b.id == o.spell:
 				root.get_node("Run").spells.primary = b.spell
 				main.send_loadout(true)
+	if o.has("spellfile"):
+		root.get_node("Run").spells.primary = Spell.sanitize(JSON.parse_string(FileAccess.get_file_as_string(o.spellfile)))
+		main.send_loadout(true)
+	var stats := {}
+	for kv in (o.stats.split(",") if o.has("stats") else []):
+		stats[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
 	main.to_spawn = []  # no wave: only what is asked
 	for n in main.get_children():
 		if n.is_in_group("enemies"):
@@ -77,7 +85,8 @@ func _initialize() -> void:
 			p.shield = p.SHIELD_HP * 0.7
 		if o.has("move"):
 			p.position += Vector2(float(o.move.get_slice(",", 0)), float(o.move.get_slice(",", 1))) / 60.0
-		if i == frames - 20 and o.get("level") == "1":
+		p.stats.merge(stats, true)
+		if i == frames - int(o.get("lead", "20")) and o.get("level") == "1":
 			main._level_blast()
 		if i == frames - 15 and o.get("kill") == "1":
 			for e in main.get_children():

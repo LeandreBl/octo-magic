@@ -410,7 +410,7 @@ func _check_channel() -> void:
 	for i in 20:
 		await physics_frame
 	var trail: Array = embers.call()
-	check(trail.size() >= 2 and trail.all(func(z): return z.body.on_tick[0].amount == 6.0 and z.anim and z.position.y == 600.0),
+	check(trail.size() >= 2 and trail.all(func(z): return z.body.on_tick[0].amount == 6.0 and z.spell.element == "fire" and z.position.y == 600.0),
 		"Favillae III: the fireball leaves a trail of embers, 6 damage a tick, drawn as fire")
 	var burnt: Node2D = at.call(trail[0].position)
 	for i in 40:

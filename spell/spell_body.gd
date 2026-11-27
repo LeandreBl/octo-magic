@@ -4,12 +4,12 @@ extends Node2D
 ## Targets are nodes in the "enemies" group exposing: radius,
 ## take_damage(amount), add_status(name, power, duration), push(velocity).
 ## The caster exposes heal(amount).
+## It plays on the 2D plane; its look is a SpellVfx (3D), built from its data.
 
 var body: Dictionary
 var caster: Node2D
 var spell: Dictionary  # the whole spell: color and palette for the art
 var color: Color
-var anim: Array = []  # [texture, sheet] from SpellArt.animation, or [] (no art)
 var dir := Vector2.RIGHT
 var speed := 0.0
 var age := 0.0
@@ -25,27 +25,19 @@ var anchor := Vector2.ZERO  # beam / cone: offset from the caster, kept while it
 var struck := false  # beam / cone: strike once, when cast
 var target: Node2D  # beam: the enemy the arc grips
 var links: Array = []  # beam: the enemies the arc jumps on to from its target (the caster's "chain" stat)
-var lit: PackedVector2Array = []  # beam: world points along its arc lighting the ground (Arena), set as drawn
+var paths: Array = []  # beam: its arcs as world polylines (PackedVector2Array), the gripped one first, then each Catena link
+var lit: PackedVector2Array = []  # beam: world points along its arcs lighting the ground (Arena)
 var index := 0  # beam / cone: which body of its emit (count > 1: one arc / cone each)
 var turn := 0.0  # beam / cone: its angle off the caster's aim (spread, radial...)
 var ember_timer := 0.0  # bolt: time since its last ember (the caster's "embers" stat)
-var born := 0.0  # Arena.clock when added: a cone sends its waves from then on
 
 const BURN_TIME := 3.0  # s: how long an immolated enemy burns after the bolt
-const CONE_ALPHA := 0.9  # a cone wave's peak opacity: a cold wind, the enemies seen through it
-const CONE_WAVES := 4  # cone waves in flight at once
-const CONE_TRAVEL := 0.4  # s: a cone wave's flight from the staff to the reach
 const CHILL_TIME := 1.0  # s: how long a chilled enemy stays slowed after the cone
 const FREEZE_TIME := 0.6  # s: how long a Rigor freeze holds an enemy
 const STUN_TIME := 0.6  # s: how long a Stupor stun holds an enemy
 const CHAIN_REACH := 140.0  # px: how far a chained arc jumps from one enemy to the next
 const EMBER_EVERY := 0.12  # s: a cast bolt drops one ember this often (Embers)
-const BLAST := preload("res://assets/monsters/fx/boss_explosion.png")  # Displosio (_explode)
-const BLOOD := preload("res://assets/monsters/fx/blood.png")  # a hit's splash (_bleed)
-const BLOOD_SIZE := 14.0  # px: the splash's width on screen
-const BLOOD_TIME := 0.35  # s: its fade-out
-const ABOVE_DECOR := 11  # over the map's trees, roofs and statues (Arena.above, z 10)
-const GROUND := -1  # zones and sub-casts (a hit's effects): under the mages, enemies and obstacles, over the floor
+const ABOVE_DECOR := 11  # 2D z over the map's trees, roofs and statues (Arena.above, z 10)
 
 
 ## Emit an "emit" dict from pos toward dir. Bursts are spread over time.
@@ -131,13 +123,10 @@ static func nearest_enemy(world: Node, pos: Vector2, exclude: Dictionary) -> Nod
 
 
 func _ready() -> void:
-	# Only the cast projectile flies over the decor; zones and sub-casts stay on the ground, under the movers.
-	z_index = ABOVE_DECOR if depth == 0 and body.shape != "zone" else GROUND
 	speed = body.speed
 	pierce_left = body.pierce
 	bounce_left = body.bounce
 	origin = position
-	born = Arena.clock
 	add_to_group("spells")  # lit in the night (Arena)
 	if is_instance_valid(caster):
 		anchor = position - caster.global_position
@@ -145,23 +134,10 @@ func _ready() -> void:
 	color = Color.html(spell.color)
 	if spell.has("weak"):  # cast short of mana (Spell.weakened): 1 % of damage, 1 % visible
 		modulate.a = spell.weak
-	anim = SpellArt.animation(spell, body)
-	if body.shape == "beam":  # gripped before its first draw: no straight arc for a frame
+	if body.shape == "beam":  # gripped before its first frame: no straight arc for a frame
 		target = _beam_target()
-	var dot := SpellArt.texture(body.particle, spell.palette)
-	if dot and body.sheet.is_empty():
-		var p := CPUParticles2D.new()
-		p.texture = dot
-		p.amount = 10
-		p.lifetime = 0.35
-		p.local_coords = false
-		p.gravity = Vector2.ZERO
-		p.spread = 180.0
-		p.initial_velocity_min = 10.0
-		p.initial_velocity_max = 40.0
-		p.scale_amount_min = SpellArt.PIXEL
-		p.scale_amount_max = SpellArt.PIXEL
-		add_child(p)
+		_arc()
+	SpellVfx.of(self)
 
 
 func _physics_process(delta: float) -> void:
@@ -184,7 +160,8 @@ func _physics_process(delta: float) -> void:
 		if tick_timer >= body.tick_interval:
 			tick_timer -= body.tick_interval
 			apply_effects(body.on_tick, global_position, null)
-	queue_redraw()
+	if body.shape == "beam":
+		_arc()
 
 
 func _move(delta: float) -> void:
@@ -359,10 +336,9 @@ func _drop_embers(delta: float) -> void:
 	ember_timer -= EMBER_EVERY
 	var e := SpellBody.new()
 	e.body = Spell._body({"shape": "zone", "size": 14, "lifetime": 2.0, "tick_interval": 0.5,
-		"on_tick": [{"type": "damage", "amount": dmg * caster.stats.damage}],
-		"sheet": {"file": "fire_pool.png", "size": 104, "frames": 8, "fps": 12}}, 1)
+		"on_tick": [{"type": "damage", "amount": dmg * caster.stats.damage}]}, 1)
 	e.caster = caster
-	e.spell = spell.merged({"bundle": "res://assets/monsters/fx"}, true)  # the fire pool art
+	e.spell = spell.merged({"element": "fire", "color": "#ff6a1f"}, true)  # embers burn, whatever the spell
 	e.position = position
 	e.depth = 1
 	get_parent().add_child(e)
@@ -388,24 +364,14 @@ func _stun(e: Node2D) -> void:
 
 
 ## The Displosio skill (Upgrades "explode"): Pila Ignea's hit also deals its
-## damage to the other enemies within the caster's "explode" px, with the
-## PixelLab blast (fx/boss_explosion.png) that wide. Run on every peer for the
+## damage to the other enemies within the caster's "explode" px, with a
+## fireball blast that wide (SpellVfx.blast). Run on every peer for the
 ## blast, damage host-side. An engine stat, not spell data: no forged spell has it.
 func _explode(hit: Node2D) -> void:
 	var r := _stat("explode")
 	if r <= 0.0 or depth > 0:  # offered only with Pila Ignea (Run.base): its bolts
 		return
-	var n := BLAST.get_width() / BLAST.get_height()
-	var fx := Sprite2D.new()
-	fx.texture = BLAST
-	fx.hframes = n
-	fx.position = position
-	fx.z_index = z_index
-	fx.scale = Vector2.ONE * r * 2.0 / BLAST.get_height()
-	get_parent().add_child(fx)
-	var tw := fx.create_tween()
-	tw.tween_property(fx, "frame", n - 1, n / 12.0)  # Enemy.FPS
-	tw.tween_callback(fx.queue_free)
+	SpellVfx.blast(get_parent(), position, r, color)
 	if not multiplayer.is_server():
 		return
 	for f in body.on_hit:
@@ -415,19 +381,10 @@ func _explode(hit: Node2D) -> void:
 					e.take_damage(f.amount * _quad())
 
 
-## A tiny blood splash on the enemy's edge facing `from` (where the spell came
-## from), fading out. Every peer: hits are detected on each, effects host-side.
+## Hit sparks and bone chips on the enemy's edge facing `from` (where the
+## spell came from). Every peer: hits are detected on each, effects host-side.
 func _bleed(e: Node2D, from: Vector2) -> void:
-	var fx := Sprite2D.new()
-	fx.texture = BLOOD
-	fx.position = e.global_position + (from - e.global_position).limit_length(e.radius * 0.7)
-	fx.rotation = randf() * TAU
-	fx.scale = Vector2.ONE * BLOOD_SIZE / BLOOD.get_width()
-	fx.z_index = ABOVE_DECOR
-	get_parent().add_child(fx)
-	var tw := fx.create_tween()
-	tw.tween_property(fx, "modulate:a", 0.0, BLOOD_TIME).set_ease(Tween.EASE_IN)
-	tw.tween_callback(fx.queue_free)
+	SpellVfx.hit(get_parent(), e.global_position + (from - e.global_position).limit_length(e.radius * 0.7), from, color, spell.get("element", ""))
 
 
 func _check_hits() -> void:
@@ -457,14 +414,9 @@ func _expire() -> void:
 	if is_queued_for_deletion():
 		return
 	apply_effects(body.on_expire, global_position, null)
-	var burst := SpellArt.sheet(spell, body.burst_sheet.get("file", ""))
-	if burst:  # one-shot by convention, whatever its "loop" says
-		var fx := Burst.new()
-		fx.tex = burst
-		fx.s = body.burst_sheet.merged({"loop": false}, true)
-		fx.position = position
-		fx.z_index = z_index
-		get_parent().add_child(fx)
+	if body.shape == "bolt":  # its impact; a sub-cast's is smaller and unlit
+		SpellVfx.burst(get_parent(), View.at(position, SpellVfx.H), color, spell.get("element", ""),
+			lerpf(0.4, 1.0, modulate.a) * (1.0 if depth == 0 else 0.6), depth == 0)
 	queue_free()
 
 
@@ -520,113 +472,38 @@ func _targets(radius: float, pos: Vector2, target: Node2D) -> Array:
 	return out
 
 
-func _draw() -> void:
-	if body.shape == "beam":
-		_draw_arc()
-	elif body.shape == "cone":
-		_draw_cone()
-	elif anim:  # bolts face their direction (sheets are drawn facing right)
-		var zone: bool = body.shape == "zone"
-		SpellArt.draw_sheet(self, anim[0], anim[1], age, 0.0 if zone else dir.angle(),
-			body.size * 2.0 if zone else 0.0)
-	elif body.shape == "zone":
-		draw_circle(Vector2.ZERO, body.size, Color(color, 0.25))
-		draw_arc(Vector2.ZERO, body.size, 0, TAU, 32, color, 2.0)
-	else:
-		draw_circle(Vector2.ZERO, body.size, color)
-		draw_circle(-dir * body.size * 1.2, body.size * 0.6, Color(color, 0.4))
-
-
-## An electric arc leaving along the aim and bending in a circle arc onto the
-## gripped enemy, or straight into the void at full reach (off-screen). Its
-## shimmer is a smooth function of time, so successive casts line up.
-func _draw_arc() -> void:
+## The beam's arcs (paths) and the ground they light (lit): one leaving
+## along the aim and bending in a circle arc onto the gripped enemy, or
+## straight into the void at full reach; Catena links straight from enemy to
+## enemy. SpellVfx jags them.
+func _arc() -> void:
 	var end: Vector2 = target.global_position - global_position if is_instance_valid(target) else dir * body.speed
-	var from := end
-	for e in links:  # Catena: straight jagged arcs from enemy to enemy
-		if is_instance_valid(e):
-			var to: Vector2 = e.global_position - global_position
-			_bolt(PackedVector2Array([from, (from + to) / 2.0 + (to - from).orthogonal().normalized() * 6.0 * sin(Arena.clock * 40.0), to]))
-			from = to
 	# Quadratic Bezier whose control point sits where the aim meets the end
 	# tangent of a circle arc: tangent to the aim at the staff.
 	var cos_a := maxf(0.3, cos(angle_difference(dir.angle(), end.angle())))
 	var ctrl := dir * end.length() / (2.0 * cos_a)
-	var side := end.orthogonal().normalized()
-	var t := Arena.clock
 	var n := maxi(8, int(end.length() / 12.0))
 	var pts := PackedVector2Array()
 	for i in n + 1:
 		var u := float(i) / n
-		var p := ctrl * 2.0 * u * (1.0 - u) + end * u * u
-		pts.append(p + side * sin(u * PI) * 3.0 * sin(u * 23.0 - t * 30.0))
-	_bolt(pts)
+		pts.append(global_position + ctrl * 2.0 * u * (1.0 - u) + end * u * u)
+	paths = [pts]
 	lit.clear()
 	for i in range(0, pts.size(), 2):  # every ~24 px: Arena's lights are full only within a third of their radius
-		lit.append(global_position + pts[i])
-	lit.append(global_position + end)
-	from = end
+		lit.append(pts[i])
+	lit.append(pts[-1])
+	var from := pts[-1]
 	for e in links:  # along each link too, not just at its ends
 		if is_instance_valid(e):
-			var to: Vector2 = e.global_position - global_position
+			var to: Vector2 = e.global_position
+			paths.append(PackedVector2Array([from, to]))
 			var k := maxi(1, int(from.distance_to(to) / 24.0))
 			for j in k:
-				lit.append(global_position + from.lerp(to, float(j + 1) / k))
+				lit.append(from.lerp(to, float(j + 1) / k))
 			from = to
-	if is_instance_valid(target):
-		_glow(end)
-	for e in links:
-		if is_instance_valid(e):
-			_glow(e.global_position - global_position)
 
 
-## A small flickering round glow where the arc strikes, so it doesn't just stop.
-func _glow(at: Vector2) -> void:
-	var r := 7.0 + sin(Arena.clock * 37.0) * 1.5
-	draw_circle(at, r * 1.6, Color(color, 0.15))
-	draw_circle(at, r, Color(color, 0.35))
-	draw_circle(at, r * 0.45, Color(Color.WHITE, 0.8))
-
-
-func _bolt(pts: PackedVector2Array) -> void:
-	draw_polyline(pts, Color(color, 0.3), 7.0, true)
-	draw_polyline(pts, color, 3.0, true)
-	draw_polyline(pts, Color.WHITE, 1.0, true)
-
-
-## The cone's waves: its sheet (a crescent of cold wind on the right edge of
-## the frame) sent out from the apex every CONE_TRAVEL / CONE_WAVES s, each one
-## widening with the cone as it goes out to the reach, fading in then out, a
-## little tilted at random. Timed on the clock (ticks renew age, not the waves);
-## only the waves sent since the cast, none popping up mid-flight.
-## No sheet: a flickering polygon.
-func _draw_cone() -> void:
-	var k := _cone_scale()
-	var reach: float = body.speed * k
-	var half := deg_to_rad(maxf(body.angle * k, 4.0)) / 2.0
-	if anim:
-		var s: Dictionary = anim[1]
-		var a := minf(half, 1.4)
-		for i in CONE_WAVES:
-			var t := Arena.clock / CONE_TRAVEL + float(i) / CONE_WAVES
-			var u := fposmod(t, 1.0)
-			if Arena.clock - u * CONE_TRAVEL < born:
-				continue
-			var r := reach * lerpf(0.15, 1.0, u)
-			var h := 2.0 * r * sin(a)
-			draw_set_transform(Vector2.ZERO, dir.angle() + sin(floorf(t) * 12.9898) * 0.15)
-			draw_texture_rect_region(anim[0], Rect2(r - h, -h / 2.0, h, h), Rect2(0, 0, s.size, s.size), Color(1, 1, 1, CONE_ALPHA * sin(u * PI)))
-		draw_set_transform(Vector2.ZERO)
-		return
-	var pts := PackedVector2Array([Vector2.ZERO])
-	for i in 9:
-		pts.append(dir.rotated(lerpf(-half, half, i / 8.0)) * reach * randf_range(0.85, 1.0))
-	draw_colored_polygon(pts, Color(color, 0.35))
-	for i in 12:
-		draw_circle(dir.rotated(randf_range(-half, half)) * reach * randf(), 2.0, Color(Color.WHITE, 0.8))
-
-
-## One-shot impact animation from the bundle.
+## One-shot 2D sheet animation (the gold drop's glint, game/pickup.gd).
 class Burst extends Node2D:
 	var tex: Texture2D
 	var s: Dictionary
