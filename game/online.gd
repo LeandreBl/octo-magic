@@ -43,6 +43,7 @@ var _token := ""
 var _refresh := ""
 var _expires := 0.0  # unix time of _token's end
 var _pulling := false
+var _synced := false  # the active character's profile was pulled: only then may saves push it
 var _pushing := false
 var _dirty := false
 var _pending := []  # [character id, profile] of the last save, for _push
@@ -71,9 +72,15 @@ func _ready() -> void:
 		email = str(s.get("email", ""))
 		character = str(s.get("character", ""))
 		_refresh = str(s.refresh)
-		if await _config() and not (await id_token()).is_empty():
+	# Until the server answered, the session is unchecked and the profile is the
+	# local one: tried again (server down, a request timed out across a long
+	# frame: hidden tab, loading) instead of staying logged in, every request failing.
+	while logged_in() and not _synced:
+		if not (await id_token()).is_empty():
 			await pull()
 		changed.emit()
+		if not _synced:
+			await get_tree().create_timer(5.0).timeout
 
 
 ## The active character's name, "" without one.
@@ -183,6 +190,7 @@ func logout() -> void:
 	characters = []
 	_token = ""
 	_refresh = ""
+	_synced = false
 	status = ""
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("localStorage.removeItem('%s')" % WEB_SESSION)
@@ -201,6 +209,8 @@ func auth_headers() -> PackedStringArray:
 ## session is gone.
 func id_token() -> String:
 	if not logged_in():
+		return ""
+	if api_key.is_empty() and not await _config():  # no key, Google refuses every refresh (403)
 		return ""
 	if _token.is_empty() or Time.get_unix_time_from_system() > _expires - 60.0:
 		var r := await _http(secure_token + api_key, HTTPClient.METHOD_POST,
@@ -275,6 +285,7 @@ func delete_character(id: String) -> String:
 ## bundles (no saved active character: the first one; no character: none,
 ## game/characters.gd creates one).
 func pull() -> void:
+	_synced = false  # a failed pull leaves the local profile, maybe another character's
 	var l := await api("/api/characters")
 	if not l.ok or not l.json is Array:
 		status = "Profile not synced (server unreachable)."
@@ -284,6 +295,7 @@ func pull() -> void:
 		character = ""
 		_save_session()
 		status = ""
+		_synced = true
 		return
 	if not characters.any(func(c): return c is Dictionary and str(c.get("id")) == character):
 		character = str(characters[0].id)
@@ -311,6 +323,7 @@ func pull() -> void:
 	Profile.apply(d)
 	Profile.save()
 	_pulling = false
+	_synced = true
 	status = "Profile synced."
 
 
@@ -321,7 +334,7 @@ func push_spell(id: String, path: String) -> void:
 
 
 func _on_saved() -> void:
-	if logged_in() and not _pulling and not character.is_empty():
+	if logged_in() and _synced and not _pulling and not character.is_empty():
 		_push()
 
 
