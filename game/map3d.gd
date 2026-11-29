@@ -103,9 +103,9 @@ func _process(_delta: float) -> void:
 		if i >= _mage_lights.size():
 			var l := OmniLight3D.new()
 			l.light_color = MAGE_LIGHT
-			l.omni_range = 4.5  # its own feet only: the lamps and spells light the rest
-			l.omni_attenuation = 1.4
-			l.light_energy = 0.7
+			l.omni_range = 7.0  # the graves and paths around it: the lamps and spells light the rest
+			l.omni_attenuation = 1.1
+			l.light_energy = 2.2
 			add_child(l)
 			_mage_lights.append(l)
 		_mage_lights[i].visible = i < mages.size()

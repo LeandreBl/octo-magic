@@ -218,8 +218,8 @@ func _pose(delta: float) -> void:
 		glow = cast
 	glow *= 1.0 - _down
 	_gem_mat.emission_energy_multiplier = 0.8 + 5.0 * glow
-	light.light_energy = (0.7 + 3.5 * glow) * (1.0 - _down)
-	light.omni_range = 3.0 + 2.0 * glow
+	light.light_energy = (1.8 + 3.5 * glow) * (1.0 - _down)
+	light.omni_range = 4.5 + 2.0 * glow
 	crystal.scale = Vector3.ONE * (1.0 + 0.35 * glow)
 	crystal.rotation.y = _clock * 1.5
 	fx.crystal.emitting = glow > 0.3
@@ -375,7 +375,7 @@ func _build_staff() -> void:
 	crystal.position = Vector3(0, STAFF_TOP, 0)
 	crystal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	staff.add_child(crystal)
-	light.omni_attenuation = 1.5
+	light.omni_attenuation = 1.2
 	light.position = Vector3(0, STAFF_TOP, 0)
 	staff.add_child(light)
 	set_staff("staff_oak")
