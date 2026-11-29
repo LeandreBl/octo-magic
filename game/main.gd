@@ -56,6 +56,10 @@ var last_run := {}  # Run.finish() + "reached" achievements + "unlocked" spells
 ## The tutorial playing (ui/tutorial.gd), solo: a run it scripts, with no
 ## waves, no save, no score, and the mage cannot die.
 var tutorial: Node
+## Coop: a mage is choosing a skill (a grimoire's cards): the world is frozen
+## for every peer until each has picked (set by the host, _freeze).
+var frozen := false
+var _choosing := {}  # host: peer id -> true while its cards are up
 
 
 func _ready() -> void:
@@ -165,6 +169,8 @@ func _run_started(map: String, saved := {}) -> void:
 	if p:
 		p.position = Arena.START
 	ensure_map()
+	frozen = false
+	_choosing.clear()
 	get_tree().paused = false
 	send_loadout(true)
 	if p and not saved.is_empty():
@@ -172,6 +178,32 @@ func _run_started(map: String, saved := {}) -> void:
 		p.mana = clampf(float(saved.get("mana", p.mana)), 0.0, p.stats.mana)
 		p.potions = mini(int(saved.get("potions", p.potions)), p.potions)
 	run_started.emit()
+
+
+## This peer's skill cards (ui.gd's "levelup" screen) are up, or no longer:
+## in coop the host freezes every peer while one of them chooses.
+func set_choosing(on: bool) -> void:
+	if not solo() and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		_choose.rpc_id(1, on)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _choose(on: bool) -> void:
+	if not multiplayer.is_server():
+		return
+	var from := multiplayer.get_remote_sender_id()
+	if on:
+		_choosing[from if from else 1] = true
+	else:
+		_choosing.erase(from if from else 1)
+	if frozen != not _choosing.is_empty():
+		_freeze.rpc(not _choosing.is_empty())
+
+
+@rpc("authority", "call_local", "reliable")
+func _freeze(on: bool) -> void:
+	frozen = on
+	get_node("UI").apply_pause()
 
 
 ## This peer's spells, stats and look, to the host (see Player.clean_loadout).
@@ -476,6 +508,8 @@ func _on_peer_joined(id: int) -> void:
 
 
 func _on_peer_left(id: int) -> void:
+	if multiplayer.is_server() and _choosing.erase(id):
+		_freeze.rpc(not _choosing.is_empty())  # its cards gone with it
 	var p := get_node_or_null("P%d" % id)
 	if multiplayer.is_server() and p:
 		p.remove_from_group("players")

@@ -3,7 +3,7 @@ extends CanvasLayer
 ## pause, options, end of run, shop and spell forge (between runs), achievements,
 ## leaderboard, multiplayer.
 ## Solo, the world is paused whenever a screen other than the HUD is shown;
-## in coop it only stops between runs.
+## in coop it stops between runs and while a mage chooses a skill (for all).
 ## UI is drawn at screen resolution (not pixel-art scaled), scaled by the
 ## "UI size" option. Data comes from the Run and Profile autoloads.
 ## The multiplayer screen is the coop lobby (game/lobby.gd), the account
@@ -188,6 +188,13 @@ func add_screen(c: Control) -> Control:
 	return c
 
 
+## The world stops out of a run, solo behind any screen but the HUD and the
+## cards (they slow it), and in coop while a mage chooses a skill (Main.frozen).
+func apply_pause() -> void:
+	get_tree().paused = not Run.active or (current not in ["", "levelup"] and main.solo()) or (main.frozen and not main.solo())
+	hud.waiting = main.frozen and not main.solo() and current == "" and Run.active
+
+
 func show_screen(name: String) -> void:
 	if name == "title":
 		name = _home()
@@ -202,7 +209,9 @@ func show_screen(name: String) -> void:
 	_dim.color.a = 0.82 if Run.active else 0.7  # out of a run, the title's graveyard shows through
 	if name == "levelup":
 		_dim.color.a = 0.45  # the slowed world shows through
-	get_tree().paused = not Run.active or (name not in ["", "levelup"] and main.solo())
+	apply_pause()
+	if name != "pause":  # the pause menu over the cards keeps them pending
+		main.set_choosing(name == "levelup")
 	Sfx.pause_music(Run.active and name not in ["", "levelup"])  # pause menu and its options
 	_slow_time(name)
 	if name == "title":

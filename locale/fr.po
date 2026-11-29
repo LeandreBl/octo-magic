@@ -1307,3 +1307,6 @@ msgstr "Appuyez sur une touche pour passer"
 
 msgid "Level %d"
 msgstr "Niveau %d"
+
+msgid "Another mage is choosing a skill…"
+msgstr "Un autre mage choisit une compétence…"

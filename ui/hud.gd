@@ -44,6 +44,13 @@ var _slots := {}  # slot -> [icon, cooldown ColorRect, spell shown, unused, name
 var _ready_box: StyleBox
 var _busy_box: StyleBox
 var _milestone: Label  # "Wave 10!", faded in and out every MILESTONE waves
+var _wait: Label  # coop: another mage is choosing a skill, the world frozen (ui.gd apply_pause)
+## Coop: the world is frozen while another mage chooses a skill: it says so.
+var waiting := false:
+	set(v):
+		waiting = v
+		if _wait:
+			_wait.visible = v
 var _wave_seen := 0
 var _vignette: TextureRect  # red at the screen's edges when the mage is hurt, pulsing at low life
 var _pain := 0.0  # 0 .. 1: the last hurt's red, fading
@@ -142,6 +149,15 @@ func _ready() -> void:
 	_milestone.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_milestone.modulate.a = 0.0
 	add_child(_milestone)
+	_wait = UITheme.label("Another mage is choosing a skill…", "Header", 34, UITheme.TEXT)
+	_wait.add_theme_color_override("font_shadow_color", UITheme.OUTLINE)
+	_wait.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_wait.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_wait.anchor_top = 0.38
+	_wait.anchor_bottom = 0.38
+	_wait.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_wait.visible = waiting
+	add_child(_wait)
 	Run.changed.connect(_on_run_changed)
 
 

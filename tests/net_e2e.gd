@@ -24,6 +24,17 @@ func until(what: String, cond: Callable, seconds := 15.0) -> void:
 		await process_frame
 
 
+var check_frozen := false
+
+
+## Takes the first card of every grimoire open, back to the HUD (as a click).
+func pick(run: Node) -> void:
+	while run.choose(0):
+		pass
+	main.send_loadout(false)
+	main.get_node("UI").show_screen("")
+
+
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var profile := "user://e2e_profile_%s.json" % args[0]
@@ -55,6 +66,16 @@ func _initialize() -> void:
 		await until("client steers its mage", func():
 			var p := main.get_node_or_null("P2")
 			return p and p.position.distance_to(steer) < 1.0)
+		main._collected.rpc("grimoire_hero", 1)  # a grimoire picked up: cards for every mage
+		await until("every mage frozen while choosing", func(): return main.frozen and paused and main.get_node("UI").current == "levelup")
+		pick(run)
+		await create_timer(0.5, true, false, true).timeout
+		check_frozen = main.frozen and paused  # the client still chooses
+		await until("thawed once the client picked", func(): return not main.frozen and not paused)
+		if not check_frozen:
+			print("E2E FAIL: the world thawed before every mage picked")
+			quit(1)
+			return
 	else:
 		main.join_game(args[1])
 		await until("joined and players spawned", func():
@@ -69,6 +90,10 @@ func _initialize() -> void:
 		Input.parse_input_event(click)  # fire: the host casts, peers draw it
 		await until("cast drawn from the host", func(): return main.get_children().any(func(n): return n is SpellBody))
 		main.get_node("P2").position = steer
+		await until("cards up, the world frozen", func(): return main.frozen and paused and main.get_node("UI").current == "levelup")
+		await create_timer(2.0, true, false, true).timeout  # the host picks first: it stays frozen
+		pick(run)
+		await until("thawed once every mage picked", func(): return not main.frozen and not paused)
 		await until("back to solo once the host leaves", func(): return not main.multiplayer.multiplayer_peer is WebRTCMultiplayerPeer)
 	DirAccess.remove_absolute(profile)
 	print("E2E OK")
