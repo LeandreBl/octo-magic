@@ -7,6 +7,7 @@ extends SceneTree
 ## Web: an export including it as run/main_loop_type (a class_name; release
 ## builds ignore --script), with GODOT_CONFIG.args = ["--", "wave=8", ...].
 ## wave=8 seconds=30 quality=high|medium|low (Options > Graphics, not saved)
+## set=shadows:0,icons:false: that level's settings overridden (what costs?)
 
 var times := PackedFloat32Array()
 
@@ -25,6 +26,12 @@ func _initialize() -> void:
 			await process_frame
 	if o.has("quality"):
 		Settings.set_value("display", "quality", o.quality)  # not saved; auto would lower it
+	if o.has("set"):
+		var q := Quality.s.duplicate()
+		for kv in o.set.split(","):
+			q[kv.get_slice(":", 0)] = str_to_var(kv.get_slice(":", 1))
+		Quality.s = q
+		Quality.hub.changed.emit()
 	main.start_run()
 	await process_frame
 	root.get_node("Run").wave = int(o.wave)  # its monsters: tougher, more of them
@@ -35,11 +42,13 @@ func _initialize() -> void:
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	var t0 := Time.get_ticks_msec()
 	var last := t0
+	var tick := Time.get_ticks_usec()
 	var frames := 0
 	var t := 0.0
 	var nodes := 0
 	while Time.get_ticks_msec() - t0 < int(o.seconds) * 1000:
-		var dt := root.get_process_delta_time() if frames else 0.0
+		var dt := (Time.get_ticks_usec() - tick) / 1e6 if frames else 0.0  # real time: hit-stops scale the game's delta
+		tick = Time.get_ticks_usec()
 		frames += 1
 		t += dt
 		if Time.get_ticks_msec() - t0 > 3000:  # past the loading screen
@@ -73,6 +82,9 @@ func _initialize() -> void:
 	var s := times.duplicate()
 	s.sort()
 	var pct := func(q: float) -> float: return s[mini(s.size() - 1, int(s.size() * q))] if s.size() else 0.0
-	print("BENCH done frames=%d median=%.1f p95=%.1f p99=%.1f max=%.1f" % [s.size(), pct.call(0.5),
+	var sum := 0.0
+	for x in s:
+		sum += x
+	print("BENCH done frames=%d fps=%.1f median=%.1f p95=%.1f p99=%.1f max=%.1f" % [s.size(), 1000.0 * s.size() / maxf(sum, 1.0), pct.call(0.5),
 		pct.call(0.95), pct.call(0.99), s[-1] if s.size() else 0.0])
 	quit()

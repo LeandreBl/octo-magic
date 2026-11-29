@@ -19,6 +19,7 @@ static var polygons: Array = _map.polygons.map(func(poly): return PackedVector2A
 		polygons = v
 		boxes = _boxes(v)
 		buckets = _buckets(boxes)
+		_every = _all()
 ## Each polygon's bounding box: slide skips the polygons far from the mover
 ## (it runs for every mover, every frame).
 static var boxes: Array = _boxes(polygons)
@@ -26,6 +27,7 @@ static var boxes: Array = _boxes(polygons)
 ## BUCKET, touches it, with their edges as near: slide only looks at the few
 ## edges around the mover, not the whole map's.
 static var buckets: Dictionary = _buckets(boxes)
+static var _every: Array = _all()  # every polygon, buckets' way: for a mover too big for them
 const BUCKET := 128.0  # px: more than a mover's radius plus its push out of a wall
 static var solids: Array = _map.circles.map(func(s): return [s[0] * SCALE, s[1] * SCALE, s[2] * SCALE])
 static var spawns: Array = _map.spawns.map(func(s): return [s[0] * SCALE, s[1] * SCALE])
@@ -334,21 +336,31 @@ static func slide(pos: Vector2, motion: Vector2, r: float) -> Vector2:
 			if tangent.dot(motion) < 0.0:
 				tangent = -tangent
 			p = c + (n * min_d + tangent * motion.length()).normalized() * min_d
-	var near: Array = buckets.get(Vector2i((p / BUCKET).floor()), []) if r < BUCKET / 2.0 else _all()
-	for k in near.size() * 3:  # pushed out to r from its nearest edge, sliding along it; thrice: out of one may push into a neighbour
-		var j: int = near[k % near.size()][0]
-		if not boxes[j].grow(r + 1.0).has_point(p):
-			continue  # outside it and farther than r from its edges
-		var poly: PackedVector2Array = polygons[j]
-		var inside := Geometry2D.is_point_in_polygon(p, poly)
-		var best := Vector2.INF
-		for i in (range(poly.size()) if inside else near[k % near.size()][1]):  # outside: only its edges near enough to touch
-			var q := Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])
-			if q.distance_squared_to(p) < best.distance_squared_to(p):
-				best = q
-		if inside or p.distance_to(best) < r:
-			var out := (best - p if inside else p - best).normalized()
-			p = best + (out if out else Vector2.UP) * r
+	var near: Array = buckets.get(Vector2i((p / BUCKET).floor()), []) if r < BUCKET / 2.0 else _every
+	var close := []  # the zones within its reach, and a push's (out of one, into a neighbour): the few it may touch
+	for e in near:
+		if boxes[e[0]].grow(r * 3.0 + 1.0).has_point(p):
+			close.append(e)
+	near = close
+	for _sweep in 3:  # pushed out to r from its nearest edge, sliding along it; thrice: out of one may push into a neighbour
+		var moved := false
+		for e: Array in near:
+			var j: int = e[0]
+			if not boxes[j].grow(r + 1.0).has_point(p):
+				continue  # outside it and farther than r from its edges
+			var poly: PackedVector2Array = polygons[j]
+			var inside := Geometry2D.is_point_in_polygon(p, poly)
+			var best := Vector2.INF
+			for i in (range(poly.size()) if inside else e[1]):  # outside: only its edges near enough to touch
+				var q := Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])
+				if q.distance_squared_to(p) < best.distance_squared_to(p):
+					best = q
+			if inside or p.distance_to(best) < r:
+				var out := (best - p if inside else p - best).normalized()
+				p = best + (out if out else Vector2.UP) * r
+				moved = true
+		if not moved:
+			break  # nothing touched: another pass would not either
 	for e in near:
 		if boxes[e[0]].has_point(p) and Geometry2D.is_point_in_polygon(p, polygons[e[0]]):
 			return pos  # squeezed between zones closer than the mover's width: it stays put

@@ -415,11 +415,17 @@ func _strip(pts: PackedVector3Array, w: float, c: Color, taper := true) -> void:
 		left.append(pts[i] - side)
 		right.append(pts[i] + side)
 		cols.append(Color(c, c.a * (1.0 - u if taper else 1.0)))
-	for i in n - 1:
-		for v in [[left[i], cols[i]], [right[i], cols[i]], [right[i + 1], cols[i + 1]],
-				[left[i], cols[i]], [right[i + 1], cols[i + 1]], [left[i + 1], cols[i + 1]]]:
-			ribbons.surface_set_color(v[1])
-			ribbons.surface_add_vertex(v[0])
+	for i in n - 1:  # two triangles a segment, spelled out: no arrays built per vertex (it runs every frame)
+		ribbons.surface_set_color(cols[i])
+		ribbons.surface_add_vertex(left[i])
+		ribbons.surface_add_vertex(right[i])
+		ribbons.surface_set_color(cols[i + 1])
+		ribbons.surface_add_vertex(right[i + 1])
+		ribbons.surface_set_color(cols[i])
+		ribbons.surface_add_vertex(left[i])
+		ribbons.surface_set_color(cols[i + 1])
+		ribbons.surface_add_vertex(right[i + 1])
+		ribbons.surface_add_vertex(left[i + 1])
 
 
 # --- one-shots ------------------------------------------------------------

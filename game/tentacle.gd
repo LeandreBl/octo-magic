@@ -94,8 +94,12 @@ func follow(center: Vector2, heading: float, delta: float, t: float,
 		walls := Rect2(-1e9, -1e9, 2e9, 2e9), obstacles: Array = [], map := false) -> void:
 	var length := LENGTH * size
 	var root_r := ROOT * size
-	var reach := root_r + length * 1.5 + THICK
-	map = map and Arena.boxes.any(func(b: Rect2): return b.grow(reach).has_point(center))  # none near: skip it
+	var reach := root_r + length * 2.0 + THICK + 1.0  # the farthest a point, the foot or a step's spot gets, and a point's own
+	var zones := []  # the boxes (grown by a point's reach) of the map's zones its points may touch: only by them is slide called
+	if map:  # the bucket of the centre holds every zone within Arena.BUCKET of it
+		for e in Arena.buckets.get(Vector2i((center / Arena.BUCKET).floor()), []):
+			if Arena.boxes[e[0]].grow(reach).has_point(center):
+				zones.append(Arena.boxes[e[0]].grow(THICK + 1.0))
 	if chain.is_empty():
 		_heading = heading
 	_heading = lerp_angle(_heading, heading, 1.0 - exp(-TURN * delta))
@@ -123,7 +127,7 @@ func follow(center: Vector2, heading: float, delta: float, t: float,
 		var lift := sin(PI * s)
 		if _reaching:  # the spot ahead moves with the body: aimed at until the tip lands
 			_to = _free(base + Vector2.from_angle(heading + _side * _reach) * length * (PUSH_NEAR if _pushes else REACH_FAR),
-					walls, obstacles, map)
+					walls, obstacles, zones)
 		foot = _from.lerp(_to, ease(s, -2.0)).lerp(base, LIFT * lift)  # drawn back up, then laid down
 		hold = 0.3  # lifted: the muscle shapes it more than the path
 	else:
@@ -145,7 +149,7 @@ func follow(center: Vector2, heading: float, delta: float, t: float,
 			var spot := rest + lead.limit_length(length * LEAD)
 			if shift:
 				spot = rest + Vector2.from_angle(randf() * TAU) * length * 0.15
-			_to = _free(spot, walls, obstacles, map)  # reaching: aimed at each frame of the step
+			_to = _free(spot, walls, obstacles, zones)  # reaching: aimed at each frame of the step
 			_step_len = FIDGET_TIME if shift else STEP_TIME * pace
 			_step_t = _step_len
 			_fidget = randf_range(1.5, 5.0)
@@ -168,6 +172,7 @@ func follow(center: Vector2, heading: float, delta: float, t: float,
 		_old[i] = chain[i]
 		chain[i] += v
 	var seg := length / (POINTS - 1)
+	var inner := walls.grow(-THICK)
 	for k in 6:
 		chain[0] = base
 		chain[1] = chain[1].lerp(base + (foot - base).normalized() * seg, ROOT_STIFF)  # aimed at its tip's spot
@@ -187,15 +192,15 @@ func follow(center: Vector2, heading: float, delta: float, t: float,
 		chain[POINTS - 1] = chain[POINTS - 1].lerp(foot, 0.6 * hold)  # the sucker holds, after the muscle
 		for i in range(1, POINTS):  # then the length again, from the base: a sucker left behind never stretches the arm
 			chain[i] = chain[i - 1] + (chain[i] - chain[i - 1]).normalized() * seg
-		for i in range(1, POINTS):
-			chain[i] = _free(chain[i], walls, obstacles, map and k == 5)  # the map's zones on the last pass: slide is costly
+		for i in range(1, POINTS):  # the map's zones on the last pass: slide is costly
+			if obstacles or k == 5 or not inner.has_point(chain[i]):  # else _free would not move it
+				chain[i] = _free(chain[i], walls, obstacles, zones if k == 5 else [])
 	for i in range(1, POINTS):  # a bounce off the walls: the speed into one flips, damped
-		var inner := walls.grow(-THICK)
 		if chain[i].x <= inner.position.x or chain[i].x >= inner.end.x:
 			_old[i].x = chain[i].x + (chain[i].x - _old[i].x) * BOUNCE
 		if chain[i].y <= inner.position.y or chain[i].y >= inner.end.y:
 			_old[i].y = chain[i].y + (chain[i].y - _old[i].y) * BOUNCE
-	foot = _free(foot, walls, obstacles, map)
+	foot = _free(foot, walls, obstacles, zones)
 	chain[0] = base
 
 
@@ -204,13 +209,16 @@ func lifted() -> float:
 	return sin(PI * (1.0 - maxf(_step_t, 0.0) / _step_len)) if _step_t > 0.0 else 0.0
 
 
-## `p` pushed out of the obstacles' circles, then of the map's zones (`map`), then inside the walls.
-static func _free(p: Vector2, walls: Rect2, obstacles: Array, map := false) -> Vector2:
+## `p` pushed out of the obstacles' circles, then of the map's zones (Arena.slide) when
+## in one of the `zones` boxes, then inside the walls.
+static func _free(p: Vector2, walls: Rect2, obstacles: Array, zones: Array = []) -> Vector2:
 	for o in obstacles:
 		var d: Vector2 = p - o[0]
 		var r: float = o[1] + THICK
 		if d.length_squared() < r * r:
 			p = o[0] + (d if d != Vector2.ZERO else Vector2.RIGHT).normalized() * r
-	if map:
-		p = Arena.slide(p, Vector2.ZERO, THICK)
+	for b: Rect2 in zones:
+		if b.has_point(p):  # else slide would not move it
+			p = Arena.slide(p, Vector2.ZERO, THICK)
+			break
 	return p.clamp(walls.position + Vector2(THICK, THICK), walls.end - Vector2(THICK, THICK))

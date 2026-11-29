@@ -392,7 +392,7 @@ static func octo(px: int, animate := true, hat: Variant = null) -> TextureRect:
 	sway.wait_time = 1.0 / 30.0
 	sway.autostart = true
 	sway.process_mode = Node.PROCESS_MODE_ALWAYS  # the menus pause the tree
-	sway.timeout.connect(func(): step.call(sway.wait_time))
+	sway.timeout.connect(func(): if r.is_visible_in_tree(): step.call(sway.wait_time))  # a hidden screen's (the shop's in a run) waits
 	r.add_child(sway)
 	return r
 ## A painted frame of assets/ui (tools/paint_ui.py) 9-sliced: its corners kept,
