@@ -19,20 +19,20 @@ const FLOOR := 45.0  # fps: under it for SAMPLE s of a run, auto goes a level do
 const SAMPLE := 6.0  # s
 const GRACE := 4.0  # s after a run starts (its warm-up, the loading screen) not judged
 ## shadows: 0 none, 1 one map (orthogonal), 2 two cascades; grass, particles,
-## lights: shares of the tufts, of each emitter's particles and of the bursts
-## alive at once (hits, deaths: each emitter a draw), of each pool's
-## lights; scale: of the 3D resolution; ratio: the most screen pixels per
+## lights: shares of the tufts, of each emitter's particles, of each pool's
+## lights; bursts: the one-shot bursts alive at once (SpellVfx's impacts and
+## hits, MonsterFx's of the dying: each emitter is a pass and a draw); scale: of the 3D resolution; ratio: the most screen pixels per
 ## CSS pixel on the web (a phone's 2.6 costs 7 times the pixels of 1);
 ## icons: the HUD's spell icons play live; crowd: the monsters' bodies (the
 ## living and the falling) from which they animate every other frame (every
 ## third from twice as many: Monster3D.advance), the CPU's heaviest load.
 const SETS := {
 	"low": {"shadows": 0, "grass": 0.0, "particles": 0.35, "lights": 0.4, "scale": 0.7, "ratio": 1.0, "msaa": false,
-		"glow": false, "icons": false, "crowd": 16},
+		"glow": false, "icons": false, "crowd": 16, "bursts": 8},
 	"medium": {"shadows": 1, "grass": 0.5, "particles": 0.6, "lights": 0.7, "scale": 0.85, "ratio": 1.5, "msaa": false,
-		"glow": true, "icons": true, "crowd": 32},
+		"glow": true, "icons": true, "crowd": 32, "bursts": 16},
 	"high": {"shadows": 2, "grass": 1.0, "particles": 1.0, "lights": 1.0, "scale": 1.0, "ratio": 2.0, "msaa": true,
-		"glow": true, "icons": true, "crowd": 80},
+		"glow": true, "icons": true, "crowd": 80, "bursts": 48},
 }
 
 static var hub := Hub.new()

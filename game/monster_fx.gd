@@ -14,10 +14,7 @@ const ARROW := "res://assets/models/kaykit/weapons/Skeleton_Arrow.gltf"
 const LIGHTS_MAX := 10  # lights of shots and zones alive at once (bosses' auras aside)
 
 static var lights := 0  # alive (light)
-## A horde's death bursts (burst's `capped`) alive at once, at the graphics
-## quality's share (Quality.amount): each emitter is a pass and a draw a frame.
-const BURSTS_MAX := 40
-static var bursts := 0
+static var bursts := 0  # a horde's death bursts alive (burst's `capped`): Quality.s.bursts at most
 
 static var _cache := {}
 
@@ -109,10 +106,11 @@ static func particles(amount: int, life: float, radius: float, up: float, colors
 
 
 ## A one-shot burst of particles at world point `at` under `parent`, freed
-## once it played; `capped`: none (null) past BURSTS_MAX of them.
+## once it played; `capped`: none (null) past the graphics quality's bursts
+## alive at once (each emitter is a pass and a draw a frame).
 static func burst(parent: Node, at: Vector3, amount: int, life: float, radius: float, speed: float,
 		colors: Array, size: float, fall := 0.0, spread := 180.0, capped := false) -> GPUParticles3D:
-	if capped and bursts >= Quality.amount(BURSTS_MAX):
+	if capped and bursts >= Quality.s.bursts:
 		return null
 	var p := particles(amount, life, radius, speed, colors, size, fall, spread)
 	if capped:

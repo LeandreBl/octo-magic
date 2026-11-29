@@ -121,6 +121,9 @@ class Stage extends Node2D:
 		t += delta
 		for i in bodies.size():
 			bodies[i].position = _spot(i, bodies.size())
+		var vp := get_viewport() as SubViewport
+		if vp and Engine.get_process_frames() % 2 == 0:  # drawn at half the frame rate: a small icon, a whole scene (glow, MSAA) to draw
+			vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 	func _spot(i: int, n: int) -> Vector2:
 		match spell.emit.body.shape:

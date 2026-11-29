@@ -13,7 +13,6 @@ const H := 1.0  # m: a flying bolt's height
 const GEM_H := 1.3  # m: the staff's gem height, where arcs and cones leave
 const HIT_H := 0.7  # m: where an arc strikes an enemy
 const MAX_LIGHTS := 16  # spell lights alive at once
-const MAX_BURSTS := 48  # one-shot bursts alive at once (impacts, hits), at the graphics quality's particles share
 const LINGER := 1.0  # s: a vfx outlives its body this long, its particles fading
 const ARC_EVERY := 2  # frames between two redraws of a lightning arc's jags
 const TAIL := 0.07  # s: how far back in time a bolt's comet tail reaches (times vfx.trail)
@@ -434,7 +433,7 @@ func _strip(pts: PackedVector3Array, w: float, c: Color, taper := true) -> void:
 ## element's touch (fire puffs, ice shards, poison droplets, arcane motes).
 ## `power` 1 is a bolt's; a light only when asked and the pool allows.
 static func burst(parent: Node, at: Vector3, color: Color, element: String, power := 1.0, lit := true) -> Node3D:
-	var n := _one_shot(parent, at, 1.2)
+	var n := _one_shot(parent, at, 0.8)  # its sparks live half a second: no longer held against the cap
 	if not n:
 		return null
 	var hot := color.lerp(Color.WHITE, 0.65)
@@ -510,10 +509,11 @@ static func halo(parent: Node, at: Vector2, radius: float, time: float) -> void:
 		"vel": Vector2(3.0, 6.0), "damp": 2.0, "scale": Vector2(0.5, 1.2), "align": true}), true))
 
 
-## A one-shot holder at `at`, freed after `life` s; null past MAX_BURSTS
+## A one-shot holder at `at`, freed after `life` s; null past the graphics
+## quality's bursts alive at once (Quality.s.bursts)
 ## (unless `always`: rare, big effects).
 static func _one_shot(parent: Node, at: Vector3, life: float, always := false) -> Node3D:
-	if not is_instance_valid(parent) or (bursts >= Quality.amount(MAX_BURSTS) and not always):
+	if not is_instance_valid(parent) or (bursts >= Quality.s.bursts and not always):
 		return null
 	var n := Node3D.new()
 	n.position = at
