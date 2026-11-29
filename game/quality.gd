@@ -19,7 +19,8 @@ const FLOOR := 45.0  # fps: under it for SAMPLE s of a run, auto goes a level do
 const SAMPLE := 6.0  # s
 const GRACE := 4.0  # s after a run starts (its warm-up, the loading screen) not judged
 ## shadows: 0 none, 1 one map (orthogonal), 2 two cascades; grass, particles,
-## lights: shares of the tufts, of each emitter's particles, of each pool's
+## lights: shares of the tufts, of each emitter's particles and of the bursts
+## alive at once (hits, deaths: each emitter a draw), of each pool's
 ## lights; scale: of the 3D resolution; ratio: the most screen pixels per
 ## CSS pixel on the web (a phone's 2.6 costs 7 times the pixels of 1);
 ## icons: the HUD's spell icons play live; crowd: the monsters' bodies (the

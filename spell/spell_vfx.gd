@@ -13,7 +13,7 @@ const H := 1.0  # m: a flying bolt's height
 const GEM_H := 1.3  # m: the staff's gem height, where arcs and cones leave
 const HIT_H := 0.7  # m: where an arc strikes an enemy
 const MAX_LIGHTS := 16  # spell lights alive at once
-const MAX_BURSTS := 48  # one-shot bursts alive at once (impacts, hits)
+const MAX_BURSTS := 48  # one-shot bursts alive at once (impacts, hits), at the graphics quality's particles share
 const LINGER := 1.0  # s: a vfx outlives its body this long, its particles fading
 const ARC_EVERY := 2  # frames between two redraws of a lightning arc's jags
 const TAIL := 0.07  # s: how far back in time a bolt's comet tail reaches (times vfx.trail)
@@ -513,7 +513,7 @@ static func halo(parent: Node, at: Vector2, radius: float, time: float) -> void:
 ## A one-shot holder at `at`, freed after `life` s; null past MAX_BURSTS
 ## (unless `always`: rare, big effects).
 static func _one_shot(parent: Node, at: Vector3, life: float, always := false) -> Node3D:
-	if not is_instance_valid(parent) or (bursts >= MAX_BURSTS and not always):
+	if not is_instance_valid(parent) or (bursts >= Quality.amount(MAX_BURSTS) and not always):
 		return null
 	var n := Node3D.new()
 	n.position = at

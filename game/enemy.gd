@@ -434,9 +434,9 @@ class Corpse extends Node2D:
 		_throw = View.at(away).normalized() * r * 1.2
 		var parent := get_parent() if get_parent() else self
 		MonsterFx.burst(parent, View.at(position, r) + _throw * 0.3, 12 + int(radius / 2.0), 0.9, r * 0.5, 3.0 + r * 3.0,
-			[Color(0.95, 0.9, 0.8, 1.0), Color(0.6, 0.55, 0.5, 0.0)], r * 0.18, 9.0, 60.0)  # chunks
+			[Color(0.95, 0.9, 0.8, 1.0), Color(0.6, 0.55, 0.5, 0.0)], r * 0.18, 9.0, 60.0, true)  # chunks
 		MonsterFx.burst(parent, View.at(position, r), 16, 0.5, r * 0.3, 4.0 + r * 3.0,
-			[Color(c * 2.0, 1.0), Color(c, 0.0)], r * 0.08, 0.0, 180.0)  # sparks
+			[Color(c * 2.0, 1.0), Color(c, 0.0)], r * 0.08, 0.0, 180.0, true)  # sparks
 		View.flash(position, radius * 6.0, 0.35, c.lerp(Color.WHITE, 0.5))
 		if radius >= BIG:
 			Feel.hitstop(0.06)
@@ -463,7 +463,7 @@ class Corpse extends Node2D:
 		var c: Color = Monster3D.LOOKS.get(look, {}).get("eyes", Color(0.35, 0.95, 1.0))
 		var r := radius * View.PX
 		MonsterFx.burst(get_parent() if get_parent() else self, View.at(position, r), 10, 0.8, r * 0.6, 1.5,
-			[Color(c, 0.0), Color(c * 1.5, 0.9), Color(c, 0.0)], r * 0.4, -1.5, 30.0)
+			[Color(c, 0.0), Color(c * 1.5, 0.9), Color(c, 0.0)], r * 0.4, -1.5, 30.0, true)
 
 
 @rpc("authority", "call_local", "reliable")
