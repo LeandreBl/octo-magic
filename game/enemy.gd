@@ -29,7 +29,7 @@ const BOSS_CATCH_UP := 1.2  # out of cast range, a boss walks this much faster t
 const PREDICT_SHARE := 0.2  # of the enemies lead their mage: walk to cut it off, shoot where it will be
 const PREDICT_MAX := 1.5  # s: the farthest ahead they guess
 const WAY_EVERY := 6  # physics frames between two Arena.way of an enemy away from its mage (staggered)
-const WAY_NEAR := 120.0  # px: closer to its mage, every frame
+const WAY_NEAR := 120.0  # px: closer to its mage, every other frame
 const DOT_EVERY := 0.5  # s between two numbers of its burns and poisons
 const CRIT_WINDOW := 0.25  # s a critical hit marks its hp drop (crit_at)
 const BIG_HIT := 0.3  # of its max hp in one hit: a big one (hit-stop, camera)
@@ -236,11 +236,11 @@ func _afflict(p: Node2D) -> void:
 
 
 ## The direction its AI walks, `to`: from it to its mage. It goes toward the
-## mage around the walls (Arena.way: every WAY_EVERY frames when far, a
-## crowd's worth of them is the host's heaviest work).
+## mage around the walls (Arena.way: every WAY_EVERY frames when far, every
+## other one when near; a crowd's worth of them is the host's heaviest work).
 func _steer(to: Vector2) -> Vector2:
 	var ai: String = data.get("ai", "chase")
-	if not _way or to.length() < WAY_NEAR or (Engine.get_physics_frames() + get_instance_id()) % WAY_EVERY == 0:
+	if not _way or (Engine.get_physics_frames() + get_instance_id()) % (2 if to.length() < WAY_NEAR else WAY_EVERY) == 0:
 		_way = Arena.way(position, position + to, radius)
 	var w := _way
 	if predicts and w.dot(to.normalized()) > 0.9:  # in the open: cuts it off (around walls it follows the path)

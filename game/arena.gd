@@ -67,10 +67,16 @@ static func spawn_point(seen: Array, r := 16.0) -> Vector2:
 	var snap := func(v: Vector2):  # a grave on its grid, or the grid's nearest cell to it (a boss beside a narrow grave)
 		var c: Variant = _on_grid(v, r)
 		return null if c == null else v if grid.links.has(Vector2i((v / CELL).floor())) else (Vector2(c) + Vector2(0.5, 0.5)) * CELL
-	var graves: Array = spawns.map(func(s): return snap.call(Vector2(s[0], s[1]))).filter(func(v): return v != null)
+	if not grid.has("graves"):  # snapped once per grid
+		grid.graves = spawns.map(func(s): return snap.call(Vector2(s[0], s[1]))).filter(func(v): return v != null)
+	var graves: Array = grid.graves
 	var shown: Array = graves.filter(hidden)
 	if shown:
 		return shown.pick_random() + Vector2(randf_range(-8, 8), randf_range(-8, 8))
+	for i in 32:  # a random spot of the ground off every view: drawn at random rather than all of them sifted (thousands)
+		var v: Vector2 = grid.ground.pick_random() if grid.ground else START
+		if hidden.call(v):
+			return v
 	var free: Array = grid.ground.filter(hidden)
 	if free:
 		return free.pick_random()
@@ -81,6 +87,10 @@ static func spawn_point(seen: Array, r := 16.0) -> Vector2:
 
 
 const CELL := 24.0  # the walkable grid's step
+## Steps: a mage this close (on the grid) to a cell a flow field was walked to
+## is reached down that field (Arena.way): a mage walking does not walk a field
+## (a BFS of the whole grid, a frame's worth on the web) at every cell.
+const REUSE := 2
 ## The movers' sizes a grid is walked for: a mover uses the first at least its
 ## radius (pickups and mages 16, monsters 24, bosses 60).
 const SIZES := [16.0, 24.0, 60.0]
@@ -168,6 +178,11 @@ static func way(from: Vector2, to: Vector2, r := 16.0) -> Vector2:
 	var at: Variant = _nearest(from, r)
 	if goal == null or at == null or _open(from, to, links):
 		return (to - from).normalized()
+	if not fields.has(goal):
+		for f: Dictionary in fields.values():  # one walked from a cell a step or two from it leads there too: a BFS is costly
+			if f.get(goal, REUSE + 1) <= REUSE:
+				fields[goal] = f
+				break
 	if not fields.has(goal):
 		if fields.size() > 16:  # ponytail: drops every field at once, an LRU if mages hop cells faster than that
 			fields.clear()

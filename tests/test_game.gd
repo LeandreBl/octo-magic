@@ -801,10 +801,11 @@ func _test_feel(world: Node2D) -> void:
 	e.take_damage(e.hp - 3.0)
 	await physics_frame
 	check(shown.call("%d" % roundi(e.max_hp - 8.0)), "a hit floats its number")
+	var before := view.find_children("*", "Label3D", false, false).size()  # by count: the last one may read "1" too (a variant's hp)
 	Settings.set_value("feel", "numbers", false)
 	e.take_damage(1.0)
 	await physics_frame
-	check(not shown.call("1"), "no numbers once turned off")
+	check(view.find_children("*", "Label3D", false, false).size() <= before, "no numbers once turned off")
 	Settings.set_value("feel", "numbers", true)
 	e.take_damage(1e9)
 	await process_frame
