@@ -218,7 +218,7 @@ func _pose(delta: float) -> void:
 		glow = cast
 	glow *= 1.0 - _down
 	_gem_mat.emission_energy_multiplier = 0.8 + 5.0 * glow
-	light.light_energy = (1.8 + 3.5 * glow) * (1.0 - _down)
+	light.light_energy = (2.3 + 3.5 * glow) * (1.0 - _down)
 	light.omni_range = 4.5 + 2.0 * glow
 	crystal.scale = Vector3.ONE * (1.0 + 0.35 * glow)
 	crystal.rotation.y = _clock * 1.5
