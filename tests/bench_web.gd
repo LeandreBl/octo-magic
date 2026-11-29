@@ -25,6 +25,8 @@ func _initialize() -> void:
 		root.add_child(main)
 		for i in 5:
 			await process_frame
+	while main.get_node("UI")._launching:  # the loading screen's warm-up (View.warm): a player's run starts after it
+		await process_frame
 	if o.has("quality"):
 		Settings.set_value("display", "quality", o.quality)  # not saved; auto would lower it
 	main.start_run()

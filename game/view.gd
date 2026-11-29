@@ -275,6 +275,8 @@ func warm() -> void:
 	loading.emit(tr("Spells"))
 	for el in ["fire", "ice", "lightning", "poison", "arcane"]:
 		SpellVfx.burst(holder, Vector3.ZERO, Color.WHITE, el)
+	SpellVfx.halo(holder, Vector2.ZERO, 60.0, 0.3)  # the level-up's ground shockwave (spell/ground.gdshader) and motes
+	SpellVfx.blast(holder, Vector2.ZERO, 20.0, Color.WHITE)
 	for i in WARM_FRAMES:
 		await get_tree().process_frame
 	holder.queue_free()
