@@ -97,8 +97,8 @@ func follow(center: Vector2, heading: float, delta: float, t: float,
 	var reach := root_r + length * 2.0 + THICK + 1.0  # the farthest a point, the foot or a step's spot gets, and a point's own
 	var zones := []  # the boxes (grown by a point's reach) of the map's zones its points may touch: only by them is slide called
 	if map:  # the bucket of the centre holds every zone within Arena.BUCKET of it
-		for e in Arena.buckets.get(Vector2i((center / Arena.BUCKET).floor()), []):
-			if Arena.boxes[e[0]].grow(reach).has_point(center):
+		for e: Array in Arena.buckets.get(Vector2i((center / Arena.BUCKET).floor()), []):
+			if Arena.boxes[e[0]].grow(reach).has_point(center) and not e[1].is_empty():  # one far all round: slide skips it
 				zones.append(Arena.boxes[e[0]].grow(THICK + 1.0))
 	if chain.is_empty():
 		_heading = heading
@@ -192,9 +192,10 @@ func follow(center: Vector2, heading: float, delta: float, t: float,
 		chain[POINTS - 1] = chain[POINTS - 1].lerp(foot, 0.6 * hold)  # the sucker holds, after the muscle
 		for i in range(1, POINTS):  # then the length again, from the base: a sucker left behind never stretches the arm
 			chain[i] = chain[i - 1] + (chain[i] - chain[i - 1]).normalized() * seg
-		for i in range(1, POINTS):  # the map's zones on the last pass: slide is costly
-			if obstacles or k == 5 or not inner.has_point(chain[i]):  # else _free would not move it
-				chain[i] = _free(chain[i], walls, obstacles, zones if k == 5 else [])
+		var late := k >= 4  # out of the enemies on the last two passes, of the map's zones on the last: they are costly
+		for i in range(1, POINTS):
+			if late or not inner.has_point(chain[i]):  # else _free would not move it
+				chain[i] = _free(chain[i], walls, obstacles if late else [], zones if k == 5 else [])
 	for i in range(1, POINTS):  # a bounce off the walls: the speed into one flips, damped
 		if chain[i].x <= inner.position.x or chain[i].x >= inner.end.x:
 			_old[i].x = chain[i].x + (chain[i].x - _old[i].x) * BOUNCE

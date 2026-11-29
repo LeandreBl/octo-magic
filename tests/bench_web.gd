@@ -6,16 +6,17 @@ extends SceneTree
 ## percentiles (ms). Native: godot --path . --script tests/bench_web.gd -- wave=8
 ## Web: an export including it as run/main_loop_type (a class_name; release
 ## builds ignore --script), with GODOT_CONFIG.args = ["--", "wave=8", ...].
-## wave=8 seconds=30 quality=high|medium|low (Options > Graphics, not saved)
+## wave=8 seconds=30 seed=1 quality=high|medium|low (Options > Graphics, not saved)
 ## set=shadows:0,icons:false: that level's settings overridden (what costs?)
 
 var times := PackedFloat32Array()
 
 
 func _initialize() -> void:
-	var o := {"wave": "8", "seconds": "30"}
+	var o := {"wave": "8", "seconds": "30", "seed": "1"}
 	for a in OS.get_cmdline_user_args():
 		o[a.get_slice("=", 0)] = a.get_slice("=", 1)
+	seed(int(o.seed))  # runs alike, to compare (the frame times still sway them)
 	for i in 5:
 		await process_frame
 	var main: Node = current_scene  # the web export runs it as its main loop (run/main_loop_type), the scene loaded
@@ -69,12 +70,15 @@ func _initialize() -> void:
 			p.aim = (near.position - p.position).normalized()
 		if Time.get_ticks_msec() - last >= 1000:
 			last = Time.get_ticks_msec()
-			print("BENCH fps=%d rcpu=%.1fms rgpu=%.1fms enemies=%d wave=%d process=%.1fms physics=%.1fms draws=%d objects=%d prims=%dk nodes=%d" % [
+			var vp := root.get_viewport_rid()
+			var info := func(type: int) -> int: return RenderingServer.viewport_get_render_info(vp, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+			print("BENCH fps=%d rcpu=%.1fms rgpu=%.1fms enemies=%d wave=%d process=%.1fms physics=%.1fms draws=%d (seen %d shadows %d 2d %d) objects=%d prims=%dk nodes=%d" % [
 				Engine.get_frames_per_second(), RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu(),
 				RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()), get_nodes_in_group("enemies").size(), root.get_node("Run").wave,
 				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
-				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), info.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE),
+				info.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW), info.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS),
 				Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 				Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000,
 				Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])

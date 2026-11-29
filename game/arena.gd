@@ -337,9 +337,11 @@ static func slide(pos: Vector2, motion: Vector2, r: float) -> Vector2:
 				tangent = -tangent
 			p = c + (n * min_d + tangent * motion.length()).normalized() * min_d
 	var near: Array = buckets.get(Vector2i((p / BUCKET).floor()), []) if r < BUCKET / 2.0 else _every
-	var close := []  # the zones within its reach, and a push's (out of one, into a neighbour): the few it may touch
-	for e in near:
-		if boxes[e[0]].grow(r * 3.0 + 1.0).has_point(p):
+	# The zones within its reach, and a push's (out of one, into a neighbour): the few it may touch. One
+	# without an edge near its cell (the out of bounds round the whole map) only if it is deep inside it.
+	var close := []
+	for e: Array in near:
+		if boxes[e[0]].grow(r * 3.0 + 1.0).has_point(p) and (not e[1].is_empty() or Geometry2D.is_point_in_polygon(p, polygons[e[0]])):
 			close.append(e)
 	near = close
 	for _sweep in 3:  # pushed out to r from its nearest edge, sliding along it; thrice: out of one may push into a neighbour

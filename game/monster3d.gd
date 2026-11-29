@@ -40,7 +40,6 @@ const RUN_FROM := 125.0  # px/s: faster ones run
 const STRIDE := 2.4  # m/s a walk cycle covers at scale 1 (calibration knob: feet not sliding)
 const STRIDE_RUN := 4.5
 const PURPLE := Color(0, 0, 0, 0)
-const CROWD := 80  # bodies from which they animate every other frame (every third from twice as many)
 const STATUS_FX := ["freeze", "stun", "burn", "poison"]  # statuses shown by an effect (MonsterFx.aura)
 ## look -> how it looks:
 ##   model (assets/models/kaykit/<model>.glb), or argile (ARGILE<argile>.glb,
@@ -287,7 +286,7 @@ func advance(dt: float) -> void:
 	if not anim:
 		return
 	_pending = minf(_pending + dt, 0.25)
-	if (Engine.get_process_frames() + get_instance_id()) % mini(1 + alive / CROWD, 3):
+	if (Engine.get_process_frames() + get_instance_id()) % mini(1 + alive / Quality.s.crowd, 3):
 		return  # a crowd moves at half, a third of the frame rate
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam and not cam.is_position_in_frustum(global_position):

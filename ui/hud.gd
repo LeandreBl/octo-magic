@@ -338,7 +338,9 @@ func _process(_delta: float) -> void:
 		ui[6].text = ("%.1f" % left) if left > 0.05 and sp.cooldown >= 1.0 else ""
 		var can: bool = p.mana >= cost  # short of mana it still casts, weakened (Player.cast)
 		ui[0].modulate = Color.WHITE if can else Color(0.45, 0.45, 0.6)
-		ui[5].add_theme_stylebox_override("panel", _ready_box if can and left <= 0.05 else _busy_box)
+		var box: StyleBox = _ready_box if can and left <= 0.05 else _busy_box
+		if ui[5].get_theme_stylebox("panel") != box:  # an override set again redoes the panel's theme and layout
+			ui[5].add_theme_stylebox_override("panel", box)
 
 
 ## The panel of spell slot `slot` (the tutorial lights it up).
