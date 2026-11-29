@@ -27,14 +27,14 @@ func _initialize() -> void:
 			await process_frame
 	if o.has("quality"):
 		Settings.set_value("display", "quality", o.quality)  # not saved; auto would lower it
-	if o.has("set"):
+	main.start_run()
+	await process_frame
+	if o.has("set"):  # after the run started: its settings saved (the tutorial seen) apply the level again
 		var q := Quality.s.duplicate()
 		for kv in o.set.split(","):
 			q[kv.get_slice(":", 0)] = str_to_var(kv.get_slice(":", 1))
 		Quality.s = q
 		Quality.hub.changed.emit()
-	main.start_run()
-	await process_frame
 	root.get_node("Run").wave = int(o.wave)  # its monsters: tougher, more of them
 	main.to_spawn = root.get_node("Run").wave_plan(int(o.wave))
 	var p: Node2D = main.local_player()
