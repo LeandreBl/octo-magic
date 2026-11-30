@@ -11,6 +11,7 @@ signal collected(kind: String, value: int)
 const GOLD_TIERS := [[1, 1, 18.0], [2, 3, 22.0], [3, 6, 24.0], [10, 14, 36.0]]
 const RADIUS := 6.0  # px: its body against the obstacles as it flies
 const REFILL := 0.25  # a mana or life orb gives back this share of the max
+const EXPIRE := 30.0  # s: a mana or life orb shrinks to nothing over this, its refill with it
 const QUAD := 4.0
 const QUAD_TIME := 10.0  # s
 const HOPS := [[0.32, 26.0], [0.18, 7.0]]  # gold pops out of the enemy: (duration s, height px) per hop
@@ -38,6 +39,7 @@ var value := 1
 var target: Node2D
 var speed := 0.0
 var age := 0.0  # drawn only: the synced position stays on the floor
+var left := EXPIRE  # s: a mana or life orb's time left (each peer counts its own)
 
 
 var _look: Node3D  # the drop in 3D, hopping and floating
@@ -80,8 +82,13 @@ func _process(delta: float) -> void:
 			tw.tween_property(g, "scale", Vector3.ONE * 1.6, 0.12).set_ease(Tween.EASE_OUT)
 			tw.tween_property(g, "scale", Vector3.ZERO, 0.3).set_ease(Tween.EASE_IN)
 			tw.tween_callback(g.queue_free)
+	if kind in ["mana", "life"]:
+		left -= delta
+		if left <= 0.0 and multiplayer.is_server():
+			queue_free()
 	if not _look:
 		return
+	_look.scale = Vector3.ONE * maxf(fade(), 0.01)
 	var t := Arena.clock + get_instance_id() % 628 * 0.01  # each drop on its own phase
 	var hop := _hop()
 	var h: float = FLOAT.get(kind, 0.0) + hop.x * View.PX
@@ -134,12 +141,17 @@ func wants(p: Node2D) -> bool:
 	return true
 
 
+## A mana or life orb's share left of its refill and size, 1 down to 0 (1 for the rest).
+func fade() -> float:
+	return clampf(left / EXPIRE, 0.0, 1.0)
+
+
 ## Mana and life orbs refill the mage who takes them (the rest goes to Run).
 func give(p: Node2D) -> void:
 	if kind == "life":
-		p.heal(p.stats.hp * REFILL * p.stats.orbs)
+		p.heal(p.stats.hp * REFILL * p.stats.orbs * fade())
 	elif kind == "mana":
-		p.mana = minf(p.stats.mana, p.mana + p.stats.mana * REFILL * p.stats.orbs)
+		p.mana = minf(p.stats.mana, p.mana + p.stats.mana * REFILL * p.stats.orbs * fade())
 	elif kind == "quad":
 		p.afflict("quad", QUAD, QUAD_TIME)
 

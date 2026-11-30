@@ -335,6 +335,12 @@ func _test_augments(run: Object, p: Object) -> void:
 	orb.kind = "mana"
 	orb.give(me)
 	check(me.mana == me.stats.mana * orb.REFILL, "mana orb refills")
+	me.mana = 0.0
+	orb.left = orb.EXPIRE / 2.0
+	orb.give(me)
+	check(is_equal_approx(me.mana, me.stats.mana * orb.REFILL / 2.0), "a mana orb halfway to expiring refills half")
+	orb.left = orb.EXPIRE
+	me.mana = me.stats.mana * orb.REFILL
 	orb.kind = "life"
 	orb.give(me)
 	check(me.hp == me.stats.hp, "life orb heals, capped")
