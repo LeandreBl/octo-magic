@@ -322,11 +322,12 @@ func _on_killed(e: Node2D) -> void:
 	var luck: float = get_tree().get_nodes_in_group("players").reduce(func(m, p): return maxf(m, p.stats.luck), 1.0)
 	_killed.rpc(e.kind, e.xp, e.data.get("look", e.kind), e.position, e.radius, e._angle)
 	var loot: bool = e.data.get("loot", false)  # the Archfiend's imps
-	if Run.is_boss(e.kind):  # a shower of coins around it, its gold split among them
-		var n := mini(e.gold, BOSS_COINS)
+	if Run.is_boss(e.kind):  # a shower of coins around it, half its gold split among them
+		var g: int = maxi(e.gold / 2, 1)
+		var n := mini(g, BOSS_COINS)
 		for i in n:
-			drop("gold", e.gold / n + int(i < e.gold % n), e.position + Vector2.from_angle(randf() * TAU) * randf_range(10, e.radius + 30))
-	elif loot or randf() < 0.5:
+			drop("gold", g / n + int(i < g % n), e.position + Vector2.from_angle(randf() * TAU) * randf_range(10, e.radius + 30))
+	elif randf() < (0.5 if loot else 0.25):  # half the old gold drop rate
 		drop("gold", e.gold, e.position + Vector2(randf_range(-8, 8), randf_range(-8, 8)))
 	if randf() < (0.15 if loot else 0.04):
 		drop("mana", 1, e.position + Vector2(randf_range(-10, 10), -10))
