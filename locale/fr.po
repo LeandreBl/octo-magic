@@ -1230,6 +1230,15 @@ msgstr "Trésors"
 msgid "The graveyard"
 msgstr "Le cimetière"
 
+msgid "Ready"
+msgstr "Prêt"
+
+msgid "Preparing the run…"
+msgstr "Préparation de la partie…"
+
+msgid "Loading the game · %d %%"
+msgstr "Chargement du jeu · %d %%"
+
 msgid "Tutorial"
 msgstr "Tutoriel"
 

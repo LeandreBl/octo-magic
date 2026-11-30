@@ -202,6 +202,8 @@ func show_screen(name: String) -> void:
 	for k in screens:
 		screens[k].visible = k == name
 	sticks.visible = name == ""
+	if is_instance_valid(_menu_load):
+		_menu_load.visible = name != ""
 	if _tutorial:
 		_tutorial.visible = name == ""
 	_toasts.visible = name not in ["", "levelup"]  # in the menus only
@@ -1219,7 +1221,8 @@ func _on_run_ended() -> void:
 	show_screen("end")
 
 
-var _launching := false  # preparing the graveyard, or the menu fading out on Play
+var _launching := false  # preparing the graveyard, or the menu fading out on Play (and the data warming)
+var _menu_load: Control  # _menu_bar while the data warms
 
 
 ## The HUD shows on run_started (in coop only the host starts the run).
@@ -1238,6 +1241,10 @@ func _play(tutorial := false) -> void:
 	var title: Control = screens.title
 	if title.visible:
 		await title.create_tween().set_ignore_time_scale().tween_property(title, "modulate:a", 0.0, TITLE_FADE).finished
+	if View.world and View.world.progress < 1.0:  # the game's data still warming behind the menus: in full, until done
+		var loader := _loader(tr("Preparing the run…"))
+		await _warm()
+		loader.fade()
 	_launching = false
 	if tutorial or (Profile.run.is_empty() and Tutorial.due()):
 		_tutorial = Tutorial.new()
@@ -1255,28 +1262,63 @@ func _play(tutorial := false) -> void:
 		main.resume_run()
 
 
-## At launch, under the loading screen: the graveyard built and every monster
-## warmed (Main.ensure_map), then the living title shows. Play waits for it.
+## At launch, under the loading screen: only the graveyard, the title's
+## backdrop (Main.ensure_map); the monsters, shots and spells warm behind the
+## menus (View.warm), shown by a thin bar at their bottom (_menu_bar). The
+## first launch's intro waits for them all, on the loading screen.
 func _prepare() -> void:
 	_launching = true
-	var loader := _loader()
-	var what: Label = loader.get_node("What")
-	what.text = tr("The graveyard")
+	var loader := _loader(tr("Loading…"))
 	for i in 2:  # painted before the work starts
 		await get_tree().process_frame
-	var show_what := func(t: String): what.text = t
-	if View.world:
-		View.world.loading.connect(show_what)
-	if main.ensure_map() and View.world:
-		await View.world.warmed  # the monsters' looks, shots, drops and spells drawn once (View.warm)
-	if View.world:
-		View.world.loading.disconnect(show_what)
+	main.ensure_map()  # starts View.warm
+	_menu_bar()
+	var intro: bool = not Settings.get_value("general", "intro_seen", false) and DisplayServer.get_name() != "headless"
+	if intro:
+		await _warm()
 	_launching = false
-	if not Settings.get_value("general", "intro_seen", false) and DisplayServer.get_name() != "headless":
-		play_intro()  # the first launch, the map ready
-	var tw := loader.create_tween().set_ignore_time_scale()
-	tw.tween_property(loader, "modulate:a", 0.0, 0.6)
-	tw.tween_callback(loader.queue_free)
+	if intro:
+		play_intro()  # the first launch, everything ready
+	loader.fade()
+
+
+## Until View.warm is done (at once when it is).
+func _warm() -> void:
+	if View.world and View.world.progress < 1.0:
+		await View.world.warmed
+
+
+## The thin bar at the bottom of the menus while the game's data warms
+## (View.warm), with what is under way; gone once warmed.
+func _menu_bar() -> void:
+	if not View.world or View.world.progress >= 1.0:
+		return
+	var bar := Control.new()
+	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.offset_top = -34
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fill := ProgressBar.new()
+	fill.show_percentage = false
+	fill.max_value = 1.0
+	fill.step = 0.0
+	fill.add_theme_stylebox_override("fill", UITheme.fill(UITheme.GOLD))
+	fill.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	fill.offset_top = -6
+	bar.add_child(fill)
+	var what := UITheme.label("", "Caption", 14)
+	what.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	what.offset_left = 16
+	what.offset_right = -16
+	bar.add_child(what)
+	root.add_child(bar)
+	var show := func(t: String):
+		fill.value = View.world.progress
+		what.text = tr("Loading the game · %d %%") % roundi(View.world.progress * 100.0) + ("  ·  " + t if t else "")
+	show.call("")
+	View.world.loading.connect(show)
+	View.world.warmed.connect(bar.queue_free)
+	_menu_load = bar
+	bar.visible = current != ""
 
 
 ## The tutorial is over (done or skipped): not shown again on this device;
@@ -1294,36 +1336,18 @@ func _end_tutorial() -> void:
 		show_screen("title")
 
 
-## A black screen saying the run is loading, above every screen, until freed.
-func _loader() -> Control:
-	var black := ColorRect.new()
-	black.color = Color.BLACK
-	black.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	var mage := UITheme.octo(160)
-	mage.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(mage)
-	box.add_child(UITheme.label(tr("Loading…"), "Header"))
-	box.theme = root.theme
-	black.add_child(box)
-	var what := UITheme.label("", "Caption", 18)  # what is being prepared, bottom right
-	what.name = "What"
-	what.theme = root.theme
-	what.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	what.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
-	what.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	what.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	black.add_child(what)
+## The loading screen titled `head`, above every screen until it fades
+## (Loader.fade).
+func _loader(head: String) -> Loader:
+	var l := Loader.new()
+	l.head = head
+	l.theme = root.theme
 	var top := CanvasLayer.new()  # above every screen and the HUD's own layers
 	top.layer = 100
-	top.add_child(black)
+	top.add_child(l)
 	add_child(top)
-	black.tree_exited.connect(top.queue_free)
-	return black
+	l.tree_exited.connect(top.queue_free)
+	return l
 
 
 ## Solo: the run is kept as it was at the start of the wave, Play continues it.
@@ -1365,3 +1389,76 @@ class TouchSticks extends Control:
 			draw_circle(base, r, Color(1, 1, 1, 0.08))
 			draw_arc(base, r, 0.0, TAU, 48, Color(UITheme.GOLD, 0.5), 3.0, true)
 			draw_circle(knob, r * 0.35, Color(UITheme.TEXT, 0.35))
+
+
+## The loading screen: the octo-mage, a big bar of the game's data being
+## prepared (View.warm), what is under way and every step, ticked once done.
+class Loader extends ColorRect:
+	var head := ""
+	var _bar := ProgressBar.new()
+	var _pct := UITheme.label("", "Subheader")
+	var _what := UITheme.label("", "", 22, UITheme.TEXT_DIM)
+	var _steps := VBoxContainer.new()
+
+	func _ready() -> void:
+		color = UITheme.INK
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var box := VBoxContainer.new()
+		box.set_anchors_preset(Control.PRESET_CENTER)
+		box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		box.grow_vertical = Control.GROW_DIRECTION_BOTH
+		box.add_theme_constant_override("separation", 18)
+		add_child(box)
+		var mage := UITheme.octo(190)
+		mage.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(mage)
+		var title := UITheme.label(head, "Header")
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(title)
+		_bar.custom_minimum_size = Vector2(920, 38)
+		_bar.show_percentage = false
+		_bar.max_value = 1.0
+		_bar.step = 0.0
+		_bar.add_theme_stylebox_override("fill", UITheme.fill(UITheme.GOLD))
+		box.add_child(_bar)
+		var row := HBoxContainer.new()
+		_what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_what.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		row.add_child(_what)
+		row.add_child(_pct)
+		box.add_child(row)
+		_steps.add_theme_constant_override("separation", 6)
+		_steps.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(_steps)
+		var names: Array = ["The graveyard"] + View.WARM_STEPS
+		for n in names:
+			var r := HBoxContainer.new()
+			r.add_theme_constant_override("separation", 12)
+			r.add_child(UITheme.icon_rect(null, 28))
+			r.add_child(UITheme.label(tr(n), "", 24))
+			_steps.add_child(r)
+		if View.world:
+			View.world.loading.connect(_show)
+		_show(tr("The graveyard"))
+
+	## `what`: the step's detail under way (View.loading).
+	func _show(what: String) -> void:
+		var w := View.world
+		var at := w.step + 1 if w else 0  # the graveyard is step 0, built before warm starts
+		_bar.value = w.progress if w else 0.0
+		_pct.text = "%d %%" % roundi(_bar.value * 100.0)
+		_what.text = what if what else tr("Ready")
+		for i in _steps.get_child_count():
+			var r := _steps.get_child(i)
+			var done := i < at or (w and w.progress >= 1.0)
+			var c: Color = UITheme.GOOD if done else UITheme.GOLD if i == at else UITheme.TEXT_DIM
+			r.get_child(0).texture = UITheme.glyph("check" if done else "next", c, 3) if done or i == at else null
+			r.get_child(1).add_theme_color_override("font_color", c)
+
+	## Fades out, then frees itself.
+	func fade() -> void:
+		if View.world and View.world.loading.is_connected(_show):
+			View.world.loading.disconnect(_show)
+		var tw := create_tween().set_ignore_time_scale()
+		tw.tween_property(self, "modulate:a", 0.0, 0.6)
+		tw.tween_callback(queue_free)

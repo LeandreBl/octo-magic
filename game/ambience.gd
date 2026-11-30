@@ -32,6 +32,10 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		set_process(false)
 		return  # nobody listens (see Sfx)
+	if View.world and View.world.progress < 1.0:  # the night starts with the game ready, not under its loading
+		set_process(false)
+		await View.world.warmed
+		set_process(true)
 	_wind = AudioStreamPlayer.new()
 	_wind.stream = Sfx.loop("wind")
 	_wind.bus = "SFX"

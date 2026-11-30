@@ -47,8 +47,12 @@ const SOUL := Color(0.55, 0.8, 1.0)
 const FLASHES_MAX := 8  # flash lights at once: each lit object pays a pass per light (Compatibility)
 const Pickup := preload("res://game/pickup.gd")
 static var world: View
-signal loading(what: String)  # warm: what is being prepared now (the loading screen shows it)
-signal warmed  # warm is done  # the one in the tree, or null (tests)
+signal loading(what: String)  # warm: what is being prepared now (the loading screens show it)
+signal warmed  # warm is done
+## warm's steps, in order: the loading screens list them (step: the one under way).
+const WARM_STEPS := ["Monsters", "Monsters' shots and spells", "Treasures", "Spells"]
+var progress := 0.0  # warm: 0 .. 1, 1 once warmed
+var step := -1  # the WARM_STEPS index warm is at; WARM_STEPS.size() once warmed
 
 var camera := Camera3D.new()
 ## Where the world's sounds are heard from (Sfx.world_player): the local mage,
@@ -255,11 +259,12 @@ func warm() -> void:
 	light.position = Vector3(0.0, 1.0, 0.0)
 	holder.add_child(light)
 	var looks := Monster3D.LOOKS.keys()
-	for i in looks.size():  # one a frame: the loading screen names it while it builds
-		loading.emit(tr("Monsters") + " (%d/%d) · %s" % [i + 1, looks.size(), looks[i]])
+	var total := looks.size() + 3.0  # a monster each, then a unit per other step
+	for i in looks.size():  # one a frame: the loading screens name it while it builds
+		_warm_at(0, tr("Monsters") + " (%d/%d) · %s" % [i + 1, looks.size(), looks[i].capitalize()], i / total)
 		holder.add_child(Monster3D.make(looks[i], 16.0))
 		await get_tree().process_frame
-	loading.emit(tr("Monsters' shots and spells"))
+	_warm_at(1, tr("Monsters' shots and spells"), looks.size() / total)
 	for fx in MonsterFx.SHOTS:
 		holder.add_child(MonsterFx.shot(fx))
 	for mode in MonsterFx.ZONE_MODES.values() + [0]:
@@ -268,11 +273,11 @@ func warm() -> void:
 		MonsterFx.zone_burst(fx, holder, Vector3.ZERO, 1.0, Color.RED)
 	MonsterFx.explosion(holder, Vector3.ZERO, 1.0)
 	await get_tree().process_frame
-	loading.emit(tr("Treasures"))
+	_warm_at(2, tr("Treasures"), (looks.size() + 1) / total)
 	for k in Pickup.GLOW:
 		holder.add_child(Pickup._build(k, 10))
 	await get_tree().process_frame
-	loading.emit(tr("Spells"))
+	_warm_at(3, tr("Spells"), (looks.size() + 2) / total)
 	for el in ["fire", "ice", "lightning", "poison", "arcane"]:
 		SpellVfx.burst(holder, Vector3.ZERO, Color.WHITE, el)
 	SpellVfx.halo(holder, Vector2.ZERO, 60.0, 0.3)  # the level-up's ground shockwave (spell/ground.gdshader) and motes
@@ -280,7 +285,14 @@ func warm() -> void:
 	for i in WARM_FRAMES:
 		await get_tree().process_frame
 	holder.queue_free()
+	_warm_at(WARM_STEPS.size(), "", 1.0)
 	warmed.emit()
+
+
+func _warm_at(at_step: int, what: String, done: float) -> void:
+	step = at_step
+	progress = done
+	loading.emit(what)
 
 
 ## The ground point (world pixels) under a screen point, or under the mouse.
