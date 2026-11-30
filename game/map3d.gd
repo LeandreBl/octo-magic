@@ -164,7 +164,7 @@ static func place(name: String, pos: Vector3, turn: float, size: Vector3) -> Tra
 	var box := mesh(ARGILE + name + ".glb").get_aabb()
 	var s := size / box.size
 	var k := s.x if size.x > 0.0 else s.y
-	var b := Basis(Vector3.UP, turn).scaled(Vector3(k, s.y if size.y > 0.0 else k, s.z if size.z > 0.0 else k))
+	var b := Basis(Vector3.UP, turn).scaled_local(Vector3(k, s.y if size.y > 0.0 else k, s.z if size.z > 0.0 else k))
 	return Transform3D(b, pos - b * Vector3(box.get_center().x, box.position.y, box.get_center().z))
 
 
