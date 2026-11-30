@@ -335,7 +335,7 @@ func _drop_embers(delta: float) -> void:
 		return
 	ember_timer -= EMBER_EVERY
 	var e := SpellBody.new()
-	e.body = Spell._body({"shape": "zone", "size": 14, "lifetime": 2.0, "tick_interval": 0.5,
+	e.body = Spell._body({"shape": "zone", "speed": 0, "size": 24, "lifetime": 2.0, "tick_interval": 0.5,
 		"on_tick": [{"type": "damage", "amount": dmg * caster.stats.damage}]}, 1)
 	e.caster = caster
 	e.spell = spell.merged({"element": "fire", "color": "#ff6a1f"}, true)  # embers burn, whatever the spell

@@ -379,10 +379,12 @@ func _check_channel() -> void:
 	var trail: Array = embers.call()
 	check(trail.size() >= 2 and trail.all(func(z): return z.body.on_tick[0].amount == 6.0 and z.spell.element == "fire" and z.position.y == 600.0),
 		"Favillae III: the fireball leaves a trail of embers, 6 damage a tick, drawn as fire")
-	var burnt: Node2D = at.call(trail[0].position)
+	var ember_at: Vector2 = trail[0].position
+	var burnt: Node2D = at.call(ember_at)
 	for i in 40:
 		await physics_frame
 	check(burnt.hp < 1000.0, "an ember burns the enemy standing on it")
+	check(not is_instance_valid(trail[0]) or trail[0].position == ember_at, "an ember stays where it fell")
 	burnt.free()
 	for n in world.get_children():
 		if n is SpellBody:
