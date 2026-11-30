@@ -14,7 +14,7 @@ const ARROW := "res://assets/models/kaykit/weapons/Skeleton_Arrow.gltf"
 const LIGHTS_MAX := 10  # lights of shots and zones alive at once (bosses' auras aside)
 
 static var lights := 0  # alive (light)
-const TORCHES_MAX := 8  # burning monsters' own lights at once (a horde of them: the first ones lit)
+const TORCHES_MAX := 16  # burning monsters' own lights at once (a horde of them: the first ones lit); 8 at least, whatever the quality
 static var torches := 0  # alive (torch)
 static var bursts := 0  # a horde's death bursts alive (burst's `capped`): Quality.s.bursts at most
 
@@ -339,18 +339,18 @@ class _Writhe extends MeshInstance3D:
 
 # --- attacks: shots, zones, the laser, explosions ------------------------------
 
-## The light a burning monster `m` casts around it, as bright as a lamp
+## The light a burning monster `m` casts around it, a lamp's
 ## (Map3D LAMP_*), flickering; none past TORCHES_MAX.
 static func torch(m: Monster3D, color: Color) -> void:
-	if torches >= Quality.lights(TORCHES_MAX):
+	if torches >= maxi(8, Quality.lights(TORCHES_MAX)):
 		return
 	torches += 1
 	var l := _Flicker.new()
 	l.light_color = color
-	l.light_energy = 7.0  # Map3D LAMP_ENERGY
-	l.omni_range = 8.0
+	l.light_energy = 10.0  # brighter than Map3D LAMP_ENERGY: it hangs lower
+	l.omni_range = 10.0
 	l.shadow_enabled = false
-	l.position.y = m.height() * 0.6
+	l.position.y = maxf(m.height() * 0.6, 2.0)  # high, like a lamp: its light spreads over the ground, not grazing it
 	l.tree_exited.connect(func(): torches -= 1)
 	m.add_child(l)
 
