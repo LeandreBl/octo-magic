@@ -20,8 +20,9 @@ const RIM := 6  # the frame's rails, above and below the slot
 const SLOT := 18  # the slot's height: the bars'
 const TUCK := 4  # the fills run this far under the end caps and dividers: no gap at 100%
 # Diablo's liquids: blood red, deep blue; the XP gold.
-const HP_COLOR := Color("#b3141b")
-const MANA_COLOR := Color("#2346c8")
+# HP and mana a fifth darker and more see-through (alpha 0.8, times the liquid's own).
+const HP_COLOR := Color("#8f1016cc")
+const MANA_COLOR := Color("#1c38a0cc")
 const XP_COLOR := Color("#d9a520")
 const BOSS_COLOR := Color("#e0701a")  # the bosses' health: orange, apart from the player's blood
 const BOSS_SLOT := 10  # the boss bar's height: thinner than the player's
