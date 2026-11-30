@@ -40,6 +40,7 @@ const STUN_TIME := 0.6  # s: how long a Stupor stun holds an enemy
 const CHAIN_REACH := 140.0  # px: how far a chained arc jumps from one enemy to the next
 const EMBER_EVERY := 0.12  # s: a cast bolt drops one ember this often (Embers)
 const ABOVE_DECOR := 11  # 2D z over the map's trees, roofs and statues (Arena.above, z 10)
+const HIT_MARGIN := 5.0  # px: a bolt hits an enemy this much beyond their touching
 
 
 ## Emit an "emit" dict from pos toward dir. Bursts are spread over time.
@@ -406,7 +407,7 @@ func _check_hits() -> void:
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if hit_ids.has(e.get_instance_id()):
 			continue
-		if Geometry2D.get_closest_point_to_segment(e.global_position, from, to).distance_to(e.global_position) > body.size + e.radius:
+		if Geometry2D.get_closest_point_to_segment(e.global_position, from, to).distance_to(e.global_position) > body.size + e.radius + HIT_MARGIN:
 			continue
 		hit_ids[e.get_instance_id()] = true
 		_crit(e)  # every peer: peers see the hit, not its damage
