@@ -77,8 +77,7 @@ func _ready() -> void:
 	size = maxf(body.body.size, 2.0) * View.PX
 	ribbons = ImmediateMesh.new()
 	var r := MeshInstance3D.new()
-	r.mesh = ribbons
-	r.material_override = _ribbon_mat()
+	r.mesh = ribbons  # its materials set per surface: the tail's flat, the arcs' soft-edged
 	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(r)
 	r.top_level = true  # its points are in world space, whatever this node's move
@@ -198,6 +197,7 @@ func _beam_follow() -> void:
 		_glow_quad(i, color, 1.6, 1.1)
 		var sp := _particles("spark", 14, 0.3, _pm(hot, color, {"vel": Vector2(2.0, 4.5), "grav": Vector3(0, -6, 0),
 			"scale": Vector2(0.4, 0.8), "damp": 3.0, "align": true}))
+		sp.local_coords = true  # they go with it: not strewn along the way when it jumps to a new target
 		i.add_child(sp)
 		emitters.append(sp)
 		if impacts.is_empty():
@@ -215,7 +215,7 @@ func _beam_follow() -> void:
 	if _frame % ARC_EVERY and not jags.is_empty():
 		return
 	jags.clear()
-	var amp := 1.0 if element == "lightning" else 0.35
+	var amp := 1.0 if element == "lightning" else 0.4
 	for k in paths.size():
 		var pts: PackedVector2Array = paths[k]
 		var line := PackedVector3Array()
@@ -223,14 +223,26 @@ func _beam_follow() -> void:
 			var u := float(j) / maxf(1.0, pts.size() - 1.0)
 			var h := lerpf(GEM_H, HIT_H if is_instance_valid(body.target) else 0.5, u) if k == 0 else HIT_H
 			line.append(View.at(pts[j], h))
-		var jagged := _jag(line, 0.35, 0.2 * amp)
-		jags.append([jagged, 1.0])
-		for b in randi_range(1, 3):  # forks off the arc, thinner
-			var at := jagged[randi_range(1, maxi(1, jagged.size() - 2))]
-			var to := at + (jagged[-1] - jagged[0]).normalized() * randf_range(0.3, 0.8) \
-				+ Vector3(randf_range(-0.5, 0.5), randf_range(-0.3, 0.1), randf_range(-0.5, 0.5))
-			jags.append([_jag(PackedVector3Array([at, to]), 0.15, 0.08 * amp), 0.45])
+		var main := _jag(line, 0.08, 0.15 * amp)
+		jags.append([main, 1.0, false])
+		if randf() < 0.7:  # a fainter twin strand, wandering its own way: the arc writhes
+			jags.append([_jag(line, 0.1, 0.2 * amp), 0.45, false])
+		for b in randi_range(2, 4):  # forks off the arc, thinning out to nothing
+			_fork(main, randf_range(0.15, 0.85), randf_range(0.4, 1.1) * amp, 0.55, true)
 	_draw_jags(weak)
+
+
+## A branch off the polyline `from` at `u` (0..1 along it), `length` m long,
+## veering 20-55 degrees off its course; `deep`: it may fork once more.
+func _fork(from: PackedVector3Array, u: float, length: float, w: float, deep: bool) -> void:
+	var i := clampi(int(u * (from.size() - 1)), 0, from.size() - 2)
+	var along := (from[i + 1] - from[i]).normalized()
+	var turn := deg_to_rad(randf_range(20.0, 55.0)) * (1.0 if randf() < 0.5 else -1.0)
+	var to := from[i] + along.rotated(Vector3.UP, turn) * length + Vector3(0, randf_range(-0.25, 0.1), 0) * length
+	var b := _jag(PackedVector3Array([from[i], to]), 0.06, 0.18)
+	jags.append([b, w, true])
+	if deep and randf() < 0.5:
+		_fork(b, randf_range(0.3, 0.7), length * 0.5, w * 0.6, false)
 
 
 ## A cold wind: frost mist and sparkles blown out from the gem, filling the
@@ -342,6 +354,7 @@ func _draw_tail() -> void:
 	_strip(tail, w, Color(tint, 0.35))
 	_strip(tail, w * 0.35, Color(hot, 0.5))
 	ribbons.surface_end()
+	ribbons.surface_set_material(ribbons.get_surface_count() - 1, _ribbon_mat())
 	if element == "lightning" and not jags.is_empty():
 		_draw_jags(core.scale.x, false)
 
@@ -351,7 +364,7 @@ func _crackle() -> void:
 	jags.clear()
 	for i in 3:
 		var to := position + Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)).normalized() * size * randf_range(3.0, 6.0)
-		jags.append([_jag(PackedVector3Array([position, to]), size * 1.2, size * 0.8), 0.8])
+		jags.append([_jag(PackedVector3Array([position, to]), size * 0.6, 0.25), 0.7, true])
 
 
 ## A lightning zone: arcs leaping between points of its disc.
@@ -362,40 +375,69 @@ func _zone_crackle() -> void:
 		var a := position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * r * 0.9 + Vector3(0, 0.05, 0)
 		var b := position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * r * 0.9 + Vector3(0, 0.05, 0)
 		var mid := (a + b) / 2.0 + Vector3(0, randf_range(0.2, 0.6), 0)
-		jags.append([_jag(PackedVector3Array([a, mid, b]), 0.3, 0.07), 0.6])
+		jags.append([_jag(PackedVector3Array([a, mid, b]), 0.1, 0.12), 0.6, false])
 	_draw_jags(1.0)
 
 
-## The jagged polylines in `jags` ([points, width factor]): a wide faint
-## glow and a thin white-hot core each, their width flickering.
+## The jagged polylines in `jags` ([points, width factor, taper]): a wide
+## soft halo of the spell's color deepened, a tighter glow and a thin
+## white-hot core each, soft-edged, their brightness flickering.
 func _draw_jags(weak: float, clear := true) -> void:
 	if clear:
 		ribbons.clear_surfaces()
 	if jags.is_empty():
 		return
 	ribbons.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	var f := randf_range(0.75, 1.25) * weak
-	for j in jags:
-		_strip(j[0], 0.3 * j[1] * f, Color(color, 0.22), false)
-		_strip(j[0], 0.09 * j[1] * f, Color(color, 0.3), false)
-		_strip(j[0], 0.03 * j[1] * f, Color(hot, 1.0), false)
+	var f := randf_range(0.6, 1.2) * weak
+	var deep := Color.from_hsv(color.h, minf(1.0, color.s * 1.5 + 0.25), color.v)
+	for j in jags:  # the wider, along fewer of its points: a wide ribbon folds over itself at tight jags
+		_strip(_every(j[0], 4), 0.5 * j[1] * f, Color(deep, 0.3 * f), j[2])
+		_strip(_every(j[0], 2), 0.13 * j[1] * f, Color(color, 0.55), j[2])
+		_strip(j[0], 0.035 * j[1], Color(hot.lerp(Color.WHITE, 0.6), 1.0), j[2])
 	ribbons.surface_end()
+	ribbons.surface_set_material(ribbons.get_surface_count() - 1, _arc_mat())
 
 
-## A polyline cut into ~`step` m segments, each inner point pushed aside at
-## random by up to `amp` m (across the line and the view): a jagged arc.
+## Every `k`th point of `pts`, its last one kept.
+static func _every(pts: PackedVector3Array, k: int) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in range(0, pts.size() - 1, k):
+		out.append(pts[i])
+	out.append(pts[-1])
+	return out
+
+
+## `line` made jagged as lightning: midpoint displacement along its length,
+## each halving of the segments pushing their middles aside (across the line
+## and the view) by a random share of `amp` x their length, down to ~`step`
+## m segments. Its ends stay where they are.
 static func _jag(line: PackedVector3Array, step: float, amp: float) -> PackedVector3Array:
-	var out := PackedVector3Array([line[0]])
+	var at := PackedFloat32Array([0.0])  # the length walked to each point of `line`
 	for i in range(1, line.size()):
-		var a := line[i - 1]
-		var b := line[i]
-		var n := maxi(1, int(a.distance_to(b) / step))
-		var side := (b - a).cross(VIEW_DIR).normalized()
-		for k in range(1, n + 1):
-			var p := a.lerp(b, float(k) / n)
-			if k < n or i < line.size() - 1:
-				p += side * randf_range(-amp, amp) + Vector3(0, randf_range(-amp, amp) * 0.5, 0)
-			out.append(p)
+		at.append(at[-1] + line[i - 1].distance_to(line[i]))
+	var total := at[-1]
+	var n := 2
+	while n < 128 and total / n > step:
+		n *= 2
+	var off := PackedFloat32Array()
+	off.resize(n + 1)
+	var span := n
+	while span > 1:
+		var half := span >> 1
+		var d := amp * minf(total * span / n, 3.0)  # a long arc's big bends no wider than a 3 m one's: it keeps its course
+		for i in range(half, n, span):
+			off[i] = (off[i - half] + off[i + half]) / 2.0 + randf_range(-d, d)
+		span = half
+	var out := PackedVector3Array()
+	var seg := 0
+	for i in n + 1:
+		var s := total * i / n
+		while seg < line.size() - 2 and at[seg + 1] < s:
+			seg += 1
+		var a := line[seg]
+		var b := line[seg + 1]
+		var p := a.lerp(b, clampf((s - at[seg]) / maxf(at[seg + 1] - at[seg], 1e-4), 0.0, 1.0))
+		out.append(p + (b - a).cross(VIEW_DIR).normalized() * off[i])
 	return out
 
 
@@ -416,14 +458,19 @@ func _strip(pts: PackedVector3Array, w: float, c: Color, taper := true) -> void:
 		cols.append(Color(c, c.a * (1.0 - u if taper else 1.0)))
 	for i in n - 1:  # two triangles a segment, spelled out: no arrays built per vertex (it runs every frame)
 		ribbons.surface_set_color(cols[i])
+		ribbons.surface_set_uv(Vector2(0, 0.5))  # u across: the arcs' soft edges
 		ribbons.surface_add_vertex(left[i])
+		ribbons.surface_set_uv(Vector2(1, 0.5))
 		ribbons.surface_add_vertex(right[i])
 		ribbons.surface_set_color(cols[i + 1])
 		ribbons.surface_add_vertex(right[i + 1])
 		ribbons.surface_set_color(cols[i])
+		ribbons.surface_set_uv(Vector2(0, 0.5))
 		ribbons.surface_add_vertex(left[i])
 		ribbons.surface_set_color(cols[i + 1])
+		ribbons.surface_set_uv(Vector2(1, 0.5))
 		ribbons.surface_add_vertex(right[i + 1])
+		ribbons.surface_set_uv(Vector2(0, 0.5))
 		ribbons.surface_add_vertex(left[i + 1])
 
 
@@ -611,6 +658,22 @@ static func _ribbon_mat() -> Material:
 	return _mat("ribbon", func():
 		var m := _std(true, 2.0, BaseMaterial3D.BILLBOARD_DISABLED)
 		m.albedo_texture = null
+		return m)
+
+
+## The arcs' ribbons: additive, soft across their width.
+static func _arc_mat() -> Material:
+	return _mat("arc", func():
+		var m := _std(true, 2.5, BaseMaterial3D.BILLBOARD_DISABLED)
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color(1, 1, 1, 0)])
+		g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.width = 64
+		t.height = 4
+		m.albedo_texture = t
 		return m)
 
 
