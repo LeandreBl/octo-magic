@@ -39,6 +39,7 @@ const FREEZE_TIME := 0.6  # s: how long a Rigor freeze holds an enemy
 const STUN_TIME := 0.6  # s: how long a Stupor stun holds an enemy
 const BLAST_SHARE := 0.3  # Displosio: the blast deals this share of the hit's damage
 const CHAIN_REACH := 140.0  # px: how far a chained arc jumps from one enemy to the next
+const CHAIN_SHARE := 0.9  # Catena: each jump deals this share of the previous strike's damage
 const EMBER_EVERY := 0.12  # s: a cast bolt drops one ember this often (Embers)
 const ABOVE_DECOR := 11  # 2D z over the map's trees, roofs and statues (Arena.above, z 10)
 const HIT_MARGIN := 10.0  # px: a bolt hits an enemy this much beyond their touching
@@ -232,8 +233,11 @@ func _channel() -> void:
 		target = _beam_target()
 		links = _chain()
 		var from := global_position
+		var hits: Array = body.on_hit
 		for e in ([target] if target else []) + links:
-			apply_effects(body.on_hit, e.global_position if e != target else global_position, e)
+			if e != target:  # each Catena jump deals CHAIN_SHARE of the one before
+				hits = hits.map(func(f): return f.merged({"amount": f.amount * CHAIN_SHARE}, true) if f.type == "damage" else f)
+			apply_effects(hits, e.global_position if e != target else global_position, e)
 			_stun(e)
 			_bleed(e, from)
 			from = e.global_position

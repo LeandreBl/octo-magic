@@ -35,7 +35,8 @@ and the spells are words you write on scrolls, forged by an AI.
   Potentia (damage), Meditatio (x4 mana regen standing still).
   Sub-skills augment one base spell and are offered only when it is the run's
   spell; engine stats, never spell data, so no scroll can forge them: Catena
-  (Fulmen's arc jumps on to +1 enemy a level, up to V), Procella (Flatus
+  (Fulmen's arc jumps on to +1 enemy a level, up to V, each jump 90 % of
+  the damage before), Procella (Flatus
   Gelidus pushes the enemies it strikes back, harder each level, up to V), Aether
   (-12 % Fulmen mana cost a level, up to V), Ventus Algidus (Flatus Gelidus
   slows its targets by 10 % a level, up to V), Rigor

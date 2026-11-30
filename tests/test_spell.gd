@@ -282,6 +282,8 @@ func _check_channel() -> void:
 		await physics_frame
 	check(aimed.hp < hp and hops[0].hp < hops_hp[0] and hops[1].hp < hops_hp[1] and hops[2].hp == hops_hp[2],
 		"Catena II: the arc chains on to 2 more enemies")
+	check(is_equal_approx(hops_hp[0] - hops[0].hp, (hp - aimed.hp) * 0.9) and is_equal_approx(hops_hp[1] - hops[1].hp, (hp - aimed.hp) * 0.81),
+		"Catena: each jump deals 90 % of the strike before")
 	hops[1].position = Vector2(300 + SpellBody.CHAIN_REACH + 40, 300)
 	for n in world.get_children():
 		if n is SpellBody:
