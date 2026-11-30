@@ -134,7 +134,8 @@ func _test_upgrades() -> void:
 	var st := Stats.total([Upgrades.bonus(aether, 5)])
 	check(Stats.cost(50, Stats.cost_mult(st, "primary")) == 20 and Stats.cost(50, Stats.cost_mult(st, "secondary")) == 50, "Aether lightens the primary spell only")
 	var dear := Stats.total([Upgrades.bonus(Upgrades.LIST.stun, 5), Upgrades.bonus(Upgrades.LIST.chaining, 5)])
-	check(is_equal_approx(Stats.cost(50, Stats.cost_mult(dear, "primary")), 98.0) and Stats.cost(50, Stats.cost_mult(dear, "secondary")) == 50
+	check(is_equal_approx(Stats.total([Upgrades.bonus(Upgrades.LIST.damage, 7)]).ether, 1.56), "7 levels at 8 %: +56 % mana cost")
+	check(is_equal_approx(Stats.cost(50, Stats.cost_mult(dear, "primary")), 90.0) and Stats.cost(50, Stats.cost_mult(dear, "secondary")) == 50
 		and "\n" in Upgrades.describe(Upgrades.LIST.stun) and not "\n" in Upgrades.describe(aether), "a sub-skill makes its spell dearer, +8 % a level")
 	var rigor: Dictionary = Upgrades.LIST.harden
 	check(rigor.max == 5 and rigor.spell == "frost_jet" and is_equal_approx(Stats.total([Upgrades.bonus(rigor, 5)]).harden, 0.15), "Rigor: +3 % freeze chance a level, up to V, for Flatus Gelidus")

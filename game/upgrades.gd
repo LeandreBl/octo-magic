@@ -40,7 +40,8 @@ const LIST := {
 const KINDS := ["hero", "spell"]
 ## Each level of a sub-skill (but Aether, which lightens it) or of a damage
 ## skill (Potentia) makes its spell this much dearer: a stronger spell costs
-## more mana ("ether%", the primary's cost).
+## more mana: + SURCHARGE x level of the base cost, added across skills
+## ("ether", the primary's cost: 7 levels = +56 %).
 const SURCHARGE := 0.08
 const SURCHARGE_DESC := "+%d%% mana cost of the spell"
 const ROMAN := [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]
@@ -77,7 +78,7 @@ static func describe(u: Dictionary, level := 1) -> String:
 static func bonus(u: Dictionary, level: int) -> Dictionary:
 	var b := {u.stat: u.step * level * (0.01 if u.get("pct") else 1.0)}
 	if _surcharged(u):
-		b["ether%"] = SURCHARGE * level
+		b["ether"] = SURCHARGE * level
 	return b
 
 
