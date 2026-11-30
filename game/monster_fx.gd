@@ -153,6 +153,8 @@ static func aura(fx: String, m: Monster3D) -> Node3D:
 		"fire", "status_burn":
 			n = particles(14 if w < 1.0 else 40, 0.7, w * 0.9, h * 0.9, [Color(1, 0.9, 0.5, 0.0), Color(1, 0.7, 0.2, 0.9), Color(1, 0.3, 0.05, 0.7), Color(0.3, 0.05, 0.0, 0.0)], w * 0.7)
 			n.position.y = h * 0.45
+			if fx == "status_burn":  # set alight: it glows, leaving some of the pool to the shots
+				light(n, Color(1.0, 0.45, 0.12), 3.0, 5.0, true, LIGHTS_MAX - 4)
 		"blaze":  # burning skeletons: flames licking close around the body, sparks flying up, a hot ground
 			n = Node3D.new()
 			var flames := particles(50 if w < 1.0 else 90, 0.6, w * 0.7, h * 1.1, [Color(1, 0.95, 0.6, 0.0), Color(1, 0.8, 0.3, 1.0), Color(1, 0.4, 0.05, 0.9), Color(0.35, 0.05, 0.0, 0.0)], w * 0.9, 0.0, 15.0)
@@ -381,12 +383,13 @@ class _Flicker extends OmniLight3D:
 		light_energy = base * (1.0 + 0.12 * sin(t * 11.0) * sin(t * 6.7))
 
 
-## A light that counts against LIGHTS_MAX (null past it), under `parent`.
-static func light(parent: Node, color: Color, energy: float, reach: float) -> OmniLight3D:
-	if lights >= Quality.lights(LIGHTS_MAX):
+## A light that counts against LIGHTS_MAX (null past `cap` of them), under
+## `parent`; a fire's wavers.
+static func light(parent: Node, color: Color, energy: float, reach: float, fire := false, cap := LIGHTS_MAX) -> OmniLight3D:
+	if lights >= Quality.lights(cap):
 		return null
 	lights += 1
-	var l := OmniLight3D.new()
+	var l: OmniLight3D = _Flicker.new() if fire else OmniLight3D.new()
 	l.light_color = color
 	l.light_energy = energy
 	l.omni_range = reach
@@ -484,7 +487,10 @@ static func shot(fx: String) -> Node3D:
 		t.name = "Trail"
 		n.add_child(t)
 	if sp[4]:
-		light(n, c, 1.2, 2.5)
+		if sp[3] == "fire":  # a flame flying: it lights the ground under it
+			light(n, c, 3.5, 5.0, true)
+		else:
+			light(n, c, 1.2, 2.5)
 	return n
 
 

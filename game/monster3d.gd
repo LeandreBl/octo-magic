@@ -139,8 +139,8 @@ func _ready() -> void:
 		play("idle")
 	for fx in spec.get("fx", []):
 		effects[fx] = MonsterFx.aura(fx, self)
-	if spec.has("light"):
-		MonsterFx.torch(self, spec.light)
+	if spec.has("light") or "fire" in spec.get("fx", []):  # whatever burns lights around it
+		MonsterFx.torch(self, spec.get("light", FIRE_LIGHT))
 
 
 func _exit_tree() -> void:
