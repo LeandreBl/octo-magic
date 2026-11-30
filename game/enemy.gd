@@ -481,7 +481,7 @@ class Corpse extends Node2D:
 		View.flash(position, radius * 6.0, 0.35, c.lerp(Color.WHITE, 0.5))
 		if radius >= BIG:
 			Feel.hitstop(0.06)
-		View.quake(0.3 if radius >= BIG else 0.22)  # 0.22: ~5 cm for 0.15 s, felt but faint (calibration knob)
+		View.quake(0.28 if radius >= BIG else 0.14)
 
 	func _exit_tree() -> void:
 		alive -= 1
