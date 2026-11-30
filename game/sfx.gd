@@ -62,7 +62,7 @@ const DEATHS := {
 }
 const ECHO_DELAY := 0.11  # s between repeats of the tail
 const ECHO_FEEDBACK := 0.4
-const GAP := 0.04  # s: the same sound twice closer than this plays once (boss rings, swarms), deaths aside
+const GAP := 0.04  # s: the same sound twice closer than this plays once (UI, boss rings); world sounds (enemies) always stack
 const MUSIC_DB := -6.0
 ## s: a track fades in from silence over its first seconds, out to silence over
 ## its last ones, then the next starts; a track cut short fades out over the new one.
@@ -95,7 +95,6 @@ const VOICES := {
 	"archer": "bones", "marksman": "bones", "putrid_archer": "bones", "burning_archer": "bones",
 	"zombie": "zombie", "rotting_zombie": "zombie", "wraith": "ghost", "imp": "imp", "hell_imp": "imp",
 }
-const VOICE_GAP := 0.4  # s between two voices of the whole crowd (bosses' roars aside)
 const MIN_SPEED := 0.5  # the sound follows the level-up slow motion down to this (lower turns to rumble)
 
 static var speed := 1.0  # every sound's pitch_scale factor (works with the web's sample playback)
@@ -110,7 +109,6 @@ var _track := ""  # the one playing
 var _boss := false  # a boss lives: its music plays
 var _recorded := {}  # name -> its variants' streams (RECORDED)
 var _sense := 0.0  # s until the next look at the fight
-var _voiced := 0  # msec of the last voice
 var _tick := 0  # usec of the last frame: the music's own clock (the web's sample playback gives no position)
 
 
@@ -218,16 +216,11 @@ func _next_track() -> String:
 	return pool.filter(func(t): return t != _track).pick_random()
 
 
-## `kind`'s voice (VOICES; a boss's roar) at `at`, unless the crowd just spoke.
+## `kind`'s voice (VOICES; a boss's roar) at `at`: a crowd's voices stack.
 static func voice(kind: String, at: Vector2) -> void:
 	var boss := RunState.is_boss(kind)
-	if not _node or not (boss or kind in VOICES):
-		return
-	var now := Time.get_ticks_msec()
-	if not boss and now - _node._voiced < VOICE_GAP * 1000.0:
-		return
-	_node._voiced = now
-	play("roar" if boss else VOICES[kind], at)
+	if boss or kind in VOICES:
+		play("roar" if boss else VOICES[kind], at)
 
 
 ## A recording looping (assets/sfx/<sound>_1.ogg): wind, fire (Ambience).
@@ -264,8 +257,7 @@ static func play(sound: String, at: Variant = null, db := 0.0) -> void:
 	if not _node:
 		return
 	var now := Time.get_ticks_msec()
-	# Deaths ("die*") always play, a horde falling at once is meant to stack them.
-	if not sound.begins_with("die") and now - _node._last.get(sound, -100000) < GAP * 1000.0:
+	if at == null and now - _node._last.get(sound, -100000) < GAP * 1000.0:
 		return
 	_node._last[sound] = now
 	var p: AudioStreamPlayer = _node._players.get(sound)
