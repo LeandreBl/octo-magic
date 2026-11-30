@@ -9,9 +9,9 @@ extends Node
 ## login, pushed on every save, forged .spell bundles (per account) with it.
 ## The forge (/api/forge) and the coop lobby (game/net.gd) use its token.
 ## Offline: the session (and its characters' names) is kept, the game plays
-## on the local profile; saved meanwhile, that profile is pushed, not pulled,
-## once the server answers. Native builds play without an account too
-## (can_play), on the local profile.
+## on the local profile, merged with the server's once it answers (sync).
+## Native builds play without an account too (can_play), on the local
+## profile: merged into the account's character at the login.
 ##
 ## Server URL: OCTO_SERVER, else the page's origin on web, else
 ## octo/server_url in project.godot, else the production API. OCTO_AUTH_EMULATOR (host:port) logs in
@@ -20,6 +20,8 @@ extends Node
 signal changed
 
 const SESSION := "user://session.json"
+const SYNCED := "user://synced.json"  # see _sync()
+const ProfileState := preload("res://game/profile.gd")
 const WEB_SESSION := "octo.session"  # localStorage key, shared with the website (web/site.js)
 ## The native Google login's redirect, http://localhost:GOOGLE_PORT/, is
 ## registered on the Google OAuth client: change both together.
@@ -46,14 +48,12 @@ var status := ""  # last news, for the account panel (English, translated there)
 var _token := ""
 var _refresh := ""
 var _expires := 0.0  # unix time of _token's end
-var _pulling := false
-var _synced := false  # the active character's profile was pulled: only then may saves push it
+var _pulling := false  # applying the merged profile: its save is not a change
+var _synced := false  # the active character's profile was synced once since launch or login
 var _pushing := false
 var _dirty := false
-var _pending := []  # [character id, profile] of the last save, for _push
 var _google: TCPServer  # the native Google login waiting for the browser
 var _link := ""  # Google ID token to link to the account at the next password login
-var _offline := ""  # the character whose profile was saved while unsynced: pushed at the next sync
 
 
 func _init() -> void:
@@ -77,7 +77,6 @@ func _ready() -> void:
 		email = str(s.get("email", ""))
 		character = str(s.get("character", ""))
 		characters = s.get("characters") if s.get("characters") is Array else []
-		_offline = str(s.get("offline", ""))
 		_refresh = str(s.refresh)
 	# Until the server answered, the session is unchecked and the profile is the
 	# local one: tried again (server down, a request timed out across a long
@@ -186,6 +185,10 @@ func _logged_in(r: Dictionary, mail: String) -> String:
 		return _error(r)
 	email = str(r.json.get("email", mail))
 	_set_session(r.json.idToken, r.json.refreshToken, r.json.expiresIn)
+	if not FileAccess.file_exists(SYNCED):  # the guest's progress, for the first character synced
+		var fresh := ProfileState.new()  # the base: a guest's untouched choices are no change
+		_store_synced("", fresh.to_dict())
+		fresh.free()
 	await pull()
 	changed.emit()
 	return ""
@@ -204,8 +207,17 @@ func logout() -> void:
 	_token = ""
 	_refresh = ""
 	_synced = false
-	_offline = ""
 	status = ""
+	# Everything on the server: the next guest starts fresh. Else the local
+	# profile is kept for this character's next sync.
+	# ponytail: a guest playing on it then logging in another account loses that play.
+	var s: Variant = JSON.parse_string(FileAccess.get_file_as_string(SYNCED)) if FileAccess.file_exists(SYNCED) else null
+	if s is Dictionary and s.get("profile") == ProfileState.norm(Profile.to_dict()):
+		DirAccess.remove_absolute(SYNCED)
+		_pulling = true
+		Profile.apply({})
+		Profile.save()
+		_pulling = false
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("localStorage.removeItem('%s')" % WEB_SESSION)
 	else:
@@ -249,6 +261,8 @@ func api(path: String, method := HTTPClient.METHOD_GET, body: Variant = null) ->
 
 ## Makes `id` the active character and loads its profile.
 func select(id: String) -> void:
+	if id != character and not character.is_empty():
+		await sync()  # the current character's last changes, before its profile is left
 	character = id
 	_save_session()
 	await pull()
@@ -295,57 +309,26 @@ func delete_character(id: String) -> String:
 	return ""
 
 
-## The active character's profile replaces the local one, with its spell
-## bundles (no saved active character: the first one; no character: none,
+## The account's characters, then the active one's profile synced (sync;
+## no saved active character: the first one; no character: none,
 ## game/characters.gd creates one).
 func pull() -> void:
-	_synced = false  # a failed pull leaves the local profile, maybe another character's
+	_synced = false
 	var l := await api("/api/characters")
 	if not l.ok or not l.json is Array:
 		status = "Profile not synced (server unreachable)."
 		return
 	characters = l.json
-	_save_session()  # their names, for offline
 	if characters.is_empty():
 		character = ""
-		_save_session()
+	elif not characters.any(func(c): return c is Dictionary and str(c.get("id")) == character):
+		character = str(characters[0].id)
+	_save_session()  # with the names, for offline
+	if character.is_empty():
 		status = ""
 		_synced = true
 		return
-	if not characters.any(func(c): return c is Dictionary and str(c.get("id")) == character):
-		character = str(characters[0].id)
-		_save_session()
-	if _offline == character:  # played offline: the local profile is the newest
-		_offline = ""
-		_save_session()
-		_synced = true
-		_push()
-		return
-	var r := await api("/api/characters/%s/profile" % character.uri_encode())
-	if not r.ok or not r.json is Dictionary:
-		status = "Profile not synced (server unreachable)."
-		return
-	var d: Dictionary = r.json
-	var forged: Array = d.get("forged") if d.get("forged") is Array else []
-	DirAccess.make_dir_recursive_absolute("user://spells")
-	for f in forged:
-		if not f is Dictionary or not RegEx.create_from_string(SPELL_ID).search(str(f.get("id"))):
-			continue
-		f.file = "user://spells/%s.spell" % f.id  # never a path from the server
-		# Always fetched: a local file of that name may be another account's.
-		var b := await api("/api/spells/" + f.id)
-		if b.ok and b.body.slice(0, 2).get_string_from_ascii() == "PK":
-			var file := FileAccess.open(f.file, FileAccess.WRITE)
-			file.store_buffer(b.body)
-			file.close()
-		else:
-			DirAccess.remove_absolute(f.file)  # the spell falls back to its JSON, without art
-	_pulling = true
-	Profile.apply(d)
-	Profile.save()
-	_pulling = false
-	_synced = true
-	status = "Profile synced."
+	await sync()
 
 
 ## A forged spell's bundle, to the server (the profile follows on its save).
@@ -355,32 +338,76 @@ func push_spell(id: String, path: String) -> void:
 
 
 func _on_saved() -> void:
-	if not logged_in() or _pulling or character.is_empty():
-		return
-	if _synced:
-		_push()
-	elif _offline != character:
-		_offline = character
-		_save_session()
+	if logged_in() and not _pulling and not character.is_empty():
+		sync()
 
 
-## One PUT at a time, the last save wins. Taken at the save: a character
-## switch meanwhile does not send one character's profile to the other.
-func _push() -> void:
-	_pending = [character, Profile.to_dict()]
+## The local and the server's profile merged both ways (Profile.merge), one
+## sync at a time: a save meanwhile syncs again after it. Offline, it fails
+## and the next save, launch or login tries again: nothing is lost.
+func sync() -> void:
+	_dirty = true
 	if _pushing:
-		_dirty = true
+		while _pushing:
+			await get_tree().process_frame
 		return
 	_pushing = true
-	_dirty = true
 	while _dirty:
 		_dirty = false
-		var r := await api("/api/characters/%s/profile" % _pending[0].uri_encode(), HTTPClient.METHOD_PUT, _pending[1])
-		status = "Profile synced." if r.ok else "Profile not synced (server unreachable)."
-		if not r.ok and _offline != _pending[0]:  # closed before the next save: pushed at the next launch
-			_offline = _pending[0]
-			_save_session()
+		var ok := await _sync()
+		status = "Profile synced." if ok else "Profile not synced (server unreachable)."
+		_synced = _synced or ok
 	_pushing = false
+
+
+## SYNCED holds {character, profile}: the last copy both sides agreed on,
+## the merge's base. character "": the local profile is a guest's progress,
+## merged into the first character synced.
+func _sync() -> bool:
+	var id := character
+	var r := await api("/api/characters/%s/profile" % id.uri_encode())
+	if not r.ok or not r.json is Dictionary:
+		return false
+	var remote: Dictionary = r.json
+	var s: Variant = JSON.parse_string(FileAccess.get_file_as_string(SYNCED)) if FileAccess.file_exists(SYNCED) else null
+	var base: Variant = s.get("profile") if s is Dictionary and str(s.get("character")) in [id, ""] else null
+	# The server's forged spells' bundles not here yet (merging: the local ones are this character's).
+	var known: Array = Profile.forged.map(func(f): return f.id) if base is Dictionary else []
+	DirAccess.make_dir_recursive_absolute("user://spells")
+	for f in remote.get("forged") if remote.get("forged") is Array else []:
+		if not f is Dictionary or not RegEx.create_from_string(SPELL_ID).search(str(f.get("id"))):
+			continue
+		f.file = "user://spells/%s.spell" % f.id  # never a path from the server
+		if f.id in known:
+			continue
+		var b := await api("/api/spells/" + f.id)
+		if b.ok and b.body.slice(0, 2).get_string_from_ascii() == "PK":
+			var file := FileAccess.open(f.file, FileAccess.WRITE)
+			file.store_buffer(b.body)
+			file.close()
+		else:
+			DirAccess.remove_absolute(f.file)  # the spell falls back to its JSON, without art
+	if id != character:  # switched meanwhile
+		return false
+	# No base: the local profile is another character's (or from before SYNCED): the server's wins.
+	var merged := ProfileState.merge(base, Profile.to_dict(), remote) if base is Dictionary else remote
+	_pulling = true
+	Profile.apply(merged)
+	Profile.save()
+	_pulling = false
+	merged = ProfileState.norm(Profile.to_dict())
+	remote = ProfileState.norm(remote)
+	_store_synced(id, remote)  # the server's part is in: a failed PUT must not count it twice
+	if merged != remote:
+		var w := await api("/api/characters/%s/profile" % id.uri_encode(), HTTPClient.METHOD_PUT, merged)
+		if not w.ok:
+			return false
+		_store_synced(id, merged)
+	return true
+
+
+func _store_synced(id: String, profile: Dictionary) -> void:
+	FileAccess.open(SYNCED, FileAccess.WRITE).store_string(JSON.stringify({"character": id, "profile": profile}))
 
 
 func _config() -> bool:
@@ -401,14 +428,14 @@ func _set_session(token: String, refresh: String, expires_in: Variant) -> void:
 
 func _save_session() -> void:
 	var s := JSON.stringify({"email": email, "refresh": _refresh, "character": character,
-		"characters": characters, "offline": _offline})
+		"characters": characters})
 	if OS.has_feature("web"):  # JSON of a string is a JS string literal
 		JavaScriptBridge.eval("localStorage.setItem('%s', %s)" % [WEB_SESSION, JSON.stringify(s)])
 	else:
 		FileAccess.open(SESSION, FileAccess.WRITE).store_string(s)
 
 
-## {email, refresh, character, characters, offline} of the last login, or null. On web, the website's: logged
+## {email, refresh, character, characters} of the last login, or null. On web, the website's: logged
 ## in on the site, logged in in the game.
 func _load_session() -> Variant:
 	var text := ""

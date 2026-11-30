@@ -617,6 +617,22 @@ func _test_profile() -> void:
 	check(q.scores.size() == 2 and q.forged.size() == 1 and q.gold == p.gold, "profile replaced by a copy")
 	q.apply({})
 	check(q.gold == 0 and q.scores.is_empty() and q.spells.primary == "fireball", "empty copy resets")
+	# Both sides' progress since their common copy is kept, nothing doubled or lost.
+	var base := {"gold": 100, "stats": {"kills": 10, "best_wave": 5}, "owned": {"staff_oak": true},
+		"equipped": {"staff": "staff_oak"}, "scores": [{"score": 1}], "achievements": {"boss": 50}}
+	var mine := {"gold": 130, "stats": {"kills": 15, "best_wave": 9}, "owned": {"staff_oak": true, "ring_gold": true},
+		"equipped": {"staff": "staff_ember"}, "scores": [{"score": 1}, {"score": 7}], "achievements": {"boss": 40}}
+	var theirs := {"gold": 90, "stats": {"kills": 13, "best_wave": 6}, "owned": {"staff_oak": true, "robe_wind": true},
+		"equipped": {"staff": "staff_oak"}, "scores": [{"score": 1}, {"score": 3}], "achievements": {"boss": 50}}
+	var m := ProfileState.merge(base, mine, theirs)
+	check(m.gold == 120 and m.stats.kills == 18 and m.stats.best_wave == 9, "merge adds both sides' gains")
+	check(m.owned.has("ring_gold") and m.owned.has("robe_wind") and m.equipped.staff == "staff_ember", "merge keeps both purchases and the changed choice")
+	check(m.scores.size() == 3 and m.scores[0].score == 7 and m.achievements.boss == 40, "merge unions scores, earliest achievement")
+	var full := p.to_dict()
+	var later := ProfileState.norm(full)
+	later.gold += 50
+	later.owned.robe_wind = true
+	check(ProfileState.merge(full, full, later) == later, "nothing played locally: the server's copy")
 	# A corrupt save is ignored, not fatal.
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string('{"gold": "lots", "equipped": {"robe": "robe_archmage"}, "bonuses": {"power": 99}, "spells": {"primary": "nope"}}')

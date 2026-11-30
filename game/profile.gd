@@ -218,6 +218,59 @@ func save() -> void:
 	saved.emit()
 
 
+## Three-way merge of profiles (to_dict() form, then apply()): what `local` and
+## `remote` each did since `base` (their last common copy; {} for a guest's
+## progress), both kept. Counters add both gains, bests and purchases take
+## the max or the union; a choice (equipment, look, spells, slots, the saved
+## run) is local's when local changed it, else remote's.
+static func merge(base: Dictionary, local: Dictionary, remote: Dictionary) -> Dictionary:
+	base = norm(base)
+	local = norm(local)
+	remote = norm(remote)
+	var m := remote.duplicate(true)
+	for k in ["gold", "blank_scrolls"]:
+		m[k] = maxf(0.0, float(remote.get(k, 0)) + float(local.get(k, 0)) - float(base.get(k, 0)))
+	var st := _dict(remote.get("stats")).duplicate()
+	var ls := _dict(local.get("stats"))
+	var bs := _dict(base.get("stats"))
+	for k in ls:
+		var r := float(st.get(k, 0))
+		st[k] = maxf(r, float(ls[k])) if k.begins_with("best_") else r + float(ls[k]) - float(bs.get(k, 0))
+	m.stats = st
+	for k in ["owned", "augments", "bonuses"]:
+		var d := _dict(remote.get(k)).duplicate()
+		var l := _dict(local.get(k))
+		for id in l:
+			d[id] = maxf(float(d.get(id, 0)), float(l[id])) if k == "bonuses" else l[id]
+		m[k] = d
+	var ach := _dict(remote.get("achievements")).duplicate()
+	var la := _dict(local.get("achievements"))
+	for id in la:
+		ach[id] = minf(float(ach.get(id, INF)), float(la[id]))
+	m.achievements = ach
+	var sc := _arr(remote.get("scores")).duplicate()
+	for x in _arr(local.get("scores")):
+		if not x in sc:
+			sc.append(x)
+	sc.sort_custom(func(a, b): return float(_dict(a).get("score", 0)) > float(_dict(b).get("score", 0)))
+	m.scores = sc.slice(0, MAX_SCORES)
+	var fo := _arr(remote.get("forged")).duplicate()
+	var ids := fo.map(func(f): return _dict(f).get("id"))
+	for f in _arr(local.get("forged")):
+		if not _dict(f).get("id") in ids:
+			fo.append(f)
+	m.forged = fo
+	for k in ["equipped", "look", "spells", "slotted", "run"]:
+		if local.get(k) != base.get(k):
+			m[k] = local.get(k)
+	return m
+
+
+## `d` through JSON, as saved: numbers are floats, so copies compare equal.
+static func norm(d: Dictionary) -> Dictionary:
+	return _dict(JSON.parse_string(JSON.stringify(d)))
+
+
 static func _dict(v: Variant) -> Dictionary:
 	return v if v is Dictionary else {}
 
