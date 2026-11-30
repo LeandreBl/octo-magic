@@ -343,8 +343,8 @@ class _Writhe extends MeshInstance3D:
 static func torch(m: Monster3D, color: Color) -> void:
 	var l := _Flicker.new()
 	l.light_color = color
-	l.light_energy = 10.0  # brighter than Map3D LAMP_ENERGY: it hangs lower
-	l.omni_range = 10.0
+	l.light_energy = 6.5  # a little under Map3D LAMP_ENERGY
+	l.omni_range = 8.0
 	l.shadow_enabled = false
 	l.position.y = maxf(m.height() * 0.6, 2.0)  # high, like a lamp: its light spreads over the ground, not grazing it
 	m.add_child(l)
