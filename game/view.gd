@@ -54,6 +54,7 @@ const WARM_STEPS := ["Monsters", "Monsters' shots and spells", "Treasures", "Spe
 var progress := 0.0  # warm: 0 .. 1, 1 once warmed
 var step := -1  # the WARM_STEPS index warm is at; WARM_STEPS.size() once warmed
 var _warmed_level := ""  # the graphics quality warm drew at
+var _kept := []  # the materials warm drew: their shaders live on
 
 var camera := Camera3D.new()
 ## Where the world's sounds are heard from (Sfx.world_player): the local mage,
@@ -292,13 +293,24 @@ func warm() -> void:
 	for fx in MonsterFx.ZONE_MODES.keys() + ["shadow"]:
 		MonsterFx.zone_burst(fx, holder, Vector3.ZERO, 1.0, Color.RED)
 	MonsterFx.explosion(holder, Vector3.ZERO, 1.0)
+	for fx in MonsterFx.SHOTS:
+		MonsterFx.impact(holder, Vector3.ZERO, MonsterFx.SHOTS[fx][0])
+	for fx in ["poison", "fire_pool"]:
+		MonsterFx.zone_life(fx, 1.0, holder)
+	var beam := MonsterFx.beam(4.0, 0.3)
+	holder.add_child(beam)
+	MonsterFx.set_beam(beam, 0.5, 0.2, 1.0)  # charged, firing
+	var marked := Monster3D.make(looks[0], 16.0)  # every aura and status a monster can wear
+	holder.add_child(marked)
+	for fx in ["fire", "drip", "shield", "ghost", "status_burn", "status_poison", "status_freeze", "status_stun"] + MonsterFx.AURAS.keys():
+		MonsterFx.aura(fx, marked)
 	await get_tree().process_frame
 	_warm_at(2, tr("Treasures"), (looks.size() + 1) / total)
 	for k in Pickup.GLOW:
 		holder.add_child(Pickup._build(k, 10))
 	await get_tree().process_frame
 	_warm_at(3, tr("Spells"), (looks.size() + 2) / total)
-	for e in get_node("/root/Profile").base_spells:  # flying, as the HUD's icons show them (SpellIcon.Stage, physics off)
+	for e in get_node("/root/Profile").base_spells if DisplayServer.get_name() != "headless" else []:  # flying, as the HUD's icons show them (SpellIcon.Stage, physics off); headless: nothing to compile
 		var stage := SpellIcon.Stage.new()
 		stage.spell = e.spell
 		vp.add_child(stage)
@@ -327,10 +339,32 @@ func warm() -> void:
 	for i in 2:
 		await get_tree().process_frame
 	Quality.s = Quality.SETS[Quality.level]
+	_kept = _materials(vp)  # a material freed frees its shader: compiled again at its next use
 	vp.queue_free()
 	_warmed_level = Quality.level
 	_warm_at(WARM_STEPS.size(), "", 1.0)
 	warmed.emit()
+
+
+## Every material drawn under `root` (overrides, meshes' surfaces, particles').
+static func _materials(root: Node) -> Array:
+	var out := []
+	for n in root.find_children("*", "GeometryInstance3D", true, false):
+		out.append_array([n.material_override, n.material_overlay])
+		var meshes := []
+		if n is MeshInstance3D:
+			meshes.append(n.mesh)
+			for i in n.get_surface_override_material_count():
+				out.append(n.get_surface_override_material(i))
+		elif n is GPUParticles3D:
+			out.append(n.process_material)
+			meshes.append_array([n.draw_pass_1, n.draw_pass_2])
+		elif n is MultiMeshInstance3D and n.multimesh:
+			meshes.append(n.multimesh.mesh)
+		for m in meshes.filter(func(m): return m):
+			for i in m.get_surface_count():
+				out.append(m.surface_get_material(i))
+	return out.filter(func(m): return m)
 
 
 func _warm_at(at_step: int, what: String, done: float) -> void:

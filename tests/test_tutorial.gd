@@ -23,6 +23,8 @@ func _initialize() -> void:
 	root.add_child(main)
 	for i in 5:
 		await process_frame
+	while View.world.progress < 1.0:  # Play waits for the warm-up (View.warm)
+		await process_frame
 	var ui: Node = main.get_node("UI")
 	var run: Node = root.get_node("Run")
 	var profile: Node = root.get_node("Profile")
