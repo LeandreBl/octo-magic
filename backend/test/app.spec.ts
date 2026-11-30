@@ -70,7 +70,7 @@ const prisma = {
   $transaction: (ops: Promise<unknown>[]) => Promise.all(ops),
 };
 
-async function start(adminDir?: string): Promise<[NestExpressApplication, string]> {
+async function start(adminDir?: string, adminHost?: string): Promise<[NestExpressApplication, string]> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(FirebaseService)
     .useValue(firebase)
@@ -78,7 +78,7 @@ async function start(adminDir?: string): Promise<[NestExpressApplication, string
     .useValue(prisma)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false, logger: false });
-  setupApp(app, undefined, adminDir);
+  setupApp(app, undefined, adminDir, adminHost);
   await app.listen(0, "127.0.0.1");
   return [app, `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`];
 }
@@ -212,13 +212,17 @@ test("the admin panel's page answers its routes", async () => {
   const dir = path.resolve(__dirname, "../dist-admin-test");
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, "index.html"), "<h1>admin</h1>");
-  const [panel, url] = await start(dir);
+  const [panel, url] = await start(dir, "127.0.0.1");
   try {
-    for (const p of ["/admin", "/admin/", "/admin/players/x"]) {
+    for (const p of ["/admin", "/admin/", "/admin/players/x", "/", "/players/x"]) {
       const r = await fetch(url + p, { redirect: "follow" });
       assert.equal(r.status, 200, p);
       assert.equal(await r.text(), "<h1>admin</h1>");
     }
+    // Its own host keeps the API and the site's assets.
+    assert.deepEqual(await (await fetch(`${url}/health`)).json(), { ok: true });
+    assert.equal((await fetch(`${url}/api/config`)).status, 200);
+    assert.equal((await fetch(`${url}/assets/icon.png`)).headers.get("content-type"), "image/png");
   } finally {
     await panel.close();
     rmSync(dir, { recursive: true });

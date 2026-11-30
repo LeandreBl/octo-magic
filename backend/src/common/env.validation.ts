@@ -66,6 +66,9 @@ const ENV_SPEC: Record<string, EnvVarSpec> = {
       "Comma-separated emails of the admins, who reach the admin panel " +
       "(/admin) with a Google login; unset: nobody",
   },
+  ADMIN_HOST: {
+    description: "Host of the admin panel (e.g. octo-magic.admin.notdotio.com), served on its root; unset: on /admin only",
+  },
   ADMIN_DIR: {
     description: "Directory of the admin panel's build (admin/dist), served on /admin; unset: the repository's admin/dist",
   },

@@ -75,6 +75,7 @@ services:
       FORGE_EMAILS: ${FORGE_EMAILS:-}
       # Who reaches the admin panel, /admin (see example.env).
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      ADMIN_HOST: ${ADMIN_HOST:-}
       # docker/start.sh assembles DATABASE_URL, percent-encoding the password.
       POSTGRES_HOST: postgres
       POSTGRES_USER: octo

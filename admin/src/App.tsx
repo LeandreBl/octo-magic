@@ -9,6 +9,9 @@ import { PlayerPage } from "./pages/Player";
 import { PlayersPage } from "./pages/Players";
 import { toastError, Toasts } from "./toast";
 
+// On /admin of the game's host, or the root of its own host (ADMIN_HOST).
+const BASE = /^\/admin(\/|$)/.test(location.pathname) ? "/admin" : "/";
+
 export function App() {
   return (
     <>
@@ -64,7 +67,7 @@ function Gate() {
     );
   }
   return (
-    <BrowserRouter basename="/admin">
+    <BrowserRouter basename={BASE}>
       <Routes>
         <Route element={<Layout email={user?.email ?? ""} />}>
           <Route path="/" element={<DashboardPage />} />

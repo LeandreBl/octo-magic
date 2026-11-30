@@ -141,7 +141,8 @@ and the spells are words you write on scrolls, forged by an AI.
   shared; players can join mid-run.
 - Website (`web/`): landing page, account with stats and deletion, the web
   game, terms and privacy, in French and English.
-- Admin panel (`admin/`, on `/admin`): Google login, only the verified emails
+- Admin panel (`admin/`, on https://octo-magic.admin.notdotio.com, and `/admin`
+  of the game's host): Google login, only the verified emails
   of `ADMIN_EMAILS`. Dashboard (accounts, active ones, characters, spells, open
   coop rooms), players searched by email, uid or character name, each with its
   characters (stats, rename, delete, profile edited as JSON) and forged spells

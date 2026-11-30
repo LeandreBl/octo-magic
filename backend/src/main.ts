@@ -12,7 +12,7 @@ async function bootstrap() {
   });
   app.useLogger(app.get(Logger));
   app.enableShutdownHooks();
-  setupApp(app, process.env.WEB_DIR, process.env.ADMIN_DIR);
+  setupApp(app, process.env.WEB_DIR, process.env.ADMIN_DIR, process.env.ADMIN_HOST);
 
   const doc = new DocumentBuilder()
     .setTitle("octo-magic API")

@@ -16,7 +16,7 @@ const MAX_BUNDLE = "4mb";
 const ROOT_ROUTES = ["health", "api/config"];
 
 /** Everything main.ts and the tests share: routes, bodies, errors. */
-export function setupApp(app: NestExpressApplication, webDir?: string, adminDir?: string) {
+export function setupApp(app: NestExpressApplication, webDir?: string, adminDir?: string, adminHost?: string) {
   app.setGlobalPrefix("api", { exclude: ROOT_ROUTES });
   app.useGlobalFilters(new HttpExceptionFilter());
   app.enableCors();
@@ -32,6 +32,14 @@ export function setupApp(app: NestExpressApplication, webDir?: string, adminDir?
     if (!err.type) return next(err);
     const tooLarge = err.type === "entity.too.large";
     res.status(err.status ?? 400).json({ error: tooLarge ? "body too large" : "invalid JSON" });
+  });
+
+  // The admin panel's own host (ADMIN_HOST): its page on every route but the
+  // API's (and /health), the panel's files (/admin/assets) and the site's (/assets).
+  const admin = adminDir || resolve(__dirname, "../../admin/dist");
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (!adminHost || req.hostname !== adminHost || req.method !== "GET" || /^\/(api|admin|assets|health)(\/|$)/.test(req.path)) return next();
+    res.sendFile("index.html", { root: admin }, (err) => err && next(err));
   });
 
   // The website (web/: landing, account, /terms, /privacy, the game page)
@@ -60,9 +68,9 @@ export function setupApp(app: NestExpressApplication, webDir?: string, adminDir?
   app.useStaticAssets(web, { extensions: ["html"] });
   app.useStaticAssets(resolve(__dirname, "../../assets"), { prefix: "/assets" });
 
-  // The admin panel (admin/, a single page app): its files, else its page
-  // for any of its routes. Locally (no ADMIN_DIR), the repository's build.
-  const admin = adminDir || resolve(__dirname, "../../admin/dist");
+  // The admin panel (admin/, a single page app) on /admin of every host too:
+  // its files, else its page for any of its routes. Locally (no ADMIN_DIR),
+  // the repository's build.
   app.useStaticAssets(admin, { prefix: "/admin" });
   app.use("/admin", (req: Request, res: Response, next: NextFunction) => {
     if (req.method !== "GET" || !existsSync(join(admin, "index.html"))) return next();
