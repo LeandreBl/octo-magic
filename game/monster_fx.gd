@@ -14,6 +14,8 @@ const ARROW := "res://assets/models/kaykit/weapons/Skeleton_Arrow.gltf"
 const LIGHTS_MAX := 10  # lights of shots and zones alive at once (bosses' auras aside)
 
 static var lights := 0  # alive (light)
+const TORCHES_MAX := 8  # burning monsters' own lights at once (a horde of them: the first ones lit)
+static var torches := 0  # alive (torch)
 static var bursts := 0  # a horde's death bursts alive (burst's `capped`): Quality.s.bursts at most
 
 static var _cache := {}
@@ -336,6 +338,35 @@ class _Writhe extends MeshInstance3D:
 
 
 # --- attacks: shots, zones, the laser, explosions ------------------------------
+
+## The light a burning monster `m` casts around it, as bright as a lamp
+## (Map3D LAMP_*), flickering; none past TORCHES_MAX.
+static func torch(m: Monster3D, color: Color) -> void:
+	if torches >= Quality.lights(TORCHES_MAX):
+		return
+	torches += 1
+	var l := _Flicker.new()
+	l.light_color = color
+	l.light_energy = 7.0  # Map3D LAMP_ENERGY
+	l.omni_range = 8.0
+	l.shadow_enabled = false
+	l.position.y = m.height() * 0.6
+	l.tree_exited.connect(func(): torches -= 1)
+	m.add_child(l)
+
+
+## A fire's light: its energy wavers.
+class _Flicker extends OmniLight3D:
+	var t := randf() * 10.0
+	var base := 0.0
+
+	func _ready() -> void:
+		base = light_energy
+
+	func _process(delta: float) -> void:
+		t += delta
+		light_energy = base * (1.0 + 0.12 * sin(t * 11.0) * sin(t * 6.7))
+
 
 ## A light that counts against LIGHTS_MAX (null past it), under `parent`.
 static func light(parent: Node, color: Color, energy: float, reach: float) -> OmniLight3D:

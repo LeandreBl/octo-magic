@@ -40,6 +40,9 @@ const RUN_FROM := 125.0  # px/s: faster ones run
 const STRIDE := 2.4  # m/s a walk cycle covers at scale 1 (calibration knob: feet not sliding)
 const STRIDE_RUN := 4.5
 const PURPLE := Color(0, 0, 0, 0)
+const EMBER := Color(1.0, 0.38, 0.14)  # the burning skeletons' bones: glowing coals
+const EMBER_GLOW := Color(0.5, 0.1, 0.0)  # their emission: they burn in the dark
+const FIRE_LIGHT := Color(1.0, 0.45, 0.12)  # the light they cast around them, like a lamp
 const STATUS_FX := ["freeze", "stun", "burn", "poison"]  # statuses shown by an effect (MonsterFx.aura)
 ## look -> how it looks:
 ##   model (assets/models/kaykit/<model>.glb), or argile (ARGILE<argile>.glb,
@@ -47,7 +50,7 @@ const STATUS_FX := ["freeze", "stun", "burn", "poison"]  # statuses shown by an 
 ##   right/left (weapons, assets/models/kaykit/weapons/Skeleton_<w>.gltf),
 ##   tex (another atlas), tint (its bones or skin), robe (its purple cloth
 ##   recolored), eyes (their glow), glow (emission), size (x its footprint),
-##   fx (MonsterFx effects on it), bones (the skeletons' own moves), moves (its
+##   fx (MonsterFx effects on it), light (a light it casts, MonsterFx.torch), bones (the skeletons' own moves), moves (its
 ##   own move names), float (m above the ground), sway (an unrigged body's
 ##   undulation, monster.gdshader).
 const LOOKS := {
@@ -72,8 +75,8 @@ const LOOKS := {
 	"lightning_mage": {"model": "Skeleton_Mage", "right": "Staff", "robe": Color(0.95, 0.85, 0.3), "eyes": Color(0.8, 0.9, 1.0), "fx": ["spark_aura"]},
 	"lightning_mage_shield": {"model": "Skeleton_Mage", "right": "Staff", "robe": Color(0.95, 0.85, 0.3), "eyes": Color(0.8, 0.9, 1.0), "fx": ["spark_aura", "shield"]},
 	"putrid_archer": {"model": "Skeleton_Rogue", "right": "Crossbow", "tint": Color(0.7, 0.95, 0.5), "robe": Color(0.35, 0.5, 0.1), "eyes": Color(0.5, 1.0, 0.2), "fx": ["drip"]},
-	"burning_skeleton": {"model": "Skeleton_Minion", "right": "Blade", "tint": Color(0.55, 0.42, 0.36), "eyes": Color(1.0, 0.5, 0.1), "glow": Color(0.25, 0.06, 0.0), "fx": ["fire"], "bones": true},
-	"burning_archer": {"model": "Skeleton_Rogue", "right": "Crossbow", "tint": Color(0.55, 0.42, 0.36), "robe": Color(0.5, 0.15, 0.05), "eyes": Color(1.0, 0.5, 0.1), "glow": Color(0.25, 0.06, 0.0), "fx": ["fire"]},
+	"burning_skeleton": {"model": "Skeleton_Minion", "right": "Blade", "tint": EMBER, "eyes": Color(1.0, 0.75, 0.2), "glow": EMBER_GLOW, "fx": ["fire"], "light": FIRE_LIGHT, "bones": true},
+	"burning_archer": {"model": "Skeleton_Rogue", "right": "Crossbow", "tint": EMBER, "robe": Color(0.85, 0.2, 0.02), "eyes": Color(1.0, 0.75, 0.2), "glow": EMBER_GLOW, "fx": ["fire"], "light": FIRE_LIGHT},
 	# bosses
 	"boss": {"argile": "lich", "rig": "medium", "tint": Color(1.35, 1.25, 1.6), "glow": Color(0.06, 0.02, 0.1), "fx": ["lich_aura"]},
 	"bone_herald": {"argile": "bone_herald", "rig": "medium", "tint": Color(1.15, 1.1, 1.0), "fx": ["bone_aura"]},
@@ -136,6 +139,8 @@ func _ready() -> void:
 		play("idle")
 	for fx in spec.get("fx", []):
 		effects[fx] = MonsterFx.aura(fx, self)
+	if spec.has("light"):
+		MonsterFx.torch(self, spec.light)
 
 
 func _exit_tree() -> void:
