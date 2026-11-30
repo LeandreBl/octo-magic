@@ -8,6 +8,7 @@
   "element": "fire",
   "color": "#ff6a1f",
   "cooldown": 1.0,
+  "mana_mult": 1.5,
   "emit": {
    "pattern": "aim",
    "count": 1,
@@ -24,7 +25,7 @@
     "on_hit": [
      {
       "type": "damage",
-      "amount": 28,
+      "amount": 40,
       "radius": 0
      }
     ],
@@ -44,7 +45,7 @@
   "element": "lightning",
   "color": "#9fd8ff",
   "cooldown": 0.15,
-  "mana_mult": 1.32,
+  "mana_mult": 2.0,
   "emit": {
    "pattern": "aim",
    "count": 1,
@@ -62,7 +63,7 @@
     "on_hit": [
      {
       "type": "damage",
-      "amount": 5,
+      "amount": 4,
       "radius": 0
      }
     ],
@@ -104,7 +105,7 @@
     "on_hit": [
      {
       "type": "damage",
-      "amount": 5,
+      "amount": 12,
       "radius": 0
      }
     ],
@@ -161,7 +162,7 @@
   "description": "An icy shard that pierces and slows.",
   "element": "ice",
   "color": "#8fe3ff",
-  "cooldown": 0.4,
+  "cooldown": 0.6,
   "emit": {
    "pattern": "aim",
    "count": 1,
@@ -178,7 +179,7 @@
     "on_hit": [
      {
       "type": "damage",
-      "amount": 7,
+      "amount": 11,
       "radius": 0
      },
      {
@@ -204,7 +205,7 @@
   "description": "A spark that jumps from enemy to enemy.",
   "element": "lightning",
   "color": "#fff36b",
-  "cooldown": 0.4,
+  "cooldown": 0.6,
   "emit": {
    "pattern": "aim",
    "count": 1,
@@ -221,7 +222,7 @@
     "on_hit": [
      {
       "type": "damage",
-      "amount": 6,
+      "amount": 9,
       "radius": 0
      }
     ],
@@ -240,7 +241,7 @@
   "description": "A homing dart that poisons.",
   "element": "poison",
   "color": "#7dff6b",
-  "cooldown": 0.4,
+  "cooldown": 0.6,
   "emit": {
    "pattern": "aim",
    "count": 1,
@@ -262,7 +263,7 @@
     "on_hit": [
      {
       "type": "damage",
-      "amount": 4,
+      "amount": 6,
       "radius": 0
      },
      {
@@ -288,7 +289,7 @@
   "description": "Three missiles that hunt down enemies.",
   "element": "arcane",
   "color": "#c77dff",
-  "cooldown": 0.5,
+  "cooldown": 0.6,
   "emit": {
    "pattern": "aim",
    "count": 3,

@@ -174,9 +174,9 @@ static func power(s: Dictionary) -> float:
 	return _emit_power(s.emit)
 
 
-## A cast costs CAST_BASE plus CAST_RATE per power (Pila Ignea, power 28: 15;
-## Telum Magicum, power 5: 10). A channeled spell (beam, cone) costs CHANNEL_RATE per power a
-## second (Flatus Gelidus 10/s; Fulmen 11/s with its mana_mult), paid per tick: held down, it still
+## A cast costs CAST_BASE plus CAST_RATE per power (power 28: 15;
+## power 5: 10). A channeled spell (beam, cone) costs CHANNEL_RATE per power a
+## second (Flatus Gelidus 10/s; Fulmen 13/s with its mana_mult), paid per tick: held down, it still
 ## drains faster than the base mana regen.
 const CAST_RATE := 5.0 / 23.0
 const CAST_BASE := 10.0 - 5.0 * CAST_RATE

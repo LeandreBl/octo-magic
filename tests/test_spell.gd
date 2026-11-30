@@ -402,7 +402,7 @@ func _check_channel() -> void:
 	for i in 20:
 		await physics_frame
 	var trail: Array = embers.call()
-	check(trail.size() >= 2 and trail.all(func(z): return is_equal_approx(z.body.on_tick[0].amount, 28.0 * 0.3 * 0.5) and z.spell.element == "fire" and z.position.y == 600.0),
+	check(trail.size() >= 2 and trail.all(func(z): return is_equal_approx(z.body.on_tick[0].amount, 40.0 * 0.3 * 0.5) and z.spell.element == "fire" and z.position.y == 600.0),
 		"Favillae III: the fireball leaves a trail of embers, 30 % of its damage a second, drawn as fire")
 	var ember_at: Vector2 = trail[0].position
 	var burnt: Node2D = at.call(ember_at)
@@ -445,7 +445,7 @@ func _check_channel() -> void:
 	for i in 6:
 		await physics_frame
 	var burn: Array = aflame.statuses.get("burn", [0.0, 0.0])
-	check(is_equal_approx(burn[0], 28.0 * 0.4) and burn[1] > 0.0, "Immolatio II: the fireball burns its targets 40 % of its damage a second")
+	check(is_equal_approx(burn[0], 40.0 * 0.4) and burn[1] > 0.0, "Immolatio II: the fireball burns its targets 40 % of its damage a second")
 	aflame.free()
 	for n in world.get_children():
 		if n is SpellBody:
@@ -462,7 +462,7 @@ func _check_channel() -> void:
 	SpellBody.cast(spells.fireball.emit, Vector2(560, 600), Vector2.RIGHT, mage, spells.fireball, world)
 	for i in 30:
 		await physics_frame
-	check(blast[0].hp < blast_hp[0] and is_equal_approx(blast[1].hp, blast_hp[1] - 28.0 * SpellBody.BLAST_SHARE) and blast[2].hp == blast_hp[2],
+	check(blast[0].hp < blast_hp[0] and is_equal_approx(blast[1].hp, blast_hp[1] - 40.0 * SpellBody.BLAST_SHARE) and blast[2].hp == blast_hp[2],
 		"Displosio II: the fireball's hit blasts the enemies around, within reach, 30 % of its damage")
 	for e in blast:
 		e.free()
@@ -504,9 +504,9 @@ func _check_channel() -> void:
 		and arcs[1].dir.is_equal_approx(Vector2.RIGHT.rotated(deg_to_rad(20))),
 		"a count 2 beam keeps two arcs, each at its own spread angle")
 	mage.free()
-	check(Spell.mana_cost(spells.fireball) == 15 and Spell.mana_cost(spells.magic_missile) == 10, "a fireball costs 15 mana, a missile 10")
+	check(Spell.mana_cost(spells.fireball) == 26 and Spell.mana_cost(spells.magic_missile) == 12, "a fireball costs 26 mana (mana_mult), a missile 12")
 	check(Spell.cost_text(spells.frost_jet, Spell.mana_cost(spells.frost_jet)) == "10/s", "frost jet drains 10 mana a second")
-	check(Spell.cost_text(spells.lightning, Spell.mana_cost(spells.lightning)) == "11/s", "Fulmen drains 11 mana a second (mana_mult)")
+	check(Spell.cost_text(spells.lightning, Spell.mana_cost(spells.lightning)) == "13/s", "Fulmen drains 13 mana a second (mana_mult)")
 	check(Spell.cost_text(spells.lightning, 2) == "%d/s" % roundi(2 / spells.lightning.cooldown), "a channeled cost is shown per second")
 	check(Spell.cost_text(spells.fireball, 7) == "7", "a cast cost is shown per cast")
 	world.free()
