@@ -527,7 +527,7 @@ static func zone_plane(radius: float, color: Color, mode: int) -> MeshInstance3D
 static func zone_life(fx: String, radius: float, n: Node3D) -> void:
 	match fx:
 		"poison":
-			var b := particles(maxi(6, int(radius * 6.0)), 1.0, radius * 0.7, 0.5, [Color(0.6, 1, 0.3, 0.0), Color(0.55, 1, 0.25, 0.8), Color(0.3, 0.7, 0.1, 0.0)], 0.22)
+			var b := particles(maxi(6, int(radius * 6.0)), 1.0, radius * 0.7, 0.5, [Color(0.6, 1, 0.3, 0.0), Color(0.55, 1, 0.25, 0.8), Color(0.3, 0.7, 0.1, 0.0)], 0.22, 0.0, 25.0, false)  # not additive: the pool gives no light
 			b.position.y = 0.1
 			n.add_child(b)
 		"fire_pool":

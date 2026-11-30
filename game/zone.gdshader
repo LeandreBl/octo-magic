@@ -1,8 +1,10 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode cull_disabled, depth_draw_never, shadows_disabled;
 // A ground zone of a monster's attack (game/enemy.gd Zone), on a flat quad:
 // mode 0 the warning (a pulsing ring, filled as it comes), 1 a bubbling
 // poison pool, 2 a pit of fire, 3 the cracks of a summoning.
+// The poison pool gives no light of its own but is lit by the scene; the
+// others glow (emission only).
 
 uniform vec4 color : source_color = vec4(1.0, 0.2, 0.1, 1.0);
 uniform int mode = 0;
@@ -49,7 +51,7 @@ void fragment() {
 		vec2 center = cell + 0.5 + (vec2(hash(cell + 1.3), hash(cell + 2.1)) - 0.5) * 0.4;
 		float b = length(q * 1.6 - center);
 		float bubble = smoothstep(0.08, 0.0, abs(b - t * 0.35)) * (1.0 - t) * step(0.4, hash(cell + 5.0));
-		c = mix(vec3(0.06, 0.2, 0.02), vec3(0.45, 1.0, 0.15) * 1.6, n * n + bubble);
+		c = mix(vec3(0.06, 0.2, 0.02), vec3(0.45, 1.0, 0.15), clamp(n * n + bubble, 0.0, 1.0));
 		a = body * (0.8 + bubble * 0.2);
 	} else if (mode == 2) {
 		vec2 q = p * 3.0 + seed;
@@ -69,6 +71,14 @@ void fragment() {
 	if (r > 1.0) {
 		a = 0.0;
 	}
-	ALBEDO = c;
+	if (mode == 1) {
+		ALBEDO = c;
+		ROUGHNESS = 0.35;  // a wet sheen
+	} else {
+		ALBEDO = vec3(0.0);
+		EMISSION = c;
+		SPECULAR = 0.0;
+		ROUGHNESS = 1.0;
+	}
 	ALPHA = clamp(a, 0.0, 1.0) * fade * color.a;
 }
