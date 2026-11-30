@@ -790,6 +790,7 @@ func _test_play() -> void:
 	check(hp_after < hp_before, "base spells damage enemies")
 	for e in get_nodes_in_group("enemies") + get_nodes_in_group("shots"):  # shots fly until they leave the map
 		e.queue_free()
+	await process_frame  # gone before the mage stands up again: they stand on its body (enemy.gd fallen)
 	var zombie := Enemy.new()  # walks up, poisons the mage, leaves gunk when it dies
 	zombie.setup("rotting_zombie", RunState.enemy_stats("rotting_zombie", 1))
 	zombie.position = player.position + Vector2(20, 0)
