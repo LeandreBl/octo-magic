@@ -34,7 +34,8 @@ and the spells are words you write on scrolls, forged by an AI.
   Robur (HP), Receptaculum (mana), Fluxus (mana regen), Praecisio (crit chance, 100 % at V), Celeritas (cast rate),
   Pernicitas (speed), Magnes (pickup radius), Antidotum and Tutela Ignis
   (poison and fire resistance), Inspiratio (a 4th card), Parsimonia (mana cost),
-  Potentia (damage), Meditatio (x4 mana regen standing still).
+  Potentia (+25 % damage of the run's spell a level, +8 % of its mana cost),
+  Meditatio (x4 mana regen standing still).
   Sub-skills augment one base spell and are offered only when it is the run's
   spell; engine stats, never spell data, so no scroll can forge them. Each
   level of one (but Aether) makes the spell +8 % dearer in mana: Catena

@@ -188,7 +188,10 @@ func _test_upgrades() -> void:
 	var precision: Dictionary = Upgrades.LIST.precision
 	check(precision.max == 5 and is_equal_approx(Stats.total([Upgrades.bonus(precision, 2)]).crit, Stats.BASE.crit + 0.4) and Stats.total([Upgrades.bonus(precision, 5)]).crit == 1.0, "Precision: +20 % critical chance per level, 100 % at level 5")
 	var power: Dictionary = Upgrades.LIST.damage
-	check(power.max == 9 and is_equal_approx(Stats.total([Upgrades.bonus(power, 3)]).damage, 1.75), "Power: +25 % spell damage per level, 9 levels")
+	var pst := Stats.total([Upgrades.bonus(power, 3)])
+	check(power.max == 9 and is_equal_approx(pst.potency, 1.75) and is_equal_approx(pst.ether, 1.24)
+		and is_equal_approx(Stats.total([Upgrades.bonus(power, 9), Upgrades.bonus(Upgrades.LIST.potent_missiles, 5)]).potency, 6.5),
+		"Power: +25 % primary cast damage per level, 9 levels, +8 % mana cost a level")
 	var antidote: Dictionary = Upgrades.LIST.antidote
 	check(antidote.max == 9 and is_equal_approx(Stats.total([Upgrades.bonus(antidote, 3)]).poison, 0.7), "Antidote: +10 % poison resistance per level, 9 levels")
 	var magnetism: Dictionary = Upgrades.LIST.magnetism

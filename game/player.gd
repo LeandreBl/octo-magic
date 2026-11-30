@@ -338,8 +338,9 @@ func cast(slot: String) -> bool:
 	var cost: float = run.mana_cost(slot)
 	var ratio := clampf(ceilf(maxf(mana, 0.0) / cost * RATIO_STEPS) / RATIO_STEPS, 1.0 / RATIO_STEPS, 1.0)
 	var s := _spell(slot, ratio)
-	# Vis Teli (Upgrades "potent_missiles"): the primary cast hits harder; an
-	# engine stat, not spell data: no forged spell has it, nor pays mana for it.
+	# Potentia and Vis Teli (Upgrades "damage", "potent_missiles"): the primary
+	# cast hits harder; an engine stat, not spell data (no forged spell has it),
+	# paid in mana by the skills' surcharge ("ether").
 	var mult: float = stats.get("potency", 1.0) if slot == "primary" and ratio >= 1.0 else 1.0
 	var crit: bool = randf() < stats.crit
 	if crit:

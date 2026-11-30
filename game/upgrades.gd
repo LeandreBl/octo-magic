@@ -23,7 +23,7 @@ const LIST := {
 	"antidote": {"name": "Antidotum", "desc": "+%d%% poison resistance", "step": -10, "max": 9, "kind": "hero", "stat": "poison%", "pct": true},
 	"fleetness": {"name": "Pernicitas", "desc": "+%d%% move speed", "step": 10, "max": 8, "kind": "hero", "stat": "speed%", "pct": true},
 	"magnetism": {"name": "Magnes", "desc": "+%d%% pickup radius", "step": 30, "max": 5, "kind": "hero", "stat": "pickup%", "pct": true},
-	"damage": {"name": "Potentia", "desc": "+%d%% damage", "step": 25, "max": 9, "kind": "spell", "stat": "damage%", "pct": true},
+	"damage": {"name": "Potentia", "desc": "+%d%% damage", "step": 25, "max": 9, "kind": "spell", "stat": "potency%", "pct": true},
 	"harden": {"name": "Rigor", "desc": "Flatus Gelidus freezes its targets %d%% of the time", "step": 3, "max": 5, "kind": "spell", "stat": "harden", "pct": true, "spell": "frost_jet"},
 	"potent_missiles": {"name": "Vis Teli", "desc": "+%d%% Telum Magicum damage", "step": 20, "max": 5, "kind": "spell", "stat": "potency%", "pct": true, "spell": "magic_missile"},
 	"more_missiles": {"name": "Plura Tela", "desc": "Telum Magicum fires +%d missile", "step": 1, "max": 5, "kind": "spell", "stat": "missiles", "spell": "magic_missile"},
@@ -38,8 +38,9 @@ const LIST := {
 	"explode": {"name": "Displosio", "desc": "Pila Ignea explodes on hit: 30% of its damage to the enemies around", "step": 50, "max": 5, "kind": "spell", "stat": "explode", "spell": "fireball"},
 }
 const KINDS := ["hero", "spell"]
-## Each level of a sub-skill (but Aether, which lightens it) makes its spell
-## this much dearer: a stronger spell costs more mana ("ether%", the primary's cost).
+## Each level of a sub-skill (but Aether, which lightens it) or of a damage
+## skill (Potentia) makes its spell this much dearer: a stronger spell costs
+## more mana ("ether%", the primary's cost).
 const SURCHARGE := 0.08
 const SURCHARGE_DESC := "+%d%% mana cost of the spell"
 const ROMAN := [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]
@@ -81,7 +82,7 @@ static func bonus(u: Dictionary, level: int) -> Dictionary:
 
 
 static func _surcharged(u: Dictionary) -> bool:
-	return u.has("spell") and u.stat != "ether%"
+	return (u.has("spell") or u.stat == "potency%") and u.stat != "ether%"
 
 
 ## Up to `n` distinct {id, level} offers (level: the one it would reach) among
