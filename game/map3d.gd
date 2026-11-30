@@ -387,16 +387,8 @@ func pillar(p: Vector3, turn: float) -> void:
 ## The castle: its gatehouse in the wall's notch at the top, the gate at the
 ## top of the stairs; towers at the notch's corners, curtain walls between;
 ## the keep behind; ramparts and towers along the top walls (RAMPARTS). It
-## stands on solid ground only (the notch, beyond the wall): nothing plays.
+## stands on the graveyard's ground (the notch, beyond the wall): nothing plays.
 func _castle(_e: Dictionary) -> void:
-	var rect := PackedVector2Array([CASTLE.position, Vector2(CASTLE.end.x, CASTLE.position.y), CASTLE.end, Vector2(CASTLE.position.x, CASTLE.end.y)])
-	for k in rect.size():
-		rect[k] *= Arena.SCALE
-	for poly in Geometry2D.intersect_polygons(_ring(), rect):
-		var terrace := MeshInstance3D.new()
-		terrace.mesh = extrude(poly, 0.6)
-		terrace.material_override = material(null, Color(0.3, 0.3, 0.34))
-		add_child(terrace)
 	var front := facing(90.0)
 	model("castle_keep", at([771, 40]), front, Vector3(0, 24.0, 0), STONE, 0.0, WINDOWS)
 	model("castle_gatehouse", at([771, 168]), front, Vector3(0, GATEHOUSE_HEIGHT, 0), STONE, 0.0, WINDOWS)
@@ -431,27 +423,6 @@ func _window_light(pos: Vector3) -> void:
 	l.light_energy = 1.2
 	l.position = pos
 	add_child(l)
-
-
-## A prism of a polygon (world px), h m high: its top and its sides.
-static func extrude(poly: PackedVector2Array, h: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tris := Geometry2D.triangulate_polygon(poly)
-	var cw := Geometry2D.is_polygon_clockwise(poly)
-	for k in range(0, tris.size(), 3):
-		for j in ([0, 2, 1] if cw else [0, 1, 2]):
-			st.add_vertex(View.at(poly[tris[k + j]], h))
-	for i in poly.size():
-		var a := poly[i]
-		var b := poly[(i + 1) % poly.size()]
-		var quad := [View.at(a), View.at(b), View.at(b, h), View.at(a), View.at(b, h), View.at(a, h)]
-		if not cw:
-			quad = [quad[0], quad[2], quad[1], quad[3], quad[5], quad[4]]
-		for v in quad:
-			st.add_vertex(v)
-	st.generate_normals()
-	return st.commit()
 
 
 ## The out-of-bounds polygon: the biggest one, all around the arena.
