@@ -21,11 +21,11 @@ const VIEW := Vector2(410.0, 270.0)  # ponytail: a box inside the trapezoid, the
 ## and for how long; "attack" also plays on a touch.
 const SPELL_ANIM := {"summon": ["summon", 0.7], "ring": ["summon", 0.7],
 	"bolt": ["attack", 0.5], "puddle": ["attack", 0.5], "burst": ["attack", 0.5],
-	"laser": ["attack", 0.6], "teleport": ["vanish", 0.5], "doom": ["summon", 0.7]}
+	"laser": ["attack", 0.6], "teleport": ["vanish", 0.5], "doom": ["attack", 0.6]}
 const TOUCH_REACH := 4.0  # px: kept out of its mage, it still bites it from this close
 const LASER_WARN := 0.7  # s: the laser's line shows before it burns
 const BITE_WARN := 0.5  # s: vanished, about to bite where the mage stood
-const DOOM_WARN := 0.6  # s: its doom strikes the mage this long after the cast
+const DOOM_WARN := 0.6  # s: its doom flies onto the mage this long, then strikes
 const BOSS_CATCH_UP := 1.2  # out of cast range, a boss walks this much faster than its mage
 const PREDICT_SHARE := 0.2  # of the enemies lead their mage: walk to cut it off, shoot where it will be
 const PREDICT_MAX := 1.5  # s: the farthest ahead they guess
@@ -50,6 +50,8 @@ var knock := Vector2.ZERO
 var hit_cooldown := 0.0
 var timers := []  # seconds until each of data.spells
 var windup := 0.0  # laser, teleport: standing still until it ends
+var _lunge := 0.0  # s left of its doom's flight onto its mage
+var _lunge_dmg := 0.0
 var age := 0.0
 var _later := []  # [s left, Callable]: the delayed parts of its spells (host)
 var _heard_hp := 0.0  # hp at the last hit sound: hosts and peers hear hits on the synced hp
@@ -209,6 +211,11 @@ func _physics_process(delta: float) -> void:
 	windup -= delta
 	if windup > 0.0:
 		motion = Vector2.ZERO
+	if _lunge > 0.0:  # its doom: flies onto its mage, wherever it goes
+		motion = to / maxf(_lunge, delta)
+		_lunge -= delta
+		if _lunge <= 0.0:
+			_doom(target, _lunge_dmg)
 	# fully out of the mages (they are not pushed back), half out of each other enemy
 	var apart := Arena.apart(self, Arena.neighbours(self)) + 2.0 * Arena.apart(self, get_tree().get_nodes_in_group("players"))
 	position = Arena.slide(position, (motion + knock) * delta + apart, radius)
@@ -315,8 +322,10 @@ func cast(sp: Dictionary, to: Vector2) -> bool:
 			_zone.rpc(position, radius, 0.0, 0.0, 0.0, Color(data.color), 0.0, "shadow")
 			_zone.rpc(at, radius, BITE_WARN, 0.0, 0.0, Color(data.color), 0.0, "")
 			_later.append([BITE_WARN, _bite.bind(at, touch_damage * sp.dmg)])
-		"doom":  # unblockable: strikes its mage wherever it went
-			_later.append([DOOM_WARN, _doom.bind(target, dmg)])
+		"doom":  # unblockable: flies onto its mage, strikes it wherever it went
+			windup = DOOM_WARN
+			_lunge = DOOM_WARN
+			_lunge_dmg = dmg
 		"summon":
 			if get_tree().get_nodes_in_group("enemies").size() >= CROWD:
 				return false
@@ -350,6 +359,7 @@ func _doom(p: Node2D, dmg: float) -> void:
 	if is_instance_valid(p) and p.hp > 0.0:
 		_zone.rpc(p.position, p.radius * 2.5, 0.0, 0.0, 0.0, Color(data.color), 0.0, "shadow")
 		p.hurt(dmg, false, false, true)
+		hit_cooldown = 0.6  # the strike is its touch
 
 
 ## `n` imps out of a landed fireball at `at`.

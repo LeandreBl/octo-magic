@@ -742,6 +742,15 @@ func _test_play() -> void:
 		player.hp = player.stats.hp
 		await physics_frame
 	check("skeleton" in summons and "hell_imp" in summons, "summons asked from main")
+	var maw: Enemy = get_nodes_in_group("enemies").filter(func(e): return e.kind == "grave_maw")[0]
+	maw.position = player.position + Vector2(300, 0)
+	maw.windup = 0.0
+	player.hp = player.stats.hp
+	maw.cast(maw.data.spells.filter(func(sp): return sp.type == "doom")[0], player.position - maw.position)
+	for i in 45:  # the mage kept standing
+		player.hp = player.stats.hp
+		await physics_frame
+	check(maw.position.distance_to(player.position) < maw.radius + player.radius + 20.0 and maw._lunge <= 0.0, "the doom flies onto the mage")
 	check(root.find_children("*", "Node2D", true, false).any(func(n): return n is Enemy.Beam), "the laser fires")
 	var zones := root.find_children("*", "Node2D", true, false).filter(func(n): return n is Enemy.Zone)
 	check(zones.size() >= 4, "spells leave zones")

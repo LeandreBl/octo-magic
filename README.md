@@ -79,8 +79,8 @@ and the spells are words you write on scrolls, forged by an AI.
 - Bosses (`Run.BOSSES`): Lich King (wave 10: shot rings, summons skeletons at 30% hp),
   then the boss monsters, each adding an attack to the last one's: Bone Herald
   (20, missile volleys), Pyre Lord (30, + fire pools), Blight Eye (40, + green
-  laser), Grave Maw (50, + vanishes and bites, + an unblockable doom every 10 s
-  striking the mage through shield and armor), Archfiend (60 and every 10th
+  laser), Grave Maw (50, + vanishes and bites, + every 10 s an unblockable doom: it flies onto the mage,
+  striking it through shield and armor), Archfiend (60 and every 10th
   wave after, + fire pools hatching hell imps, more each time). A boss dies in
   a staggering explosion (`game/boss_death.gd`) and scatters gold.
 - Look (`game/monster3d.gd`, `game/monster_fx.gd`): KayKit skeletons (CC0,

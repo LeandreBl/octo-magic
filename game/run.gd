@@ -290,8 +290,8 @@ const FIREBALL := {"type": "puddle", "every": 4.5, "radius": 60.0, "dmg": 1.5, "
 const HELLFIRE := {"type": "puddle", "every": 4.5, "radius": 60.0, "dmg": 1.5, "fx": "fire_pool", "linger": 4.0, "imps": 2}  # hatches imps
 const LASER := {"type": "laser", "every": 6.0, "length": 520.0, "time": 1.6, "dmg": 1.2}
 const BITE := {"type": "teleport", "every": 7.0, "dmg": 2.5}
-## From the fifth boss on: a strike on the mage wherever it is, through its
-## shield and armor (Player.hurt pierce), every 10 s (no BOSS_HASTE).
+## From the fifth boss on: it flies onto the mage, wherever it goes, and
+## strikes it through its shield and armor (Player.hurt pierce), every 10 s (no BOSS_HASTE).
 const DOOM := {"type": "doom", "every": 10.0, "dmg": 1.0}
 ## Wave -> its boss; past the last one, the last one comes back every BOSS_EVERY
 ## waves, its fireballs hatching more imps each time (enemy_stats).
