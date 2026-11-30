@@ -40,7 +40,10 @@ void fragment() {
 	} else if (mode == 1) {
 		vec2 q = p * 3.0 + seed;
 		float n = fbm(q + vec2(TIME * 0.15, -TIME * 0.1));
-		float body = 1.0 - smoothstep(0.7, 1.0, r + (n - 0.5) * 0.35);
+		// a round pool, its rim wobbling a little (slow lobes around it, fine ripples)
+		vec2 dir = p / max(r, 1e-4);
+		float lobes = fbm(dir * 1.3 + seed) - 0.5;
+		float body = 1.0 - smoothstep(0.72, 0.9, r + lobes * 0.22 + (n - 0.5) * 0.08);
 		vec2 cell = floor(q * 1.6 + vec2(0.0, TIME * 0.0));
 		float t = fract(TIME * 0.6 + hash(cell) * 7.0);
 		vec2 center = cell + 0.5 + (vec2(hash(cell + 1.3), hash(cell + 2.1)) - 0.5) * 0.4;
