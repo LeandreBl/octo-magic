@@ -305,6 +305,7 @@ func _process(_delta: float) -> void:
 	if not visible or not Run.active or not p:
 		return
 	_set_bar(_hp, p.hp, p.stats.hp)
+	_tint_hp(p)
 	_hurt_red(p.hp, p.stats.hp, p.stats.hp * p.LOW_HP, _delta)
 	_set_bar(_mana, p.mana, p.stats.mana)
 	_set_bar(_xp, Run.xp, Run.xp_to_next(Run.level))
@@ -347,6 +348,20 @@ func _process(_delta: float) -> void:
 ## The panel of spell slot `slot` (the tutorial lights it up).
 func slot_panel(slot: String) -> Control:
 	return _slots[slot][5]
+
+
+## The HP's liquid in the color of the status tinting the mage (Player.STATUS_FILTERS
+## order): pale blue frozen, red burning, green poisoned; blood red otherwise.
+func _tint_hp(p: Node2D) -> void:
+	var c := HP_COLOR
+	for st in p.STATUS_FILTERS:
+		if p.statuses.has(st) and p.HP_STATUS_COLORS.has(st):
+			c = p.HP_STATUS_COLORS[st]
+			break
+	var fill: StyleBoxFlat = _hp.get_theme_stylebox("fill")
+	if fill.bg_color != c:
+		fill.bg_color = c
+		fill.border_color = c.lightened(0.25)
 
 
 ## The red vignette: flares with each hurt (by its share of the life), fades

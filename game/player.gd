@@ -28,9 +28,12 @@ const PASSIVES := ["shield", "potions", "blaze_of_glory", "weird_eye"]
 const POTIONS := 3
 const POTION_AT := 0.3
 const POTION_HEAL := 0.5
-## A status's tint on the mage's skin (rgb, a: strength), the first one it has wins.
-const STATUS_FILTERS := {"quad": Color(0.7, 0.4, 1.0, 0.5), "freeze": Color(0.45, 0.8, 1.0, 0.6),
-	"stun": Color(1.0, 0.95, 0.4, 0.45), "burn": Color(1.0, 0.45, 0.15, 0.55), "poison": Color(0.4, 0.9, 0.3, 0.55)}
+## A status's tint on the mage's skin (rgb, a: strength), the first one it has wins:
+## frozen white and pale blue, burning red, poisoned green.
+const STATUS_FILTERS := {"quad": Color(0.7, 0.4, 1.0, 0.5), "freeze": Color(0.8, 0.92, 1.0, 0.3),
+	"stun": Color(1.0, 0.95, 0.4, 0.45), "burn": Color(1.0, 0.12, 0.06, 0.72), "poison": Color(0.35, 0.95, 0.25, 0.55)}
+## The HP gauge's liquid while frozen, burning or poisoned (hud.gd), as the skin's tint.
+const HP_STATUS_COLORS := {"freeze": Color("#8fb6d8cc"), "burn": Color("#d01a0ccc"), "poison": Color("#4c7c16cc")}
 const BURN_TIME := 0.6  # s: the burn look after the last fire damage
 const BLAZE := {"name": "Blaze of glory", "element": "fire", "color": "#ff7a1f", "cooldown": 1.0,
 	"emit": {"pattern": "radial", "count": 24, "body": {"shape": "bolt", "speed": 380, "size": 10, "lifetime": 0.9,
