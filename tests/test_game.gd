@@ -132,6 +132,9 @@ func _test_upgrades() -> void:
 	check(aether.max == 5 and aether.spell == "lightning" and is_equal_approx(Stats.total([Upgrades.bonus(aether, 5)]).ether, 0.4), "Aether: -12 % Fulmen mana cost a level, up to V")
 	var st := Stats.total([Upgrades.bonus(aether, 5)])
 	check(Stats.cost(50, Stats.cost_mult(st, "primary")) == 20 and Stats.cost(50, Stats.cost_mult(st, "secondary")) == 50, "Aether lightens the primary spell only")
+	var dear := Stats.total([Upgrades.bonus(Upgrades.LIST.stun, 5), Upgrades.bonus(Upgrades.LIST.chaining, 5)])
+	check(is_equal_approx(Stats.cost(50, Stats.cost_mult(dear, "primary")), 98.0) and Stats.cost(50, Stats.cost_mult(dear, "secondary")) == 50
+		and "\n" in Upgrades.describe(Upgrades.LIST.stun) and not "\n" in Upgrades.describe(aether), "a sub-skill makes its spell dearer, +8 % a level")
 	var rigor: Dictionary = Upgrades.LIST.harden
 	check(rigor.max == 5 and rigor.spell == "frost_jet" and is_equal_approx(Stats.total([Upgrades.bonus(rigor, 5)]).harden, 0.15), "Rigor: +3 % freeze chance a level, up to V, for Flatus Gelidus")
 	var stupor: Dictionary = Upgrades.LIST.stun

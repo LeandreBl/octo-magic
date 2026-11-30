@@ -27,7 +27,7 @@ const BASE := {
 	"still_regen": 1.0,  # multiplier on mana_regen while the mage stands still (channels)
 	"chain": 0.0,  # enemies a beam's arc jumps on to after its target (SpellBody, Catena)
 	"gust": 0.0,  # knockback force a cone pushes the enemies it strikes away with (SpellBody, Procella)
-	"ether": 1.0,  # multiplier on the primary spell's mana cost, on top of mana_cost (Aether)
+	"ether": 1.0,  # multiplier on the primary spell's mana cost, on top of mana_cost (Aether lightens it, the other sub-skills raise it)
 	"chill": 0.0,  # fraction of their speed a cone's targets lose (SpellBody, Ventus Algidus)
 	"harden": 0.0,  # chance a cone strike freezes its target (SpellBody, Rigor)
 	"missiles": 0.0,  # bodies added to each primary cast (Player.emit, Plura Tela)
@@ -44,7 +44,7 @@ const BOUNDS := {
 	"speed": [80.0, 660.0], "pickup": [30.0, 600.0], "armor": [-1.0, 0.75],
 	"crit": [0.0, 1.0], "damage": [0.1, 20.0], "gold": [0.0, 6.0], "xp": [0.0, 6.0],
 	"poison": [0.0, 1.0], "fire": [0.0, 1.0], "orbs": [0.0, 4.0], "luck": [0.0, 4.0],
-	"choices": [3.0, 4.0], "still_regen": [1.0, 4.0], "chain": [0.0, 5.0], "gust": [0.0, 300.0], "ether": [0.2, 1.0], "chill": [0.0, 0.5], "harden": [0.0, 0.15], "missiles": [0.0, 5.0], "cone": [1.0, 3.0], "embers": [0.0, 0.5], "immolate": [0.0, 1.0], "stun": [0.0, 0.15], "potency": [1.0, 3.0], "explode": [0.0, 400.0],
+	"choices": [3.0, 4.0], "still_regen": [1.0, 4.0], "chain": [0.0, 5.0], "gust": [0.0, 300.0], "ether": [0.2, 3.0], "chill": [0.0, 0.5], "harden": [0.0, 0.15], "missiles": [0.0, 5.0], "cone": [1.0, 3.0], "embers": [0.0, 0.5], "immolate": [0.0, 1.0], "stun": [0.0, 0.15], "potency": [1.0, 3.0], "explode": [0.0, 400.0],
 }
 const CRIT_MULT := 2.0
 
@@ -55,8 +55,8 @@ static func cost(base: float, mult: float) -> float:
 	return maxf(base * mult, minf(base, 1.0)) if mult > 0.0 else 0.0
 
 
-## The mana cost multiplier of run slot `slot` under `stats`: the Aether
-## sub-skill ("ether") only lightens the primary spell.
+## The mana cost multiplier of run slot `slot` under `stats`: the
+## sub-skills ("ether") only change the primary spell's.
 static func cost_mult(stats: Dictionary, slot: String) -> float:
 	return stats.mana_cost * (stats.ether if slot == "primary" else 1.0)
 

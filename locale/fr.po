@@ -1313,3 +1313,6 @@ msgstr "Niveau %d"
 
 msgid "Another mage is choosing a skill…"
 msgstr "Un autre mage choisit une compétence…"
+
+msgid "+%d%% mana cost of the spell"
+msgstr "+%d%% de coût en mana du sort"

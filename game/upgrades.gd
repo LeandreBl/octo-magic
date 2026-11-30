@@ -38,6 +38,10 @@ const LIST := {
 	"explode": {"name": "Displosio", "desc": "Pila Ignea explodes on hit: 30% of its damage to the enemies around", "step": 50, "max": 5, "kind": "spell", "stat": "explode", "spell": "fireball"},
 }
 const KINDS := ["hero", "spell"]
+## Each level of a sub-skill (but Aether, which lightens it) makes its spell
+## this much dearer: a stronger spell costs more mana ("ether%", the primary's cost).
+const SURCHARGE := 0.08
+const SURCHARGE_DESC := "+%d%% mana cost of the spell"
 const ROMAN := [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]
 
 
@@ -62,12 +66,22 @@ static func title(u: Dictionary, level: int) -> String:
 ## %d (an internal value: Displosio's blast px).
 static func describe(u: Dictionary) -> String:
 	var text := TranslationServer.translate(u.desc)
-	return text % abs(u.step) if "%d" in text else text  # the sign is in the text
+	text = text % abs(u.step) if "%d" in text else text  # the sign is in the text
+	if _surcharged(u):
+		text += "\n" + TranslationServer.translate(SURCHARGE_DESC) % roundi(SURCHARGE * 100)
+	return text
 
 
-## Skill `u` at `level` as a Stats bonus.
+## Skill `u` at `level` as a Stats bonus; a sub-skill also raises its spell's cost.
 static func bonus(u: Dictionary, level: int) -> Dictionary:
-	return {u.stat: u.step * level * (0.01 if u.get("pct") else 1.0)}
+	var b := {u.stat: u.step * level * (0.01 if u.get("pct") else 1.0)}
+	if _surcharged(u):
+		b["ether%"] = SURCHARGE * level
+	return b
+
+
+static func _surcharged(u: Dictionary) -> bool:
+	return u.has("spell") and u.stat != "ether%"
 
 
 ## Up to `n` distinct {id, level} offers (level: the one it would reach) among
