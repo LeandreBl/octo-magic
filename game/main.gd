@@ -26,6 +26,8 @@ const GRIMOIRE_CHANCE := 0.017  # a kill drops a grimoire (red or blue)
 const BOSS_GRIMOIRES := 2  # a boss rolls that many times (so at most that many grimoires)
 const BOSS_GRIMOIRE_CHANCE := 0.4  # chance per roll: 36% none, 48% one, 16% two
 const QUAD_CHANCE := 0.03  # an Archfiend's imp drops Quad Damage
+const DYING := 3.5  # s (real) the horde keeps flocking onto the last mage down before the run ends
+const DYING_SLOW := 0.4  # the world's speed while it does
 const Enemy := preload("res://game/enemy.gd")
 const Pickup := preload("res://game/pickup.gd")
 const Player := preload("res://game/player.gd")
@@ -382,14 +384,28 @@ func drop(kind: String, value: int, pos: Vector2) -> void:
 
 
 ## Permadeath: the run ends when every mage is down; its gold and scrolls are
-## kept. Hub.
+## kept. Hub. First DYING s of its death in slow motion, the monsters still
+## flocking onto its body (enemy.gd).
 func _on_player_died() -> void:
 	var p := local_player()
 	if tutorial and p:  # the tutorial: back on its feet
 		p.hp = p.stats.hp
 		return
-	if Run.active and get_tree().get_nodes_in_group("players").all(func(p): return p.hp <= 0.0):
-		_end_run.rpc()
+	if _all_down():
+		_fallen.rpc()
+		get_tree().create_timer(DYING, false, false, true).timeout.connect(func():
+			if _all_down():  # not a new run started meanwhile, nor a mage joined in
+				_end_run.rpc())
+
+
+func _all_down() -> bool:
+	return Run.active and get_tree().get_nodes_in_group("players").all(func(p): return p.hp <= 0.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _fallen() -> void:
+	Sfx.music("")
+	Staging.slow(DYING_SLOW, DYING, 0.5)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -397,6 +413,8 @@ func _end_run() -> void:
 	if not Run.active:
 		return
 	last_run = Run.finish()
+	Staging.release()  # its fall's slow motion (_fallen)
+	Engine.time_scale = 1.0
 	if solo():
 		Profile.run = {}  # saved by record_run
 	last_run.reached = Profile.record_run(last_run)

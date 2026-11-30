@@ -189,6 +189,10 @@ func _physics_process(delta: float) -> void:
 	age += delta
 	if near_mage:
 		target = near_mage
+	elif not is_instance_valid(target):  # out while every mage is down: onto the nearest body
+		for p in get_tree().get_nodes_in_group("players"):
+			if not target or position.distance_squared_to(p.position) < position.distance_squared_to(target.position):
+				target = p
 	var slow := 1.0
 	for s in statuses.keys():
 		var p: float = statuses[s][0]
@@ -199,9 +203,10 @@ func _physics_process(delta: float) -> void:
 			"freeze", "stun": slow = 0.0
 		if statuses[s][1] <= 0.0:
 			statuses.erase(s)
-	if hp <= 0.0 or not is_instance_valid(target) or target.hp <= 0.0:
+	if hp <= 0.0 or not is_instance_valid(target):
 		return
-	for l in _later.duplicate():
+	var fallen: bool = target.hp <= 0.0  # every mage down: the horde still flocks onto its body (main.gd DYING)
+	for l in [] if fallen else _later.duplicate():
 		l[0] -= delta
 		if l[0] <= 0.0:
 			_later.erase(l)
@@ -221,6 +226,8 @@ func _physics_process(delta: float) -> void:
 	position = Arena.slide(position, (motion + knock) * delta + apart, radius)
 	knock = knock.move_toward(Vector2.ZERO, 1500.0 * delta)
 	hit_cooldown -= delta
+	if fallen:
+		return
 	if to.length() < radius + target.radius + TOUCH_REACH and hit_cooldown <= 0.0:
 		hit_cooldown = 0.6
 		target.hurt(touch_damage, data.get("fire", false))

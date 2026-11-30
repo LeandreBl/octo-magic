@@ -822,6 +822,15 @@ func _test_play() -> void:
 	check(root.find_children("*", "Node2D", true, false).any(func(n): return n is Enemy.Zone and n.fx == "poison" and n.dps > 0.0),
 		"rotting zombie leaves gunk")
 	check(player.hp < player.stats.hp, "enemies hurt the player")
+	var mob := Enemy.new()  # the mage down: the horde still flocks onto its body
+	mob.setup("skeleton", RunState.enemy_stats("skeleton", 1))
+	mob.position = player.position + Vector2(200, 0)
+	world.add_child(mob)
+	player.hp = 0.0
+	for i in 20:
+		await physics_frame
+	check(mob.position.distance_to(player.position + Vector2(200, 0)) > 20.0 and player.hp == 0.0, "monsters keep walking onto a fallen mage (around the walls), unhurt")
+	mob.free()
 	await _test_feel(world)
 	_test_gamepad(player)
 	world.free()
