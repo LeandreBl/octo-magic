@@ -635,7 +635,7 @@ func _test_tentacle() -> void:
 		var body := Arena.START
 		var go := Vector2.from_angle(d * TAU / 8)
 		for i in 400:
-			body = Arena.slide(body, go * 3.0, 12.0)  # the mage's radius
+			body = Arena.slide(body, go * 3.0, Player.MOVE_RADIUS)
 			w.follow(body, go.angle(), 1.0 / 60.0, i / 60.0, Arena.RECT, [], true)
 			for p in w.chain.slice(1):
 				if range(Arena.polygons.size()).any(func(j):  # in its box first: is_point_in_polygon misfires far out

@@ -66,6 +66,7 @@ var held := {}  # slot -> bool, from a touch UI
 var _weak := {}  # slot -> [spell, ratio, its weakened version], see _spell
 var aim := Vector2.RIGHT
 var radius := 12.0
+const MOVE_RADIUS := 5.0  # against walls only: an octopus squeezes through narrow gaps; hits still take `radius`
 var look := {"hat": "#3a2a99", "robe": "#6a4cff", "staff": "#8d6e63", "ring": ""}
 
 var _angle := 0.0  # where the sprite heads: its move, else its aim (turned smoothly)
@@ -298,7 +299,7 @@ func _steer(delta: float) -> void:
 		move = Vector2.ZERO
 	elif statuses.has("freeze"):
 		move *= 0.5
-	position = Arena.slide(position, move * stats.speed * delta + Arena.apart(self, get_tree().get_nodes_in_group("players")), radius).clamp(Arena.RECT.position, Arena.RECT.end)
+	position = Arena.slide(position, move * stats.speed * delta + Arena.apart(self, get_tree().get_nodes_in_group("players")), MOVE_RADIUS).clamp(Arena.RECT.position, Arena.RECT.end)
 
 	# Gamepad (any connected one): right stick aims and fires, RT fires
 	# where the mage aims; with the right stick idle it aims where it walks.
