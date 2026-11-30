@@ -311,6 +311,8 @@ const AUGMENT_ICONS := {"shield": "up_ward", "life_up": "up_toughness", "mana_up
 
 
 static func _augment_icon(id: String) -> Texture2D:
+	if Profile.AUGMENTS[id].has("skills"):  # the spell whose sub-skills it raises
+		return SpellIcon.of(Profile.equipped_spells().primary)
 	if id in ["ring_of_fire", "blaze_of_glory"]:  # a spell, or a blast of fire: the ring of fire seen
 		return SpellIcon.of(Spell.sanitize(Profile.RING_OF_FIRE))
 	return UITheme.icon(AUGMENT_ICONS[id]) if AUGMENT_ICONS.has(id) else UITheme.glyph("shield", UITheme.MANA, 4)

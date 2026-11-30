@@ -1322,3 +1322,36 @@ msgstr "Téléchargement du cimetière"
 
 msgid "Download failed, trying again…"
 msgstr "Échec du téléchargement, nouvel essai…"
+
+msgid "Mastery"
+msgstr "Maîtrise"
+
+msgid "Initiate"
+msgstr "Initié"
+
+msgid "Adept"
+msgstr "Adepte"
+
+msgid "Virtuoso"
+msgstr "Virtuose"
+
+msgid "Master"
+msgstr "Maître"
+
+msgid "Grand master"
+msgstr "Grand maître"
+
+msgid "Your spell's own skills start at level 1"
+msgstr "Les compétences propres à ton sort commencent au niveau 1"
+
+msgid "Your spell's own skills start at level 2"
+msgstr "Les compétences propres à ton sort commencent au niveau 2"
+
+msgid "Your spell's own skills start at level 3"
+msgstr "Les compétences propres à ton sort commencent au niveau 3"
+
+msgid "Your spell's own skills start at level 4"
+msgstr "Les compétences propres à ton sort commencent au niveau 4"
+
+msgid "Your spell's own skills start at level 5"
+msgstr "Les compétences propres à ton sort commencent au niveau 5"

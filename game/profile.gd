@@ -34,7 +34,9 @@ const ITEMS := {
 ## Augments (perks): bought once and kept, a run starts with the ones put in
 ## the slots (slots()): "active" (the secondary spell, right click: one at
 ## most) or "passive": "bonus" (Stats bonuses, in bonus_list), "grimoires" (that many red and blue ones opened at
-## the start, see Run.start), the rest played by game/player.gd (PASSIVES).
+## the start, see Run.start), "skills" (the primary spell's sub-skills, Upgrades
+## "spell", start at that level: the highest slotted counts, see Run.start),
+## the rest played by game/player.gd (PASSIVES).
 const SLOTS := 3
 const RING_OF_FIRE := {"name": "Ring of fire", "element": "fire", "color": "#ff7a1f", "cooldown": 3.0,
 	"emit": {"pattern": "radial", "count": 12, "body": {"shape": "bolt", "speed": 320, "size": 8, "lifetime": 0.9,
@@ -60,6 +62,11 @@ const AUGMENTS := {
 	"weird_eye": {"name": "Weird eye", "desc": "Arrows point to the grimoires and scrolls", "price": 5000, "kind": "passive"},
 	"great_start": {"name": "Great start", "desc": "Start with two red and two blue grimoires", "price": 5000, "kind": "passive", "grimoires": 2},
 	"lucky_drops": {"name": "Lucky drops", "desc": "Grimoires and scrolls drop twice as often", "price": 10000, "kind": "passive", "bonus": {"luck%": 1.0}},
+	"initiate": {"name": "Initiate", "desc": "Your spell's own skills start at level 1", "price": 1500, "kind": "passive", "skills": 1},
+	"adept": {"name": "Adept", "desc": "Your spell's own skills start at level 2", "price": 3000, "kind": "passive", "skills": 2},
+	"expert": {"name": "Virtuoso", "desc": "Your spell's own skills start at level 3", "price": 6000, "kind": "passive", "skills": 3},
+	"master": {"name": "Master", "desc": "Your spell's own skills start at level 4", "price": 12000, "kind": "passive", "skills": 4},
+	"grand_master": {"name": "Grand master", "desc": "Your spell's own skills start at level 5", "price": 24000, "kind": "passive", "skills": 5},
 	"hardcore": {"name": "Hardcore", "desc": "Deal and take double damage", "price": 10000, "kind": "passive", "bonus": {"damage%": 1.0, "armor": -1.0}},
 }
 
@@ -68,6 +75,7 @@ const AUGMENTS := {
 const AUGMENT_CATS := {"Active": ["ring_of_fire"],
 	"Survival": ["shield", "life_up", "quick_feet", "poison_ward", "potions", "blaze_of_glory"],
 	"Magic": ["mana_up", "battle_mage", "fast_caster"],
+	"Mastery": ["initiate", "adept", "expert", "master", "grand_master"],
 	"Harvest": ["telekinesis", "scavenger", "gold_rush", "weird_eye", "lucky_drops"],
 	"Grimoires": ["creativity", "head_start", "great_start"],
 	"Challenge": ["hardcore"]}

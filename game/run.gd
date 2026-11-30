@@ -59,6 +59,10 @@ func start(equipped: Dictionary, bonus_list := [], augments := [], base_id := ""
 			passives.append(a.id)
 			for i in a.get("grimoires", 0):
 				pending.append_array(Upgrades.KINDS)
+			for id in list:  # "skills": the base spell's sub-skills start at that level
+				if base != "" and list[id].get("spell") == base and a.get("skills", 0) > levels.get(id, 0):
+					levels[id] = mini(a.skills, list[id].max)
+	_restat()
 	rng.randomize()
 	if not pending.is_empty():
 		_offer.call_deferred()  # once the run's screen is up

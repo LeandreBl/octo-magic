@@ -303,6 +303,12 @@ func _test_augments(run: Object, p: Object) -> void:
 	check(p.augments.size() == 2 and p.slotted == ["shield", "ring_of_fire"], "augments saved, unknown dropped")
 	run.start(p.equipped_spells(), [], p.slotted_augments())
 	check(run.spells.secondary.emit.pattern == "radial" and run.passives == ["shield"], "a run starts with the slotted augments")
+	run.start(p.equipped_spells(), [], [ProfileState.AUGMENTS.initiate.merged({"id": "initiate"}),
+		ProfileState.AUGMENTS.adept.merged({"id": "adept"})], "lightning")
+	check(run.levels == {"stun": 2, "chaining": 2, "ether_charge": 2}, "Adept: the base spell's sub-skills start at II")
+	run.start(p.equipped_spells(), [], [ProfileState.AUGMENTS.grand_master.merged({"id": "grand_master"})], "")
+	check(run.levels.is_empty(), "no sub-skills for a spell without a base")
+	run.start(p.equipped_spells(), [], p.slotted_augments())
 	var l := Player.clean_loadout(JSON.parse_string(JSON.stringify({"spells": run.spells, "passives": run.passives})))
 	check(l.spells.has("secondary") and l.passives == ["shield"], "loadout keeps the augments")
 	check(Player.clean_loadout({"passives": ["god_mode", "potions"]}).passives == ["potions"], "unknown passive dropped")
