@@ -56,8 +56,7 @@ const TEXT = {
       fireball: "Une boule de feu.", lightning: "Un arc électrique.", magic_missile: "Un missile magique autoguidé.",
       frost_jet: "Un cône de givre.",
     },
-    equipped: ["Équipé", "Ton sort pour la prochaine run"], start: ["Sort de départ", "Choisi à la création du mage"],
-    forged: "Gravé", improved: (name) => `Sur ${name}`,
+    base: "Sort de base", improved: (name) => `Gravé sur ${name}`, forged: "Gravé de ta plume",
     blankFirst: "Un parchemin attend un mot", blankMore: "Un nouveau parchemin ?",
     blankCount: (n) => `${n} parchemin${n > 1 ? "s" : ""} vierge${n > 1 ? "s" : ""} à graver`,
     blankText: "Trouve des parchemins vierges en jeu, puis grave-y un mot de pouvoir pour améliorer ton sort.",
@@ -96,8 +95,7 @@ const TEXT = {
       fireball: "A fireball.", lightning: "An electric arc.", magic_missile: "A homing magic missile.",
       frost_jet: "A cone of frost.",
     },
-    equipped: ["Equipped", "Your spell for the next run"], start: ["Starting spell", "Chosen when the mage was created"],
-    forged: "Carved", improved: (name) => `On ${name}`,
+    base: "Base spell", improved: (name) => `Carved on ${name}`, forged: "Carved by your quill",
     blankFirst: "A scroll awaits a word", blankMore: "A new scroll?",
     blankCount: (n) => `${n} blank scroll${n > 1 ? "s" : ""} to carve`,
     blankText: "Find blank scrolls in the game, then carve a word of power on them to improve your spell.",
@@ -224,7 +222,8 @@ $("logout").onclick = () => {
   location.reload();
 };
 
-function render(p, character) {
+// `mages`: every character with its profile ({c, p}), for the grimoire.
+function render(p, character, mages) {
   const stats = { ...(p.stats ?? {}), gold: p.gold ?? 0 };
   if (character?.name) $("mage").textContent = character.name;
   $("gold").textContent = num(stats.gold);
@@ -264,27 +263,32 @@ function render(p, character) {
   $("done-label").textContent = TEXT.unlocked(count, TOTAL);
   $("done-bar").style.width = `${Math.round((count / TOTAL) * 100)}%`;
 
-  // The mage's spells: the forged ones, then its starting spell, then a blank scroll that sends to the game.
-  const forged = Array.isArray(p.forged) ? p.forged : [];
-  const start = character?.spell ?? BASE[0][0];
-  const equipped = p.spells?.primary ?? start;
+  // The spells in use: each mage's equipped one, once, with the mages that cast it; then a blank scroll that sends to the game.
   const baseName = Object.fromEntries(BASE.map(([id, name]) => [id, name]));
-  // A spell's scroll; `lines`: its status and a hint under it.
-  const card = (name, element, desc, ic, lines, on) => el("li", { className: `parchment${on ? " equipped" : ""}` },
-    el("header", {}, el("span", { textContent: name }), TEXT.elements[element] ? el("span", { className: "chip", textContent: TEXT.elements[element] }) : null),
-    desc ? el("p", { textContent: desc }) : null,
-    el("span", { className: "spell-card" }, el("span", { className: "slot" }, icon(ic)),
-      el("span", {}, ...(on ? TEXT.equipped : lines).map((t, i) => el(i ? "small" : "b", { textContent: t })))));
-  const blanks = Number(p.blank_scrolls ?? 0);
+  const used = new Map();
+  for (const { c, p: mp } of mages) {
+    const id = mp.spells?.primary ?? c.spell ?? BASE[0][0];
+    if (!used.has(id)) {
+      const f = (Array.isArray(mp.forged) ? mp.forged : []).find((f) => f.id === id);
+      const b = BASE.find(([bid]) => bid === id);
+      const s = f?.spell ?? {};
+      if (!f && !b) continue;
+      used.set(id, f
+        ? { name: s.name ?? f.id, element: s.element, desc: s.description, icon: ELEMENT_ICON[s.element] ?? "scroll",
+            hint: baseName[f.base] ? TEXT.improved(baseName[f.base]) : TEXT.forged, mages: [] }
+        : { name: b[1], element: b[2], desc: TEXT.spells[id], icon: b[3], hint: TEXT.base, mages: [] });
+    }
+    used.get(id).mages.push(c.name);
+  }
+  const blanks = mages.reduce((n, m) => n + Number(m.p.blank_scrolls ?? 0), 0);
   $("forged").replaceChildren(
-    ...forged.map((f) => {
-      const s = f.spell ?? {};
-      return card(s.name ?? f.id, s.element, s.description, ELEMENT_ICON[s.element] ?? "scroll",
-        [TEXT.forged, baseName[f.base] ? TEXT.improved(baseName[f.base]) : ""], f.id === equipped);
-    }),
-    ...BASE.filter(([id]) => id === start).map(([id, name, element, ic]) => card(name, element, TEXT.spells[id], ic, TEXT.start, id === equipped)),
+    ...[...used.values()].map((u) => el("li", { className: "parchment" },
+      el("header", {}, el("span", { textContent: u.name }), TEXT.elements[u.element] ? el("span", { className: "chip", textContent: TEXT.elements[u.element] }) : null),
+      u.desc ? el("p", { textContent: u.desc }) : null,
+      el("span", { className: "spell-card" }, el("span", { className: "slot" }, icon(u.icon)),
+        el("span", {}, el("b", { textContent: u.mages.join(", ") }), el("small", { textContent: u.hint }))))),
     el("li", { className: "blank dashed" }, icon("scroll"),
-      el("b", { textContent: blanks ? TEXT.blankCount(blanks) : forged.length ? TEXT.blankMore : TEXT.blankFirst }),
+      el("b", { textContent: blanks ? TEXT.blankCount(blanks) : used.size ? TEXT.blankMore : TEXT.blankFirst }),
       el("span", { textContent: TEXT.blankText }),
       el("a", { className: "btn btn-sm", href: `${site.base}/game`, textContent: TEXT.blankButton })));
 }
@@ -319,7 +323,9 @@ if (s) {
     // The game's active character, else the first one.
     const chars = await site.api("/api/characters");
     const c = chars.find((c) => c.id === s.character) ?? chars[0];
-    render(c ? await site.api(`/api/characters/${c.id}/profile`) : {}, c);
+    const mages = await Promise.all(chars.map(async (c) => ({ c, p: await site.api(`/api/characters/${c.id}/profile`) })));
+    const m = mages.find((m) => m.c === c);
+    render(m?.p ?? {}, c, mages);
   } catch (err) {
     $("empty").hidden = false;
     $("empty-text").textContent = err.message;
