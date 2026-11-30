@@ -694,13 +694,15 @@ func _test_play() -> void:
 	check(archer._steer(far) != Vector2.ZERO and archer._steer(Vector2(100, 0)) == Vector2.ZERO, "a still one walks in until on screen")
 	player.velocity = Vector2(0, 100)
 	archer.predicts = false
-	check(archer.lead(Vector2(260, 0), 260.0) == Vector2(260, 0), "most enemies aim at the mage")
+	check(archer.lead(Vector2(260, 0), 260.0) == Vector2(260, 0), "a non-predicting one aims at the mage")
 	var straight := archer._steer(far)
 	archer.predicts = true
 	var led := archer.lead(Vector2(260, 0), 260.0)
 	check(led.y > 90.0 and led.y < 110.0 and led.x == 260.0, "a predicting one aims where the mage will be: %s" % led)
 	check(archer._steer(far).y > straight.y or straight.dot(far.normalized()) <= 0.9, "a predicting one walks to cut the mage off (in the open)")
+	check(archer.ahead(0.5) == player.position + Vector2(0, 50), "a predicting one drops its ground attacks ahead of the mage")
 	archer.predicts = false
+	check(archer.ahead(0.5) == player.position, "a non-predicting one drops them on the mage")
 	player.velocity = Vector2.ZERO
 	var lich: Enemy = get_nodes_in_group("enemies").filter(func(e): return e.kind == "boss")[0]
 	check(lich.body.rise == Staging.RISE, "a boss climbs out slowly, on stage")

@@ -304,6 +304,7 @@ static func is_boss(kind: String) -> bool:
 ## Waves a kind takes, from its "from", to reach its full "weight": a strong
 ## kind trickles in, then grows common.
 const RAMP := 8.0
+const MORE := 1.5  # every wave's count (main.gd ALIVE_MAX still caps the ones alive)
 const TANKY := 26.0  # hp from which a kind makes an "elite" wave
 const SKELETONS := ["skeleton", "skeletal_warrior", "burning_skeleton"]  # a "horde"
 const ZOMBIES := ["zombie", "rotting_zombie"]
@@ -347,6 +348,7 @@ static func wave_plan(w: int) -> Array:
 		"swarm":
 			pool = [pool[rng.randi() % pool.size()]]
 			n = 10 + w * 3
+	n = ceili(n * MORE)
 	var weights := PackedFloat32Array(pool.map(func(k): return ENEMIES[k].weight * minf(1.0, (w - ENEMIES[k].from + 1) / RAMP)))
 	for i in n:
 		out.append(pool[rng.rand_weighted(weights)])

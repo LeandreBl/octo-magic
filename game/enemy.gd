@@ -26,7 +26,7 @@ const TOUCH_REACH := 4.0  # px: kept out of its mage, it still bites it from thi
 const LASER_WARN := 0.7  # s: the laser's line shows before it burns
 const BITE_WARN := 0.5  # s: vanished, about to bite where the mage stood
 const BOSS_CATCH_UP := 1.2  # out of cast range, a boss walks this much faster than its mage
-const PREDICT_SHARE := 0.2  # of the enemies lead their mage: walk to cut it off, shoot where it will be
+const PREDICT_SHARE := 0.5  # of the enemies lead their mage: walk to cut it off, shoot where it will be
 const PREDICT_MAX := 1.5  # s: the farthest ahead they guess
 const WAY_EVERY := 6  # physics frames between two Arena.way of an enemy away from its mage (staggered)
 const WAY_NEAR := 120.0  # px: closer to its mage, every other frame
@@ -267,6 +267,12 @@ func lead(to: Vector2, v: float) -> Vector2:
 	return at
 
 
+## Where its mage will be in `t` s (its velocity kept) when it predicts,
+## where it stands otherwise: the spot its ground attacks fall on.
+func ahead(t: float) -> Vector2:
+	return target.position + (target.velocity * minf(t, PREDICT_MAX) if predicts else Vector2.ZERO)
+
+
 ## Its walking speed toward its mage (`to`): a boss out of cast range
 ## (in_view) outruns the mage, so kiting never keeps it from casting.
 func walk_speed(to: Vector2) -> float:
@@ -292,20 +298,22 @@ func cast(sp: Dictionary, to: Vector2) -> bool:
 		"puddle":  # a poison pool where the mage stands
 			if d > 550.0:
 				return false
-			_zone.rpc(target.position, sp.radius, 1.0, 0.0, dmg, Color(data.color), sp.get("linger", 4.0), sp.get("fx", "poison"))
+			var at := ahead(1.0)
+			_zone.rpc(at, sp.radius, 1.0, 0.0, dmg, Color(data.color), sp.get("linger", 4.0), sp.get("fx", "poison"))
 			if sp.get("imps", 0) > 0:  # hatching from the fire once it lands
-				_later.append([1.0, _hatch.bind(target.position, sp.imps)])
+				_later.append([1.0, _hatch.bind(at, sp.imps)])
 		"burst":  # volleys of missiles at the mage
 			for b in sp.bursts:
 				_later.append([b * 0.3, _volley.bind(sp.count, dmg)])
 		"laser":  # stands still, a line warns, then it burns along it
 			windup = LASER_WARN + sp.time
 			_beam.rpc(position, to.angle(), sp.length, LASER_WARN, sp.time, dmg)
-		"teleport":  # vanishes, then bites where the mage stood
+		"teleport":  # vanishes, then bites where the mage stood (or will be)
 			windup = BITE_WARN
+			var at := ahead(BITE_WARN)
 			_zone.rpc(position, radius, 0.0, 0.0, 0.0, Color(data.color), 0.0, "shadow")
-			_zone.rpc(target.position, radius, BITE_WARN, 0.0, 0.0, Color(data.color), 0.0, "")
-			_later.append([BITE_WARN, _bite.bind(target.position, touch_damage * sp.dmg)])
+			_zone.rpc(at, radius, BITE_WARN, 0.0, 0.0, Color(data.color), 0.0, "")
+			_later.append([BITE_WARN, _bite.bind(at, touch_damage * sp.dmg)])
 		"summon":
 			if get_tree().get_nodes_in_group("enemies").size() >= CROWD:
 				return false
