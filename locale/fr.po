@@ -551,15 +551,6 @@ msgstr "Absorbe 40 dégâts, revient 8 s après s'être brisé"
 msgid "Options"
 msgstr "Options"
 
-msgid "%d blank scroll"
-msgstr "%d parchemin vierge"
-
-msgid "%d blank scrolls"
-msgstr "%d parchemins vierges"
-
-msgid "No blank scroll"
-msgstr "Aucun parchemin vierge"
-
 msgid "Pause"
 msgstr "Pause"
 

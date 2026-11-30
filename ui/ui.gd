@@ -513,11 +513,24 @@ func _title() -> Control:
 	left.add_child(play_row)
 	bg.set_meta("focus", play)
 	var forge := _forge_button()
-	_title_scrolls = UITheme.label("", "", 18, UITheme.GOLD)  # the blank scrolls, right in the button
-	_title_scrolls.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	_title_scrolls.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_title_scrolls.offset_right = -20
-	forge.add_child(_title_scrolls)
+	# The blank scrolls count on a diagonal ribbon across the button's top
+	# right corner (like Flutter's debug banner), clipped to a square there.
+	var corner_clip := Control.new()
+	corner_clip.clip_contents = true
+	corner_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corner_clip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	corner_clip.offset_left = -56
+	corner_clip.offset_bottom = 56
+	forge.add_child(corner_clip)
+	_title_scrolls = UITheme.label("", "", 15, UITheme.ON_GOLD)
+	_title_scrolls.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # a number
+	_title_scrolls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_scrolls.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_title_scrolls.size = Vector2(90, 20)
+	_title_scrolls.pivot_offset = _title_scrolls.size / 2
+	_title_scrolls.position = Vector2(56 - 17, 17) - _title_scrolls.size / 2  # centered on the corner's diagonal
+	_title_scrolls.rotation = PI / 4
+	corner_clip.add_child(_title_scrolls)
 	_title_glow = Panel.new()
 	var aura := StyleBoxFlat.new()
 	aura.bg_color = UITheme.GOLD
@@ -646,7 +659,10 @@ func _refresh_title() -> void:
 	_title_profile.text = Online.character_name()
 	_title_spell_icon.texture = preload("res://ui/hud.gd")._icon(spell)
 	var n: int = Profile.blank_scrolls
-	_title_scrolls.text = tr("No blank scroll") if not n else (tr("%d blank scroll") if n == 1 else tr("%d blank scrolls")) % n
+	_title_scrolls.text = str(n)
+	var ribbon := StyleBoxFlat.new()
+	ribbon.bg_color = UITheme.GOLD if n else UITheme.TEXT_DIM
+	_title_scrolls.add_theme_stylebox_override("normal", ribbon)
 	_title_glow.visible = n > 0
 
 
