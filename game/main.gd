@@ -22,7 +22,7 @@ const LEVEL_BLAST_RADIUS := 220.0  # px around the mage leveling up
 const LEVEL_BLAST_FORCE := 900.0  # knock speed: about 270 px of slide (enemy knock decays 1500/s)
 const LEVEL_BLAST_TIME := 0.6  # s of game time for the halo's front to reach LEVEL_BLAST_RADIUS
 const BOSS_COINS := 30  # gold pieces a boss scatters
-const GRIMOIRE_CHANCE := 0.034  # a kill drops a grimoire (red or blue)
+const GRIMOIRE_CHANCE := 0.017  # a kill drops a grimoire (red or blue)
 const BOSS_GRIMOIRES := 2  # a boss rolls that many times (so at most that many grimoires)
 const BOSS_GRIMOIRE_CHANCE := 0.4  # chance per roll: 36% none, 48% one, 16% two
 const QUAD_CHANCE := 0.03  # an Archfiend's imp drops Quad Damage
@@ -341,7 +341,7 @@ func _on_killed(e: Node2D) -> void:
 				drop("grimoire_" + Upgrades.KINDS.pick_random(), 1, e.position + Vector2.from_angle(TAU * i / BOSS_GRIMOIRES) * (e.radius + 20))
 	elif randf() < GRIMOIRE_CHANCE * luck:
 		drop("grimoire_" + Upgrades.KINDS.pick_random(), 1, e.position + Vector2(randf_range(-12, 12), -16))
-	if randf() < (0.05 if Run.is_boss(e.kind) else 0.0025) * luck:  # rare: ~1 boss in 20
+	if randf() < (0.05 / 3 if Run.is_boss(e.kind) else 0.0025 / 3) * luck:  # rare: ~1 boss in 60
 		drop("scroll", 1, e.position + Vector2(0, 14))
 
 
