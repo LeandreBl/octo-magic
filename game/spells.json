@@ -15,9 +15,9 @@
    "burst_delay": 0,
    "body": {
     "shape": "bolt",
-    "speed": 380,
+    "speed": 520,
     "size": 9,
-    "lifetime": 1.4,
+    "lifetime": 1.0,
     "pierce": 0,
     "bounce": 0,
     "motion": [],
@@ -90,9 +90,9 @@
    "burst_delay": 0,
    "body": {
     "shape": "bolt",
-    "speed": 225,
+    "speed": 450,
     "size": 5,
-    "lifetime": 1.2,
+    "lifetime": 0.6,
     "pierce": 0,
     "bounce": 0,
     "motion": [
