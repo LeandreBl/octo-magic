@@ -145,8 +145,8 @@ func take_damage(amount: float) -> void:
 	if hp <= 0.0:
 		killed.emit(self)
 		var gunk: Array = data.get("gunk", [])
-		if gunk:  # a poison pool where it falls
-			_zone.rpc(position, gunk[0], 0.0, 0.0, touch_damage * data.effect[1], Color(data.color), gunk[1], "poison")
+		if gunk:  # a poison pool where it falls, see-through a little (zone.gdshader: alpha x color.a)
+			_zone.rpc(position, gunk[0], 0.0, 0.0, touch_damage * data.effect[1], Color(data.color, 0.7), gunk[1], "poison")
 		queue_free()
 
 
