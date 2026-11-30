@@ -91,6 +91,7 @@ func _initialize() -> void:
 	check(SpellSound.cast_stream("fire", base.emit.body, 0) !=SpellSound.cast_stream("fire", base.emit.body, 1), "sub-casts sound different")
 
 	await _check_homing_lifetime()
+	await _check_pressed_hit()
 	await _check_channel()
 	await _check_loop_once()
 	await _check_repel_shots()
@@ -184,6 +185,28 @@ func _check_homing_lifetime() -> void:
 		fb._move(1.0 / 60.0)
 		closest = minf(closest, fb.global_position.distance_to(target.global_position))
 	check(closest < 20.0, "fast homing bolt reaches a target beside it (closest %.0f)" % closest)
+	world.free()
+
+
+## A bolt cast from the staff's crystal, off to the mage's side, still hits a
+## monster pressed against the mage in front of it (it used to fly past).
+func _check_pressed_hit() -> void:
+	var world := Node2D.new()
+	root.add_child(world)
+	var mage := Node2D.new()
+	mage.position = Vector2(100, 100)
+	world.add_child(mage)
+	var e := Enemy.new()
+	e.max_hp = 1000.0
+	e.hp = 1000.0
+	e.position = Vector2(128, 100)  # touching the mage, ahead
+	world.add_child(e)
+	e.set_physics_process(false)
+	var spell := Spell.sanitize({"emit": {"body": {"speed": 300, "on_hit": [{"type": "damage", "amount": 10}]}}})
+	SpellBody.cast(spell.emit, Vector2(100, 73), Vector2.RIGHT, mage, spell, world)  # the crystal, 27 px aside
+	for i in 3:
+		await physics_frame
+	check(e.hp < 1000.0, "a bolt from the staff hits a monster pressed against the mage")
 	world.free()
 
 

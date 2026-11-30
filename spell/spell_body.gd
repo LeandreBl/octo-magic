@@ -30,6 +30,8 @@ var lit: PackedVector2Array = []  # beam: world points along its arcs lighting t
 var index := 0  # beam / cone: which body of its emit (count > 1: one arc / cone each)
 var turn := 0.0  # beam / cone: its angle off the caster's aim (spread, radial...)
 var ember_timer := 0.0  # bolt: time since its last ember (the caster's "embers" stat)
+var swept_from := Vector2.ZERO  # bolt: where its last hit check ended (see _check_hits)
+var from_caster := false  # bolt: cast by a mage, its first hit check starts at the mage's center
 
 const BURN_TIME := 3.0  # s: how long an immolated enemy burns after the bolt
 const CHILL_TIME := 1.0  # s: how long a chilled enemy stays slowed after the cone
@@ -127,6 +129,8 @@ func _ready() -> void:
 	pierce_left = body.pierce
 	bounce_left = body.bounce
 	origin = position
+	from_caster = depth == 0 and is_instance_valid(caster)
+	swept_from = caster.global_position if from_caster else position
 	add_to_group("spells")  # lit in the night (Arena)
 	if is_instance_valid(caster):
 		anchor = position - caster.global_position
@@ -387,11 +391,22 @@ func _bleed(e: Node2D, from: Vector2) -> void:
 	SpellVfx.hit(get_parent(), e.global_position + (from - e.global_position).limit_length(e.radius * 0.7), from, color, spell.get("element", ""))
 
 
+## Hits along its path since the last check (swept_from), not only where it
+## stands: a fast bolt does not skip an enemy between two frames. A cast bolt
+## leaves the staff's crystal, off to the mage's side: its first check runs
+## straight along the aim from the mage's center instead, as far, so a monster
+## pressed against the mage in front of it is hit, not flown past.
 func _check_hits() -> void:
+	var from := swept_from
+	var to := global_position
+	if from_caster:
+		from_caster = false
+		to = from + dir * from.distance_to(to)
+	swept_from = global_position
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if hit_ids.has(e.get_instance_id()):
 			continue
-		if global_position.distance_to(e.global_position) > body.size + e.radius:
+		if Geometry2D.get_closest_point_to_segment(e.global_position, from, to).distance_to(e.global_position) > body.size + e.radius:
 			continue
 		hit_ids[e.get_instance_id()] = true
 		_crit(e)  # every peer: peers see the hit, not its damage
@@ -399,9 +414,10 @@ func _check_hits() -> void:
 		_bleed(e, global_position - dir * body.size)
 		_immolate(e)
 		_explode(e)
-		if pierce_left > 0:
+		if pierce_left > 0:  # on to the next enemy on its path
 			pierce_left -= 1
-		elif bounce_left > 0:
+			continue
+		if bounce_left > 0:
 			bounce_left -= 1
 			var next := nearest_enemy(get_parent(), global_position, hit_ids)
 			if next:
