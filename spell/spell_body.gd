@@ -41,7 +41,7 @@ const BLAST_SHARE := 0.3  # Displosio: the blast deals this share of the hit's d
 const CHAIN_REACH := 140.0  # px: how far a chained arc jumps from one enemy to the next
 const EMBER_EVERY := 0.12  # s: a cast bolt drops one ember this often (Embers)
 const ABOVE_DECOR := 11  # 2D z over the map's trees, roofs and statues (Arena.above, z 10)
-const HIT_MARGIN := 5.0  # px: a bolt hits an enemy this much beyond their touching
+const HIT_MARGIN := 10.0  # px: a bolt hits an enemy this much beyond their touching
 
 
 ## Emit an "emit" dict from pos toward dir. Bursts are spread over time.
