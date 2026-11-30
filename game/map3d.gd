@@ -10,7 +10,8 @@ extends Node3D
 
 const ART := "res://assets/maps/graveyard/"
 const ARGILE := "res://assets/models/argile/map/"  # the owner's Argile Forge models (README there)
-const TWO_SIDED := ["dirt"]  # models with faces turned inside out (drawn from both sides)
+const TWO_SIDED := ["dirt", "lamp"]  # models with faces turned inside out, or seen through (drawn from both sides)
+const GLASS := ["lamp"]  # models whose pale glass panes are see-through (the flame inside shows)
 const TOMBS := ["grave_round", "grave_cross", "grave_gothic", "grave_broken", "grave_obelisk"]
 const M := Arena.SCALE * View.PX  # meters per pixel of the map's pictures
 const OUT := 40.0  # m of ground and woods around the arena, as far as the camera sees
@@ -129,8 +130,8 @@ static func mesh(path: String) -> Mesh:
 
 ## The see-through material of a texture (the packs' atlases) or a plain
 ## color (null: built in code, a stone grain added), shared by every prop of it.
-static func material(tex: Texture2D, tint := Color.WHITE, sway := 0.0, two_sided := false, windows := 0.0) -> ShaderMaterial:
-	var key := [tex, tint, sway, two_sided, windows]
+static func material(tex: Texture2D, tint := Color.WHITE, sway := 0.0, two_sided := false, windows := 0.0, glass := false) -> ShaderMaterial:
+	var key := [tex, tint, sway, two_sided, windows, glass]
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = _PROP_TWO_SIDED if two_sided else _PROP
@@ -140,6 +141,7 @@ static func material(tex: Texture2D, tint := Color.WHITE, sway := 0.0, two_sided
 		m.set_shader_parameter("grain", 0.0 if tex else 0.35)
 		m.set_shader_parameter("sway", sway)
 		m.set_shader_parameter("windows", windows)
+		m.set_shader_parameter("glass", glass)
 		m.set_shader_parameter("radius", SEE_RADIUS * (2.6 if sway > 0.0 else 1.0))  # trees clear a wider way: their limbs slash across the view
 		_mats[key] = m
 	return _mats[key]
@@ -150,7 +152,7 @@ func model(name: String, pos: Vector3, turn: float, size: Vector3, tint := Color
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh(ARGILE + name + ".glb")
 	var src := mi.mesh.surface_get_material(0)
-	mi.material_override = material(src.albedo_texture if src is BaseMaterial3D else null, tint, sway, name in TWO_SIDED, windows)
+	mi.material_override = material(src.albedo_texture if src is BaseMaterial3D else null, tint, sway, name in TWO_SIDED, windows, name in GLASS)
 	mi.transform = place(name, pos, turn, size)
 	add_child(mi)
 	return mi
@@ -671,6 +673,7 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform float grain = 0.0;
 uniform float sway = 0.0;
 uniform float windows = 0.0;
+uniform bool glass = false;
 uniform vec3 mage = vec3(0.0, -100.0, 0.0);
 uniform float radius = 2.4;
 varying vec3 wpos;
@@ -682,6 +685,7 @@ void vertex() {
 }
 void fragment() {
 	vec3 t = texture(albedo_tex, UV).rgb;
+	if (glass && min(t.r, min(t.g, t.b)) > 0.55 && max(t.r, max(t.g, t.b)) - min(t.r, min(t.g, t.b)) < 0.15) discard;  // pale, grey: a glass pane
 	vec3 c = t * tint.rgb;
 	if (grain > 0.0) c *= 1.0 + grain * (fbm(wpos.xz * 2.5 + wpos.y * 1.7) - 0.5);
 	ALBEDO = c;
