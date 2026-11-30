@@ -273,8 +273,9 @@ func _grave(e: Dictionary) -> void:
 	var lb := lid.mesh.get_aabb()
 	var b := Basis(Vector3.UP, turn + PI / 2.0) * Basis(Vector3.RIGHT, -PI / 2.0 + 0.2) * Basis.from_scale(Vector3(size.y * 0.6 / lb.size.x, size.x * 0.32 / lb.size.y, 1.0))
 	lid.transform = Transform3D(b, c + dir * size.x * 0.28 + Vector3(0, 0.15, 0) - b * lb.get_center())
-	var heap := size.y * 0.6  # m wide, in the model's own proportions (stretched, it reads as a slab)
-	model("dirt", c - dir * size.x * 0.12 + dir.rotated(Vector3.UP, PI / 2.0) * size.y * 0.48 - Vector3(0, heap * 0.08, 0), turn, Vector3(heap, 0, 0), Color(2.2, 2.0, 1.9))  # a tall heap of fresh soil that catches the moonlight, its square base plate sunk under the ground
+	var heap := size.y * 0.5  # m wide, in the model's own proportions (stretched, it reads as a slab)
+	var side := pit.y / 2.0 + heap * 0.55  # beside the pit, clear of its edge (nothing of it shows down the hole)
+	model("dirt", pc + dir.rotated(Vector3.UP, PI / 2.0) * side - Vector3(0, heap * 0.08, 0), turn, Vector3(heap, 0, 0), Color(2.2, 2.0, 1.9))  # a tall heap of fresh soil that catches the moonlight, its square base plate sunk under the ground
 	var glow := OmniLight3D.new()  # what crawls out glows a little green, deep down
 	glow.light_color = Color(0.4, 1.0, 0.5)
 	glow.light_energy = 0.5
