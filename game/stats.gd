@@ -15,7 +15,7 @@ const BASE := {
 	"speed": 220.0,  # move speed, px/s
 	"pickup": 90.0,  # drops closer than this fly to the mage, px
 	"armor": 0.0,  # fraction of the damage taken that is removed (< 0: more is taken)
-	"crit": 0.05,  # chance a cast deals CRIT_MULT times its damage
+	"crit": 0.0,  # chance a cast deals CRIT_MULT times its damage
 	"damage": 1.0,  # multiplier on spell damage
 	"gold": 1.0,  # multiplier on gold picked up
 	"xp": 1.0,  # multiplier on XP from kills
