@@ -763,7 +763,7 @@ func _test_play() -> void:
 	for e in get_nodes_in_group("enemies"):
 		hp_after += e.hp
 	check(hp_after < hp_before, "base spells damage enemies")
-	for e in get_nodes_in_group("enemies"):
+	for e in get_nodes_in_group("enemies") + get_nodes_in_group("shots"):  # shots fly until they leave the map
 		e.queue_free()
 	var zombie := Enemy.new()  # walks up, poisons the mage, leaves gunk when it dies
 	zombie.setup("rotting_zombie", RunState.enemy_stats("rotting_zombie", 1))

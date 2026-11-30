@@ -360,10 +360,10 @@ func _hatch(at: Vector2, n: int) -> void:
 		summoned.emit("hell_imp", at + Vector2.from_angle(randf() * TAU) * randf_range(10.0, 40.0), 1.0)
 
 
-## A shooter (a monster standing still to shoot, not a boss) shoots from
+## A shooter (a monster standing still to shoot, with shots, not a boss) shoots from
 ## anywhere on the map's ground, however far its mage.
 func snipes() -> bool:
-	return data.get("ai", "chase") == "still" and not data.get("boss", false) and Arena.on_ground(position, radius)
+	return data.get("ai", "chase") == "still" and data.get("spells") and not data.get("boss", false) and Arena.on_ground(position, radius)
 
 
 ## Whether its mage (`to`: from it to the mage) would see all of it on a
