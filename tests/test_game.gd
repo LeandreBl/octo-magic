@@ -565,7 +565,7 @@ func _test_profile() -> void:
 	var p := ProfileState.new()
 	p.load_profile(path)
 	check(p.gold == 0 and p.spells.primary == "fireball", "fresh profile")
-	check(p.available_spells("primary").size() == 4, "only the base spells unlocked")
+	check(p.available_spells("primary").size() == 4, "the base spells")
 	# Bonus prices grow, and stop at max.
 	check(p.bonus_price("vitality") == 50 and not p.buy_bonus("vitality"), "too poor")
 	p.gold = 1000
@@ -579,14 +579,13 @@ func _test_profile() -> void:
 	var st := Stats.total(p.bonus_list())
 	check(st.hp == 100.0 + 30.0 + 10.0 and st.mana_regen == 5.0 + 3.0 * Profile_max("focus"), "stats sum items and bonuses")
 	check(is_equal_approx(st.armor, 0.05), "robe armor")
-	# End of run: gold kept, scores sorted, achievements unlock spells.
+	# End of run: gold kept, scores sorted, achievements reached.
 	var reached := p.record_run({"score": 300, "wave": 10, "level": 4, "kills": 120, "bosses": 1, "gold": 70, "scrolls": 1})
 	p.record_run({"score": 900, "wave": 3, "level": 2, "kills": 5, "bosses": 0, "gold": 5, "scrolls": 0})
 	check(p.gold == 905 and p.blank_scrolls == 1, "gold and scrolls kept")
 	check(p.scores[0].score == 900 and p.scores.size() == 2, "scores sorted")
 	check("hunter" in reached and "boss" in reached and "wave10" in reached, "achievements reached")
-	check(p.available_spells("primary").size() == 7, "achievements unlock spells")
-	check(p.equip_spell("primary", "spark") and not p.equip_spell("primary", "arcane_missiles"), "equip unlocked only")
+	check(p.equip_spell("primary", "lightning") and not p.equip_spell("primary", "spark"), "equip known spells only")
 	check(p.add_forged(Spell.base(), "user://spells/forged_1.spell") == "forged_1", "forged spell kept")
 	check(p.base_of(p.forged[0]) == "fireball", "a forged spell of unknown origin gets its element's base spell's sub-skills")
 	check(p.base_of(p.forged[0].merged({"base": "lightning"}, true)) == "lightning" and p.base_of(p.base_spells[1]) == "lightning",

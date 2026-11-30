@@ -1139,7 +1139,7 @@ func _end_screen() -> Control:
 	_end_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(UITheme.divider(480))
 	col.add_child(_end_sub)
-	# the run's figures on the left, its news (achievements, unlocks) on the
+	# the run's figures on the left, its news (achievements) on the
 	# right in a card that scrolls: a long list no longer pushes the buttons off
 	var body := _hbox(24)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1254,8 +1254,6 @@ func _on_run_ended() -> void:
 	_skill_icons(_end_picks, 48)
 	for id in r.reached:
 		_news(UITheme.GOLD, tr("Achievement:"), tr(Profile.ACHIEVEMENTS[id].name))
-	for e in r.unlocked:
-		_news(UITheme.MANA.lightened(0.3), tr("Spell unlocked:"), Spell.label(e.spell))
 	if not multiplayer.is_server():
 		_news(UITheme.TEXT_DIM, "", tr("In coop, only the host starts a new run."))
 	_end_again.disabled = not multiplayer.is_server()  # "Play again": the host restarts

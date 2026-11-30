@@ -109,8 +109,7 @@ and the spells are words you write on scrolls, forged by an AI.
 - Sounds synthesized from the spell data (`spell/spell_sound.gd`), its 3D look
   (particles, lights, trails, arcs: `spell/spell_vfx.gd`) and its icon
   (`spell/spell_icon.gd`) built from it too: element, color, shapes, `vfx` knobs.
-- 8 base spells (`game/spells.json`): 4 to start a character with, 4 unlocked
-  by achievements.
+- 4 base spells (`game/spells.json`), each with its own sub-skills.
 
 ### The forge (between runs, logged in)
 - One word per blank scroll, in a dead language (Latin, Ancient Greek, Old
@@ -129,7 +128,7 @@ and the spells are words you write on scrolls, forged by an AI.
   Quick feet, Creativity, Poison ward, Telekinesis, Battle mage, Scavenger,
   Blaze of glory, Fast caster, Potions, Gold rush, Head start, Great start,
   Weird eye, Lucky drops, Hardcore); the mage's look.
-- Records (menu → Palmarès): 13 achievements, some unlocking spells; leaderboard;
+- Records (menu → Palmarès): 13 achievements; leaderboard;
   stats.
 
 ### Online

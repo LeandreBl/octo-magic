@@ -2,7 +2,6 @@
  {
   "id": "fireball",
   "slot": "primary",
-  "unlock": "",
   "name": "Pila Ignea",
   "description": "A fireball.",
   "element": "fire",
@@ -39,7 +38,6 @@
  {
   "id": "lightning",
   "slot": "primary",
-  "unlock": "",
   "name": "Fulmen",
   "description": "An electric arc.",
   "element": "lightning",
@@ -78,7 +76,6 @@
  {
   "id": "magic_missile",
   "slot": "primary",
-  "unlock": "",
   "name": "Telum Magicum",
   "description": "A homing magic missile.",
   "element": "arcane",
@@ -119,7 +116,6 @@
  {
   "id": "frost_jet",
   "slot": "primary",
-  "unlock": "",
   "name": "Flatus Gelidus",
   "description": "A cone of frost.",
   "element": "ice",
@@ -150,174 +146,6 @@
     "tick_interval": 0.5,
     "on_tick": [],
     "sound": "frost_jet.ogg"
-   }
-  },
-  "bundle": "res://assets/spells"
- },
- {
-  "id": "frost_shard",
-  "slot": "primary",
-  "unlock": "hunter",
-  "name": "Fragmen Glaciei",
-  "description": "An icy shard that pierces and slows.",
-  "element": "ice",
-  "color": "#8fe3ff",
-  "cooldown": 0.6,
-  "emit": {
-   "pattern": "aim",
-   "count": 1,
-   "spread": 0,
-   "burst_delay": 0,
-   "body": {
-    "shape": "bolt",
-    "speed": 620,
-    "size": 5,
-    "lifetime": 1.2,
-    "pierce": 1,
-    "bounce": 0,
-    "motion": [],
-    "on_hit": [
-     {
-      "type": "damage",
-      "amount": 11,
-      "radius": 0
-     },
-     {
-      "type": "status",
-      "status": "slow",
-      "power": 2,
-      "duration": 1.5,
-      "radius": 0
-     }
-    ],
-    "on_expire": [],
-    "tick_interval": 0.5,
-    "on_tick": []
-   }
-  },
-  "bundle": "res://assets/spells"
- },
- {
-  "id": "spark",
-  "slot": "primary",
-  "unlock": "boss",
-  "name": "Arcus Fulguris",
-  "description": "A spark that jumps from enemy to enemy.",
-  "element": "lightning",
-  "color": "#fff36b",
-  "cooldown": 0.6,
-  "emit": {
-   "pattern": "aim",
-   "count": 1,
-   "spread": 0,
-   "burst_delay": 0,
-   "body": {
-    "shape": "bolt",
-    "speed": 900,
-    "size": 4,
-    "lifetime": 1.2,
-    "pierce": 0,
-    "bounce": 2,
-    "motion": [],
-    "on_hit": [
-     {
-      "type": "damage",
-      "amount": 9,
-      "radius": 0
-     }
-    ],
-    "on_expire": [],
-    "tick_interval": 0.5,
-    "on_tick": []
-   }
-  },
-  "bundle": "res://assets/spells"
- },
- {
-  "id": "venom_dart",
-  "slot": "primary",
-  "unlock": "wave10",
-  "name": "Spiculum Veneni",
-  "description": "A homing dart that poisons.",
-  "element": "poison",
-  "color": "#7dff6b",
-  "cooldown": 0.6,
-  "emit": {
-   "pattern": "aim",
-   "count": 1,
-   "spread": 0,
-   "burst_delay": 0,
-   "body": {
-    "shape": "bolt",
-    "speed": 420,
-    "size": 5,
-    "lifetime": 1.2,
-    "pierce": 0,
-    "bounce": 0,
-    "motion": [
-     {
-      "type": "homing",
-      "strength": 1
-     }
-    ],
-    "on_hit": [
-     {
-      "type": "damage",
-      "amount": 6,
-      "radius": 0
-     },
-     {
-      "type": "status",
-      "status": "poison",
-      "power": 4,
-      "duration": 3,
-      "radius": 0
-     }
-    ],
-    "on_expire": [],
-    "tick_interval": 0.5,
-    "on_tick": []
-   }
-  },
-  "bundle": "res://assets/spells"
- },
- {
-  "id": "arcane_missiles",
-  "slot": "primary",
-  "unlock": "level10",
-  "name": "Tela Arcana",
-  "description": "Three missiles that hunt down enemies.",
-  "element": "arcane",
-  "color": "#c77dff",
-  "cooldown": 0.6,
-  "emit": {
-   "pattern": "aim",
-   "count": 3,
-   "spread": 30,
-   "burst_delay": 0,
-   "body": {
-    "shape": "bolt",
-    "speed": 380,
-    "size": 4,
-    "lifetime": 1.2,
-    "pierce": 0,
-    "bounce": 0,
-    "motion": [
-     {
-      "type": "homing",
-      "strength": 2
-     }
-    ],
-    "on_hit": [
-     {
-      "type": "damage",
-      "amount": 4,
-      "radius": 0
-     }
-    ],
-    "on_expire": [],
-    "tick_interval": 0.5,
-    "on_tick": []
    }
   },
   "bundle": "res://assets/spells"

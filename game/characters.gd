@@ -9,7 +9,6 @@ signal account_requested  # the profile's other tab
 
 const UITheme := preload("res://ui/theme.gd")
 const HUD := preload("res://ui/hud.gd")  # its spell icon (or projectile preview)
-const STARTING_SPELLS := 4
 
 var info: Label
 var list: VBoxContainer
@@ -56,7 +55,7 @@ func _ready() -> void:
 	row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	form.add_child(row)
-	for e in Profile.base_spells.slice(0, STARTING_SPELLS):
+	for e in Profile.base_spells:
 		row.add_child(_spell_card(e))
 	spells.get_buttons()[0].button_pressed = true
 

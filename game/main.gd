@@ -54,7 +54,7 @@ var map_name := "crypt"  # the run's first music track (Sfx.TRACKS), for players
 var forge_jobs: Array[Dictionary] = []
 var _forge_posting := false  # words sent, not taken yet: their scrolls are not counted off
 var forge_note := ""  # forge news, shown in the HUD and the forge (ui/forge.gd)
-var last_run := {}  # Run.finish() + "reached" achievements + "unlocked" spells
+var last_run := {}  # Run.finish() + "reached" achievements
 ## The tutorial playing (ui/tutorial.gd), solo: a run it scripts, with no
 ## waves, no save, no score, and the mage cannot die.
 var tutorial: Node
@@ -418,7 +418,6 @@ func _end_run() -> void:
 	if solo():
 		Profile.run = {}  # saved by record_run
 	last_run.reached = Profile.record_run(last_run)
-	last_run.unlocked = Profile.unlocked_by(last_run.reached)
 	get_tree().paused = true
 	Sfx.music("")
 	Sfx.play("game_over")

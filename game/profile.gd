@@ -1,7 +1,7 @@
 extends Node
 ## Autoload `Profile`: everything kept between runs, saved in user:// as JSON.
-## Gold, shop (items, permanent bonuses and augments), the mage's look, achievements and
-## unlocks, local scores, blank scrolls and the player's spells.
+## Gold, shop (items, permanent bonuses and augments), the mage's look, achievements,
+## local scores, blank scrolls and the player's spells.
 ## The UI reads these fields and calls the methods; logic stays here.
 
 signal changed
@@ -97,8 +97,7 @@ const BONUSES := {
 	"slots": {"name": "Feeling perky", "desc": "+1 augment slot", "price": 2500, "growth": 8.0, "max": 2, "bonus": {}},
 }
 
-## Achievements: reached when stats[stat] >= goal. Some unlock spells
-## (the "unlock" field of game/spells.json).
+## Achievements: reached when stats[stat] >= goal.
 const ACHIEVEMENTS := {
 	"first_blood": {"name": "First blood", "desc": "Defeat an enemy", "stat": "kills", "goal": 1},
 	"hunter": {"name": "Hunter", "desc": "Defeat 100 enemies", "stat": "kills", "goal": 100},
@@ -132,12 +131,12 @@ var forged := []  # spells from the forge: {id, slot, file, spell, base}: base, 
 var augments := {}  # AUGMENTS id -> true, bought
 var slotted := []  # AUGMENTS ids in the slots, SLOTS at most
 var run := {}  # the solo run left between two waves (Run.to_dict() + map, hp, mana, potions), {} if none
-var base_spells := []  # game/spells.json: {id, slot, unlock, spell}
+var base_spells := []  # game/spells.json: {id, slot, spell}
 
 
 func _init() -> void:
 	for d in JSON.parse_string(FileAccess.get_file_as_string("res://game/spells.json")):
-		base_spells.append({"id": d.id, "slot": d.slot, "unlock": d.unlock, "spell": Spell.sanitize(d)})
+		base_spells.append({"id": d.id, "slot": d.slot, "spell": Spell.sanitize(d)})
 	for slot in Spell.SLOTS:
 		spells[slot] = available_spells(slot)[0].id
 
@@ -329,13 +328,9 @@ func _saved() -> void:
 
 # --- spells ------------------------------------------------------------------
 
-func is_unlocked(entry: Dictionary) -> bool:
-	return entry.get("unlock", "") == "" or achievements.has(entry.unlock)
-
-
-## Spells the player can equip in `slot`: unlocked base spells, then forged.
+## Spells the player can equip in `slot`: base spells, then forged.
 func available_spells(slot: String) -> Array:
-	return (base_spells + forged).filter(func(e): return e.slot == slot and is_unlocked(e))
+	return (base_spells + forged).filter(func(e): return e.slot == slot)
 
 
 ## The spells equipped in the slots, as entries: the only ones the forge improves.
@@ -423,8 +418,3 @@ func record_run(r: Dictionary) -> Array:
 			reached.append(id)
 	_saved()
 	return reached
-
-
-## Base spells unlocked by these achievements, for the "new spell" message.
-func unlocked_by(ids: Array) -> Array:
-	return base_spells.filter(func(e): return e.unlock in ids)

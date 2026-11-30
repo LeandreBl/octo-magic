@@ -15,7 +15,7 @@
 - XP en run → level up (+100 PV et mana) ; les grimoires lâchés par les monstres donnent le choix d'un skill.
 - Mort permanente : la run est perdue, l'or est conservé.
 - Or → boutique entre les runs (bâtons, robes, anneaux) + bonus permanents.
-- Succès, déblocages, scores, classement (local d'abord).
+- Succès, scores, classement (local d'abord).
 
 ## Monstres (tâches #140, #174)
 - DA : uniquement des morts-vivants et des créatures du cimetière (squelettes, archers, mages squelettes, zombies, diablotin, spectre ; boss : liche et boss monstres).
