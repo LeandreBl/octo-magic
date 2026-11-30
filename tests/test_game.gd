@@ -158,10 +158,10 @@ func _test_upgrades() -> void:
 		and Upgrades.title(conus.cone_of_ice, 5) == "Conus Glaciei V", "Conus Glaciei: for Flatus Gelidus only, up to V")
 	var favillae: Dictionary = Upgrades.LIST.embers
 	check(favillae.max == 5 and favillae.spell == "fireball" and Upgrades.title(favillae, 5) == "Favillae V"
-		and Stats.total([Upgrades.bonus(favillae, 5)]).embers == 10.0 and not Spell.sanitize({"embers": 5}).has("embers"),
-		"Favillae: embers +2 damage a tick a level, up to V, only for Pila Ignea, never spell data")
+		and is_equal_approx(Stats.total([Upgrades.bonus(favillae, 5)]).embers, 0.5) and not Spell.sanitize({"embers": 5}).has("embers"),
+		"Favillae: embers +10 % of the damage a second a level, up to V, only for Pila Ignea, never spell data")
 	var immo: Dictionary = Upgrades.LIST.immolation
-	check(immo.max == 5 and immo.spell == "fireball" and Stats.total([Upgrades.bonus(immo, 5)]).immolate == 25.0, "Immolatio: Pila Ignea burns 5 more a second a level, up to V")
+	check(immo.max == 5 and immo.spell == "fireball" and is_equal_approx(Stats.total([Upgrades.bonus(immo, 5)]).immolate, 1.0), "Immolatio: Pila Ignea burns 20 % more of its damage a second a level, up to V")
 	var displosio: Dictionary = Upgrades.LIST.explode
 	check(displosio.max == 5 and Upgrades.title(displosio, 5) == "Displosio V" and Stats.total([Upgrades.bonus(displosio, 5)]).explode == 250.0 and not "px" in Upgrades.describe(displosio)
 		and Upgrades.offers({}, rng, "spell", 3, {"explode": displosio}, "lightning").is_empty()

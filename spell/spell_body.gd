@@ -37,6 +37,7 @@ const BURN_TIME := 3.0  # s: how long an immolated enemy burns after the bolt
 const CHILL_TIME := 1.0  # s: how long a chilled enemy stays slowed after the cone
 const FREEZE_TIME := 0.6  # s: how long a Rigor freeze holds an enemy
 const STUN_TIME := 0.6  # s: how long a Stupor stun holds an enemy
+const BLAST_SHARE := 0.3  # Displosio: the blast deals this share of the hit's damage
 const CHAIN_REACH := 140.0  # px: how far a chained arc jumps from one enemy to the next
 const EMBER_EVERY := 0.12  # s: a cast bolt drops one ember this often (Embers)
 const ABOVE_DECOR := 11  # 2D z over the map's trees, roofs and statues (Arena.above, z 10)
@@ -328,11 +329,23 @@ func _harden(e: Node2D) -> void:
 		e.add_status("freeze", 1.0, FREEZE_TIME)
 
 
+## The bolt's hit damage (its on_hit "damage" amounts): the spell's own, so
+## already scaled by the mage's damage, a crit, Vis Teli. The sub-skills' damage
+## is a share of it.
+func _hit_damage() -> float:
+	var d := 0.0
+	for f in body.on_hit:
+		if f.type == "damage":
+			d += f.amount
+	return d
+
+
 ## The Embers skill (Upgrades "embers"): a cast bolt leaves a trail of
-## burning embers, small fire zones hurting the enemies on them. An engine
-## stat, not spell data: no forged spell has it.
+## burning embers, small fire zones hurting the enemies on them, its caster's
+## "embers" stat (a share of the bolt's damage) a second. An engine stat, not
+## spell data: no forged spell has it.
 func _drop_embers(delta: float) -> void:
-	var dmg := _stat("embers")
+	var dmg := _stat("embers") * _hit_damage()
 	if dmg <= 0.0:
 		return
 	ember_timer += delta
@@ -341,7 +354,7 @@ func _drop_embers(delta: float) -> void:
 	ember_timer -= EMBER_EVERY
 	var e := SpellBody.new()
 	e.body = Spell._body({"shape": "zone", "speed": 0, "size": 40, "lifetime": 2.0, "tick_interval": 0.5,
-		"on_tick": [{"type": "damage", "amount": dmg * caster.stats.damage}]}, 1)
+		"on_tick": [{"type": "damage", "amount": dmg * 0.5}]}, 1)  # a tick every 0.5 s
 	e.caster = caster
 	e.spell = spell.merged({"element": "fire", "color": "#ff6a1f"}, true)  # embers burn, whatever the spell
 	e.position = position
@@ -350,11 +363,11 @@ func _drop_embers(delta: float) -> void:
 
 
 ## The Immolatio skill (Upgrades "immolation"): a cast bolt sets what it
-## strikes on fire, its caster's "immolate" stat in damage a second for
-## BURN_TIME. An engine stat, not spell data: no forged spell has it; none
+## strikes on fire, its caster's "immolate" stat (a share of the bolt's
+## damage) a second for BURN_TIME. An engine stat, not spell data: no forged spell has it; none
 ## from a weakened cast (short of mana).
 func _immolate(e: Node2D) -> void:
-	var b := _stat("immolate")
+	var b := _stat("immolate") * _hit_damage()
 	if b > 0.0 and depth == 0 and multiplayer.is_server():
 		e.add_status("burn", b, BURN_TIME)
 
@@ -368,8 +381,8 @@ func _stun(e: Node2D) -> void:
 		e.add_status("stun", 1.0, STUN_TIME)
 
 
-## The Displosio skill (Upgrades "explode"): Pila Ignea's hit also deals its
-## damage to the other enemies within the caster's "explode" px, with a
+## The Displosio skill (Upgrades "explode"): Pila Ignea's hit also deals
+## BLAST_SHARE of its damage to the other enemies within the caster's "explode" px, with a
 ## fireball blast that wide (SpellVfx.blast). Run on every peer for the
 ## blast, damage host-side. An engine stat, not spell data: no forged spell has it.
 func _explode(hit: Node2D) -> void:
@@ -379,11 +392,9 @@ func _explode(hit: Node2D) -> void:
 	SpellVfx.blast(get_parent(), position, r, color)
 	if not multiplayer.is_server():
 		return
-	for f in body.on_hit:
-		if f.type == "damage":
-			for e in _targets(r, global_position, null):
-				if e != hit:
-					e.take_damage(f.amount * _quad())
+	for e in _targets(r, global_position, null):
+		if e != hit:
+			e.take_damage(_hit_damage() * BLAST_SHARE * _quad())
 
 
 ## Hit sparks and bone chips on the enemy's edge facing `from` (where the

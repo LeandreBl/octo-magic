@@ -32,9 +32,9 @@ const LIST := {
 	"ether_charge": {"name": "Aether", "desc": "-%d%% Fulmen mana cost", "step": -12, "max": 5, "kind": "spell", "stat": "ether%", "pct": true, "spell": "lightning"},
 	"chill_wind": {"name": "Ventus Algidus", "desc": "Flatus Gelidus slows its targets by %d%%", "step": 10, "max": 5, "kind": "spell", "stat": "chill", "pct": true, "spell": "frost_jet"},
 	"cone_of_ice": {"name": "Conus Glaciei", "desc": "+%d%% Flatus Gelidus cone size", "step": 15, "max": 5, "kind": "spell", "stat": "cone%", "pct": true, "spell": "frost_jet"},
-	"embers": {"name": "Favillae", "desc": "Pila Ignea leaves burning embers: +%d damage a tick", "step": 2, "max": 5, "kind": "spell", "stat": "embers", "spell": "fireball"},
-	"immolation": {"name": "Immolatio", "desc": "Pila Ignea sets its targets on fire (+%d burn per second)", "step": 5, "max": 5, "kind": "spell", "stat": "immolate", "spell": "fireball"},
-	"explode": {"name": "Displosio", "desc": "Pila Ignea explodes on hit, hurting the enemies around", "step": 50, "max": 5, "kind": "spell", "stat": "explode", "spell": "fireball"},
+	"embers": {"name": "Favillae", "desc": "Pila Ignea leaves burning embers: +%d%% of its damage a second", "step": 10, "max": 5, "kind": "spell", "stat": "embers", "pct": true, "spell": "fireball"},
+	"immolation": {"name": "Immolatio", "desc": "Pila Ignea sets its targets on fire (+%d%% of its damage a second)", "step": 20, "max": 5, "kind": "spell", "stat": "immolate", "pct": true, "spell": "fireball"},
+	"explode": {"name": "Displosio", "desc": "Pila Ignea explodes on hit: 30% of its damage to the enemies around", "step": 50, "max": 5, "kind": "spell", "stat": "explode", "spell": "fireball"},
 }
 const KINDS := ["hero", "spell"]
 const ROMAN := [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]

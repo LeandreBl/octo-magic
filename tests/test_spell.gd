@@ -400,8 +400,8 @@ func _check_channel() -> void:
 	for i in 20:
 		await physics_frame
 	var trail: Array = embers.call()
-	check(trail.size() >= 2 and trail.all(func(z): return z.body.on_tick[0].amount == 6.0 and z.spell.element == "fire" and z.position.y == 600.0),
-		"Favillae III: the fireball leaves a trail of embers, 6 damage a tick, drawn as fire")
+	check(trail.size() >= 2 and trail.all(func(z): return is_equal_approx(z.body.on_tick[0].amount, 28.0 * 0.3 * 0.5) and z.spell.element == "fire" and z.position.y == 600.0),
+		"Favillae III: the fireball leaves a trail of embers, 30 % of its damage a second, drawn as fire")
 	var ember_at: Vector2 = trail[0].position
 	var burnt: Node2D = at.call(ember_at)
 	for i in 40:
@@ -430,7 +430,7 @@ func _check_channel() -> void:
 	for i in 3:
 		await physics_frame
 	check(conus.max == 5 and is_equal_approx(mage.stats.cone, 1.75) and aimed.hp < hp, "Conus Glaciei V: the cone 75 % longer reaches it")
-	# Immolatio II: the fireball sets what it strikes on fire, 10 a second; none without it.
+	# Immolatio II: the fireball sets what it strikes on fire, 40 % of its damage a second; none without it.
 	var aflame: Node2D = at.call(Vector2(130, 100))
 	aflame.set_physics_process(false)
 	mage.stats = Stats.total([])
@@ -443,7 +443,7 @@ func _check_channel() -> void:
 	for i in 6:
 		await physics_frame
 	var burn: Array = aflame.statuses.get("burn", [0.0, 0.0])
-	check(burn[0] == 10.0 and burn[1] > 0.0, "Immolatio II: the fireball burns its targets 10 a second")
+	check(is_equal_approx(burn[0], 28.0 * 0.4) and burn[1] > 0.0, "Immolatio II: the fireball burns its targets 40 % of its damage a second")
 	aflame.free()
 	for n in world.get_children():
 		if n is SpellBody:
@@ -460,8 +460,8 @@ func _check_channel() -> void:
 	SpellBody.cast(spells.fireball.emit, Vector2(560, 600), Vector2.RIGHT, mage, spells.fireball, world)
 	for i in 30:
 		await physics_frame
-	check(blast[0].hp < blast_hp[0] and blast[1].hp < blast_hp[1] and blast[2].hp == blast_hp[2],
-		"Displosio II: the fireball's hit blasts the enemies around, within reach")
+	check(blast[0].hp < blast_hp[0] and is_equal_approx(blast[1].hp, blast_hp[1] - 28.0 * SpellBody.BLAST_SHARE) and blast[2].hp == blast_hp[2],
+		"Displosio II: the fireball's hit blasts the enemies around, within reach, 30 % of its damage")
 	for e in blast:
 		e.free()
 	mage.stats = Stats.total([])

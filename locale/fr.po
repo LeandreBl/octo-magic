@@ -1143,14 +1143,14 @@ msgstr "Flatus Gelidus ralentit ses cibles de %d%%"
 msgid "+%d%% Flatus Gelidus cone size"
 msgstr "+%d%% de taille du cône de Flatus Gelidus"
 
-msgid "Pila Ignea leaves burning embers: +%d damage a tick"
-msgstr "Pila Ignea laisse des braises ardentes : +%d dégâts par tic"
+msgid "Pila Ignea leaves burning embers: +%d%% of its damage a second"
+msgstr "Pila Ignea laisse des braises ardentes : +%d%% de ses dégâts par seconde"
 
-msgid "Pila Ignea sets its targets on fire (+%d burn per second)"
-msgstr "Pila Ignea enflamme ses cibles (+%d de brûlure par seconde)"
+msgid "Pila Ignea sets its targets on fire (+%d%% of its damage a second)"
+msgstr "Pila Ignea enflamme ses cibles (+%d%% de ses dégâts par seconde)"
 
-msgid "Pila Ignea explodes on hit, hurting the enemies around"
-msgstr "Pila Ignea explose à l'impact et blesse les ennemis autour"
+msgid "Pila Ignea explodes on hit: 30% of its damage to the enemies around"
+msgstr "Pila Ignea explose à l'impact : 30 % de ses dégâts aux ennemis autour"
 
 msgid "Records"
 msgstr "Palmarès"
