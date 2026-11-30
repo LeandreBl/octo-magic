@@ -13,7 +13,7 @@ extends Node2D
 ## Coop (see main.gd): the owner peer steers its mage (position, aim, firing
 ## are synced from it); the host owns the rest (hp, mana, loadout, statuses)
 ## and casts. Statuses from enemies (afflict): poison hurts every second (never below 1 hp),
-## freeze slows, stun roots; the owner reads them to steer.
+## freeze slows; poisons and freezes stack (STACKING); stun roots; the owner reads them to steer.
 
 signal died
 
@@ -64,11 +64,14 @@ var potions := 0  # left this run
 var shield := 0.0  # hp left on the shield, synced for drawing
 var shield_wait := 0.0  # seconds until a broken shield is back
 var statuses := {}  # name -> [power, time_left], from the host
+const STACKING := ["poison", "freeze"]  # their hits add up: one stack per hit, each with its own timer
+var _stacks := {}  # STACKING status -> [[power, time_left], ...] (host): statuses holds their sum and the longest
 var cooldowns := {}  # slot -> seconds left
 var held := {}  # slot -> bool, from a touch UI
 var _weak := {}  # slot -> [spell, ratio, its weakened version], see _spell
 var aim := Vector2.RIGHT
 var radius := 12.0
+const SLOW_FLOOR := 0.2  # of its speed at most frozen stacks
 const MOVE_RADIUS := 5.0  # against walls only: an octopus squeezes through narrow gaps; hits still take `radius`
 var look := {"hat": "#3a2a99", "robe": "#6a4cff", "staff": "#8d6e63", "ring": ""}
 
@@ -91,6 +94,7 @@ func setup(s: Dictionary) -> void:
 	stats = s
 	hp = s.hp
 	statuses = {}
+	_stacks = {}
 	mana = s.mana
 	cooldowns = {}
 	shield_wait = 0.0
@@ -205,13 +209,29 @@ func _blaze() -> void:
 	SpellBody.cast(s.emit, global_position, aim, self, s, get_parent())
 
 
-## Status `status` from an enemy for `duration` s (host): the strongest and
-## longest of the current one and this one.
+## Status `status` from an enemy for `duration` s (host): a STACKING one adds
+## a stack, any other keeps the strongest and longest of the current one and this one.
 func afflict(status: String, power: float, duration: float) -> void:
 	if hp <= 0.0:
 		return
+	if status in STACKING:
+		if not _stacks.has(status):
+			_stacks[status] = []
+		_stacks[status].append([power, duration])
+		_sum(status)
+		return
 	var cur: Array = statuses.get(status, [0.0, 0.0])
 	statuses[status] = [maxf(cur[0], power), maxf(cur[1], duration)]
+
+
+## statuses[status] from its stacks: their summed power, the longest time left.
+func _sum(status: String) -> void:
+	var p := 0.0
+	var t := 0.0
+	for k in _stacks[status]:
+		p += k[0]
+		t = maxf(t, k[1])
+	statuses[status] = [p, t]
 
 
 func _input(event: InputEvent) -> void:
@@ -270,7 +290,16 @@ func _physics_process(delta: float) -> void:
 		statuses[st][1] -= delta
 		if st == "poison":
 			hurt(statuses[st][0] * delta * stats.poison, false, true)
-		if statuses[st][1] <= 0.0:
+		if _stacks.has(st):
+			for k in _stacks[st]:
+				k[1] -= delta
+			_stacks[st] = _stacks[st].filter(func(k): return k[1] > 0.0)
+			if _stacks[st]:
+				_sum(st)
+			else:
+				_stacks.erase(st)
+				statuses.erase(st)
+		elif statuses[st][1] <= 0.0:
 			statuses.erase(st)
 	mana = minf(stats.mana, mana + stats.mana_regen * (stats.still_regen if channeling() else 1.0) * delta)
 	hp = minf(stats.hp, hp + stats.hp_regen * delta)
@@ -300,8 +329,8 @@ func _steer(delta: float) -> void:
 	move = (move + _stick(_touch_move)).limit_length(1.0)
 	if statuses.has("stun"):
 		move = Vector2.ZERO
-	elif statuses.has("freeze"):
-		move *= 0.5
+	elif statuses.has("freeze"):  # halved per stack, down to SLOW_FLOOR
+		move *= maxf(SLOW_FLOOR, pow(0.5, statuses.freeze[0]))
 	position = Arena.slide(position, move * stats.speed * delta + Arena.apart(self, get_tree().get_nodes_in_group("players")), MOVE_RADIUS).clamp(Arena.RECT.position, Arena.RECT.end)
 
 	# Gamepad (any connected one): right stick aims and fires, RT fires
