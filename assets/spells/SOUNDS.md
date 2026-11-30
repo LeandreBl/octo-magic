@@ -6,9 +6,10 @@ is a cut of the source, mono 22.05 kHz Ogg Vorbis, its tail crossfaded into
 its head so it loops without a click.
 
 ## lightning.ogg
-- Title: Electricity Sound Effects, continuousspark.wav (a small Tesla generator, recorded)
-- Author: BMacZero
-- Source: https://opengameart.org/content/electricity-sound-effects-0
+4.4 s: the arc's snapping crackle (300 Hz - 7.5 kHz) over its low hum at -22 dB.
+- Title: Electricity Game Sound Pack, snaploop.wav (crackle) and shieldloop.wav (hum, low-passed at 900 Hz)
+- Author: faxcorp
+- Source: https://opengameart.org/content/electricity-game-sound-pack
 - License: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
 
 ## frost_jet.ogg
