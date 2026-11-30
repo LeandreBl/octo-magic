@@ -169,11 +169,12 @@ func heal(amount: float) -> void:
 
 
 ## `fire`: fire damage (fire mages and archers, burning skeletons, fire pools), under the "fire" stat.
-func hurt(amount: float, fire := false, poison := false) -> void:
+## `pierce`: through its shield and armor (a boss's doom).
+func hurt(amount: float, fire := false, poison := false, pierce := false) -> void:
 	if hp <= 0.0:
 		return
-	amount *= (1.0 - stats.armor) * (stats.fire if fire else 1.0)
-	var absorbed := minf(shield, amount)
+	amount *= (1.0 if pierce else 1.0 - stats.armor) * (stats.fire if fire else 1.0)
+	var absorbed := 0.0 if pierce else minf(shield, amount)
 	if absorbed > 0.0:
 		shield -= absorbed
 		amount -= absorbed

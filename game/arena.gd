@@ -238,6 +238,11 @@ static func _on_grid(pos: Vector2, r := 16.0) -> Variant:
 	return best
 
 
+## Whether pos is on the ground a mover of radius r walks (not out of bounds).
+static func on_ground(pos: Vector2, r := 16.0) -> bool:
+	return _on_grid(pos, r) != null
+
+
 ## _on_grid, else the grid's cell nearest pos anywhere (cached per cell), or null (no grid).
 static func _nearest(pos: Vector2, r := 16.0) -> Variant:
 	var c: Variant = _on_grid(pos, r)

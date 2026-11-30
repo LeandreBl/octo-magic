@@ -274,10 +274,10 @@ const ENEMIES := {
 		"spells": [BURST, FIREBALL, LASER]},
 	"grave_maw": {"name": "Grave Maw", "hp": 600.0, "speed": 60.0, "radius": 56.0, "damage": 28.0, "xp": 80, "gold": 70,
 		"boss": true, "kills": 400, "ai": "chase", "heavy": 0.3, "color": "#78909c", "shot": "bone_missile",
-		"spells": [BURST, FIREBALL, LASER, BITE]},
+		"spells": [BURST, FIREBALL, LASER, BITE, DOOM]},
 	"archfiend": {"name": "Archfiend", "hp": 650.0, "speed": 60.0, "radius": 60.0, "damage": 28.0, "xp": 100, "gold": 80,
 		"boss": true, "kills": 500, "ai": "chase", "heavy": 0.3, "color": "#d50000", "shot": "bone_missile",
-		"spells": [BURST, HELLFIRE, LASER, BITE]},
+		"spells": [BURST, HELLFIRE, LASER, BITE, DOOM]},
 	# hatched by the Archfiend's fireballs only
 	"hell_imp": {"hp": 9.0, "speed": 170.0, "radius": 14.0, "damage": 6.0, "xp": 2, "gold": 2,
 		"from": 1, "weight": 0.0, "ai": "weave", "color": "#ff6d00", "loot": true},
@@ -290,6 +290,9 @@ const FIREBALL := {"type": "puddle", "every": 4.5, "radius": 60.0, "dmg": 1.5, "
 const HELLFIRE := {"type": "puddle", "every": 4.5, "radius": 60.0, "dmg": 1.5, "fx": "fire_pool", "linger": 4.0, "imps": 2}  # hatches imps
 const LASER := {"type": "laser", "every": 6.0, "length": 520.0, "time": 1.6, "dmg": 1.2}
 const BITE := {"type": "teleport", "every": 7.0, "dmg": 2.5}
+## From the fifth boss on: a strike on the mage wherever it is, through its
+## shield and armor (Player.hurt pierce), every 10 s (no BOSS_HASTE).
+const DOOM := {"type": "doom", "every": 10.0, "dmg": 1.0}
 ## Wave -> its boss; past the last one, the last one comes back every BOSS_EVERY
 ## waves, its fireballs hatching more imps each time (enemy_stats).
 const BOSSES := {10: "boss", 20: "bone_herald", 30: "pyre_lord", 40: "blight_eye", 50: "grave_maw", 60: "archfiend"}
@@ -355,16 +358,39 @@ static func wave_plan(w: int) -> Array:
 	return out
 
 
-## Stats of an enemy of `kind` at wave `w`: the same health at every wave (the
-## waves grow in number and in strong kinds instead), a little faster and harder-hitting.
+## Wave by which a monster's health and damage have doubled (wave_power), and
+## it walks as fast as a mage's base speed (enemy_stats).
+const DOUBLE_AT := 30
+const SPEED_MAX := 1.3  # of a mage's base speed: the fastest a monster gets
+const BOSS_HP_POW := 2.5  # a boss's health grows as wave_power to this power
+const BOSS_DMG_POW := 1.5  # its damage, to this one
+
+
+## A monster's health and damage factor at wave `w`: x2 at DOUBLE_AT, linear.
+static func wave_power(w: int) -> float:
+	return 1.0 + (w - 1) / float(DOUBLE_AT - 1)
+
+
+## Stats of an enemy of `kind` at wave `w`: health and damage x wave_power
+## (bosses: to BOSS_HP_POW and BOSS_DMG_POW, faster and faster); its speed
+## climbs to a mage's base speed at DOUBLE_AT, then on to SPEED_MAX of it
+## (bosses only a little faster: they catch up out of reach, Enemy.walk_speed).
 static func enemy_stats(kind: String, w: int) -> Dictionary:
 	var s: Dictionary = ENEMIES[kind].duplicate(true)
-	s.speed *= 1.0 + minf(w - 1, 20) * 0.02
-	s.damage *= 1.0 + (w - 1) * 0.05
+	var p := wave_power(w)
+	var mage: float = Stats.BASE.speed
+	if s.get("boss", false):
+		s.speed *= 1.0 + minf(w - 1, 20) * 0.02
+		s.hp *= pow(p, BOSS_HP_POW)
+		s.damage *= pow(p, BOSS_DMG_POW)
+	else:
+		s.speed = clampf(s.speed + (mage - s.speed) * (w - 1) / float(DOUBLE_AT - 1), s.speed, mage * SPEED_MAX)
+		s.hp *= p
+		s.damage *= p
 	s.gold = s.gold + w / CYCLE
 	var xp: float = s.xp
 	for sp in s.get("spells", []):
-		if s.get("boss", false):
+		if s.get("boss", false) and sp.type != "doom":
 			sp.every *= BOSS_HASTE
 		if sp.has("imps"):
 			sp.imps += maxi(w - BOSSES.keys().max(), 0) / BOSS_EVERY * IMPS_PER_FIGHT

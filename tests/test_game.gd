@@ -7,7 +7,7 @@ const ProfileState := preload("res://game/profile.gd")
 const Enemy := preload("res://game/enemy.gd")
 const Player := preload("res://game/player.gd")
 const Tentacle := preload("res://game/tentacle.gd")
-const SPELL_TYPES := ["bolt", "ring", "puddle", "summon", "burst", "laser", "teleport"]
+const SPELL_TYPES := ["bolt", "ring", "puddle", "summon", "burst", "laser", "teleport", "doom"]
 
 var failures := 0
 
@@ -306,6 +306,9 @@ func _test_augments(run: Object, p: Object) -> void:
 	check(st.armor == Stats.BOUNDS.armor[1] and st.hp == Stats.BASE.hp and st.keys() == Stats.BASE.keys(), "loadout stats clamped")
 	var me := Player.new()
 	me.loadout_json = JSON.stringify(l)
+	me.hurt(10.0, false, false, true)
+	check(me.hp == me.stats.hp - 10.0 and me.shield == Player.SHIELD_HP, "a doom goes through the shield")
+	me.hp = me.stats.hp
 	me.hurt(30.0)
 	check(me.hp == me.stats.hp and me.shield == Player.SHIELD_HP - 30.0, "shield absorbs")
 	me.hurt(30.0)
@@ -452,7 +455,7 @@ func _test_waves() -> void:
 		check(RunState.is_boss(plan[0]) and plan.count(plan[0]) == 1, "boss wave")
 		check(plan[0] == RunState.BOSSES[mini(w, RunState.BOSSES.keys().max())], "the boss of wave %d" % w)
 	var attacks := []
-	for k in ["bone_herald", "pyre_lord", "blight_eye", "grave_maw"]:  # each one adds an attack
+	for k in ["bone_herald", "pyre_lord", "blight_eye"]:  # each one adds an attack
 		var types: Array = RunState.ENEMIES[k].spells.map(func(sp): return sp.type)
 		check(types.slice(0, attacks.size()) == attacks and types.size() == attacks.size() + 1, "%s stacks the attacks" % k)
 		attacks = types
@@ -470,7 +473,15 @@ func _test_waves() -> void:
 		check(not RunState.ENEMIES[k].has("gunk") or e and e[0] == "poison", "%s gunk is poison" % k)
 	check(RunState.wave_plan(9).size() > RunState.wave_plan(4).size(), "waves grow")
 	# Waves spawn out of every mage's view: tests/test_arena.gd (Arena.spawn_point).
-	check(RunState.enemy_stats("skeleton", 40).hp == RunState.enemy_stats("skeleton", 1).hp, "the same health at every wave")
+	var sk := func(w): return RunState.enemy_stats("skeleton", w)
+	check(is_equal_approx(sk.call(30).hp, 2.0 * sk.call(1).hp) and is_equal_approx(sk.call(30).damage, 2.0 * sk.call(1).damage), "monsters x2 by wave 30")
+	check(is_equal_approx(sk.call(30).speed, Stats.BASE.speed) and sk.call(15).speed > sk.call(1).speed, "monsters as fast as a mage by wave 30")
+	check(is_equal_approx(sk.call(200).speed, Stats.BASE.speed * RunState.SPEED_MAX) and RunState.enemy_stats("imp", 1).speed == RunState.ENEMIES.imp.speed, "at most SPEED_MAX of it")
+	var lich := func(w): return RunState.enemy_stats("boss", w)
+	check(lich.call(20).hp / lich.call(10).hp > sk.call(20).hp / sk.call(10).hp and lich.call(20).damage > lich.call(10).damage, "bosses scale harder")
+	check(lich.call(30).hp - lich.call(20).hp > lich.call(20).hp - lich.call(10).hp, "faster and faster")
+	var doom: Array = RunState.enemy_stats("grave_maw", 50).spells.filter(func(sp): return sp.type == "doom")
+	check(doom and doom[0].every == 10.0 and not RunState.ENEMIES.blight_eye.spells.any(func(sp): return sp.type == "doom"), "the fifth boss dooms every 10 s")
 	var types := {}
 	for w in range(1, 60):
 		var t := RunState.wave_type(w)
@@ -693,8 +704,13 @@ func _test_play() -> void:
 	check(cast.size() == SPELL_TYPES.size(), "every enemy spell casts: %s" % str(cast.keys()))
 	var archer: Enemy = get_nodes_in_group("enemies").filter(func(e): return e.kind == "archer")[0]
 	var far := Vector2(Enemy.VIEW.x + 100.0, 0.0)
-	check(not archer.cast(archer.data.spells[0], far), "no enemy spell from off screen")
-	check(archer._steer(far) != Vector2.ZERO and archer._steer(Vector2(100, 0)) == Vector2.ZERO, "a still one walks in until on screen")
+	var spot := archer.position
+	archer.position = Vector2(-500, -500)
+	check(not archer.cast(archer.data.spells[0], far), "no enemy spell from off screen, off the map")
+	check(archer._steer(far) != Vector2.ZERO and archer._steer(Vector2(100, 0)) == Vector2.ZERO, "a still one off the map walks in until on screen")
+	archer.position = Arena.START
+	check(archer.cast(archer.data.spells[0], Vector2(5000, 0)) and archer._steer(far) == Vector2.ZERO, "on the map, a shooter shoots from anywhere")
+	archer.position = spot
 	player.velocity = Vector2(0, 100)
 	archer.predicts = false
 	check(archer.lead(Vector2(260, 0), 260.0) == Vector2(260, 0), "a non-predicting one aims at the mage")

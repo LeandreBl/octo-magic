@@ -17,8 +17,10 @@ and the spells are words you write on scrolls, forged by an AI.
   `assets/maps/graveyard/map.json`, edited with `tools/map_editor.py`). Trees and
   roofs are drawn above the mage and fade around it when it walks under them;
   mages and monsters slide around walls, tombs and trees.
-- Endless waves of growing size; a monster has the same health at every wave,
-  stronger kinds join late and grow common. Special waves in turn: zombies
+- Endless waves of growing size; a monster's health and damage grow a little
+  every wave (x2 by wave 30), and its speed up to a mage's by wave 30 (at most
+  130% of it); a boss's health and damage grow faster and faster. Stronger
+  kinds join late and grow common. Special waves in turn: zombies
   only, a swarm of one kind, a few tanky ones (elite), a horde of hundreds of
   skeletons. Monsters come out of open tombs, never inside a player's view; a
   boss every 10 waves.
@@ -70,14 +72,15 @@ and the spells are words you write on scrolls, forged by an AI.
   warriors (helmet) and knights (gauntlets), wraiths, poison, frost, fire and
   lightning mages (some shielded), rotting zombies (leave poison pools),
   burning skeletons and archers, putrid archers.
-- AIs: chase, weave (zigzags), still (archers and mages hold still once on
-  screen). They attack only from on screen; ground attacks are always
-  telegraphed.
+- AIs: chase, weave (zigzags), still (archers and mages shoot from anywhere
+  on the map, their shots flying until they leave it). The others attack only
+  from on screen; ground attacks are always telegraphed.
 - Effects on the mage: poison, freeze (slowed), stun, and fire damage.
 - Bosses (`Run.BOSSES`): Lich King (wave 10: shot rings, summons skeletons at 30% hp),
   then the boss monsters, each adding an attack to the last one's: Bone Herald
   (20, missile volleys), Pyre Lord (30, + fire pools), Blight Eye (40, + green
-  laser), Grave Maw (50, + vanishes and bites), Archfiend (60 and every 10th
+  laser), Grave Maw (50, + vanishes and bites, + an unblockable doom every 10 s
+  striking the mage through shield and armor), Archfiend (60 and every 10th
   wave after, + fire pools hatching hell imps, more each time). A boss dies in
   a staggering explosion (`game/boss_death.gd`) and scatters gold.
 - Look (`game/monster3d.gd`, `game/monster_fx.gd`): KayKit skeletons (CC0,

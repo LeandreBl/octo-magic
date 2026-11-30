@@ -21,10 +21,11 @@ const VIEW := Vector2(410.0, 270.0)  # ponytail: a box inside the trapezoid, the
 ## and for how long; "attack" also plays on a touch.
 const SPELL_ANIM := {"summon": ["summon", 0.7], "ring": ["summon", 0.7],
 	"bolt": ["attack", 0.5], "puddle": ["attack", 0.5], "burst": ["attack", 0.5],
-	"laser": ["attack", 0.6], "teleport": ["vanish", 0.5]}
+	"laser": ["attack", 0.6], "teleport": ["vanish", 0.5], "doom": ["summon", 0.7]}
 const TOUCH_REACH := 4.0  # px: kept out of its mage, it still bites it from this close
 const LASER_WARN := 0.7  # s: the laser's line shows before it burns
 const BITE_WARN := 0.5  # s: vanished, about to bite where the mage stood
+const DOOM_WARN := 0.6  # s: its doom strikes the mage this long after the cast
 const BOSS_CATCH_UP := 1.2  # out of cast range, a boss walks this much faster than its mage
 const PREDICT_SHARE := 0.5  # of the enemies lead their mage: walk to cut it off, shoot where it will be
 const PREDICT_MAX := 1.5  # s: the farthest ahead they guess
@@ -245,7 +246,7 @@ func _steer(to: Vector2) -> Vector2:
 	var w := _way
 	if predicts and w.dot(to.normalized()) > 0.9:  # in the open: cuts it off (around walls it follows the path)
 		w = lead(to, speed).normalized()
-	if ai != "chase" and not in_view(to):  # too far to cast: walks in
+	if ai != "chase" and not in_view(to) and not snipes():  # too far to cast: walks in
 		return w
 	match ai:
 		"still":
@@ -284,7 +285,7 @@ func walk_speed(to: Vector2) -> float:
 ## Casts spell `sp` at its mage (`to`: from it to the mage). False when it
 ## does not fit now (out of reach, too many enemies...): tried again next frame.
 func cast(sp: Dictionary, to: Vector2) -> bool:
-	if not in_view(to):
+	if not in_view(to) and not snipes():
 		return false
 	var dmg: float = touch_damage * sp.get("dmg", 0.8)
 	var d := to.length()
@@ -314,6 +315,8 @@ func cast(sp: Dictionary, to: Vector2) -> bool:
 			_zone.rpc(position, radius, 0.0, 0.0, 0.0, Color(data.color), 0.0, "shadow")
 			_zone.rpc(at, radius, BITE_WARN, 0.0, 0.0, Color(data.color), 0.0, "")
 			_later.append([BITE_WARN, _bite.bind(at, touch_damage * sp.dmg)])
+		"doom":  # unblockable: strikes its mage wherever it went
+			_later.append([DOOM_WARN, _doom.bind(target, dmg)])
 		"summon":
 			if get_tree().get_nodes_in_group("enemies").size() >= CROWD:
 				return false
@@ -342,12 +345,25 @@ func _bite(at: Vector2, dmg: float) -> void:
 	hit_cooldown = 0.6  # the bite is its touch
 
 
+## Its doom on mage `p`, wherever it stands: through its shield and armor.
+func _doom(p: Node2D, dmg: float) -> void:
+	if is_instance_valid(p) and p.hp > 0.0:
+		_zone.rpc(p.position, p.radius * 2.5, 0.0, 0.0, 0.0, Color(data.color), 0.0, "shadow")
+		p.hurt(dmg, false, false, true)
+
+
 ## `n` imps out of a landed fireball at `at`.
 func _hatch(at: Vector2, n: int) -> void:
 	for i in n:
 		if get_tree().get_nodes_in_group("enemies").size() >= CROWD:
 			return
 		summoned.emit("hell_imp", at + Vector2.from_angle(randf() * TAU) * randf_range(10.0, 40.0), 1.0)
+
+
+## A shooter (a monster standing still to shoot, not a boss) shoots from
+## anywhere on the map's ground, however far its mage.
+func snipes() -> bool:
+	return data.get("ai", "chase") == "still" and not data.get("boss", false) and Arena.on_ground(position, radius)
 
 
 ## Whether its mage (`to`: from it to the mage) would see all of it on a
@@ -628,5 +644,5 @@ class Shot extends Node2D:
 					from._afflict(hit)
 			MonsterFx.impact(get_parent(), look.position, MonsterFx.SHOTS.get(fx, MonsterFx.SHOTS.bolt)[0])
 			queue_free()
-		elif age > 6.0:
+		elif not Arena.RECT.has_point(position):  # flies until it leaves the map
 			queue_free()
