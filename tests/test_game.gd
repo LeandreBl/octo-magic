@@ -163,9 +163,9 @@ func _test_upgrades() -> void:
 	var immo: Dictionary = Upgrades.LIST.immolation
 	check(immo.max == 5 and immo.spell == "fireball" and Stats.total([Upgrades.bonus(immo, 5)]).immolate == 25.0, "Immolatio: Pila Ignea burns 5 more a second a level, up to V")
 	var displosio: Dictionary = Upgrades.LIST.explode
-	check(displosio.max == 5 and Upgrades.title(displosio, 5) == "Displosio V" and Stats.total([Upgrades.bonus(displosio, 5)]).explode == 125.0
+	check(displosio.max == 5 and Upgrades.title(displosio, 5) == "Displosio V" and Stats.total([Upgrades.bonus(displosio, 5)]).explode == 250.0
 		and Upgrades.offers({}, rng, "spell", 3, {"explode": displosio}, "lightning").is_empty()
-		and Upgrades.offers({}, rng, "spell", 3, {"explode": displosio}, "fireball").size() == 1, "Displosio: +25 px of blast a level, up to V, only for Pila Ignea")
+		and Upgrades.offers({}, rng, "spell", 3, {"explode": displosio}, "fireball").size() == 1, "Displosio: +50 px of blast a level, up to V, only for Pila Ignea")
 	check(Upgrades.offers({"tough": 2}, rng, "hero", 4, SKILLS).any(func(o): return o == {"id": "tough", "level": 3}), "the next level offered")
 	check(Upgrades.offers({"tough": 4, "quick": 1, "vigor": 4, "magnet": 5}, rng, "hero", 3, SKILLS).is_empty(), "maxed skills not offered")
 	var haste: Dictionary = Upgrades.LIST.haste
