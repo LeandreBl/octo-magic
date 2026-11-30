@@ -71,6 +71,7 @@ func _ready() -> void:
 		# frame is up: the loading screen (ui/ui.gd) shows the graveyard being built.
 		(func(): JavaScriptBridge.eval("window.octoGameReady && window.octoGameReady()")).call_deferred()
 	spawner = MultiplayerSpawner.new()
+	spawner.name = "Spawner"  # one path on every peer (a generated name may differ)
 	spawner.spawn_function = _spawn
 	add_child(spawner)
 	spawner.spawn_path = ^".."
