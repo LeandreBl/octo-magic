@@ -152,6 +152,22 @@ static func aura(fx: String, m: Monster3D) -> Node3D:
 		"fire", "status_burn":
 			n = particles(14 if w < 1.0 else 40, 0.7, w * 0.9, h * 0.9, [Color(1, 0.9, 0.5, 0.0), Color(1, 0.7, 0.2, 0.9), Color(1, 0.3, 0.05, 0.7), Color(0.3, 0.05, 0.0, 0.0)], w * 0.7)
 			n.position.y = h * 0.45
+		"blaze":  # burning skeletons: tall flames licking around the body, sparks flying up, a hot ground
+			n = Node3D.new()
+			var flames := particles(50 if w < 1.0 else 90, 0.75, w * 1.2, h * 1.9, [Color(1, 0.95, 0.6, 0.0), Color(1, 0.8, 0.3, 1.0), Color(1, 0.4, 0.05, 0.9), Color(0.35, 0.05, 0.0, 0.0)], w * 0.9)
+			flames.draw_pass_1 = cached("tongue%.2f" % w, func():  # tall, thin quads: tongues of fire, not puffs
+				var q: QuadMesh = spark_mesh(w * 0.9).duplicate()
+				q.size = Vector2(w * 0.7, w * 2.2)
+				return q)
+			flames.position.y = h * 0.2
+			n.add_child(flames)
+			var smoke := particles(10, 1.4, w * 0.6, h * 1.0, [Color(0.15, 0.1, 0.08, 0.0), Color(0.12, 0.08, 0.06, 0.45), Color(0.05, 0.05, 0.05, 0.0)], w * 1.3, -0.3, 20.0, false)
+			smoke.position.y = h * 0.9
+			n.add_child(smoke)
+			var sparks := particles(14, 1.2, w * 0.8, h * 1.8, [Color(1, 0.9, 0.5, 1.0), Color(1, 0.4, 0.05, 0.0)], w * 0.15, 0.0, 35.0)
+			sparks.position.y = h * 0.5
+			n.add_child(sparks)
+			n.add_child(ground_glow(w * 1.8, Color(1.0, 0.4, 0.08), 0.9))
 		"drip":
 			n = particles(5, 0.8, w * 0.5, 0.2, [Color(0.5, 1, 0.2, 0.9), Color(0.3, 0.7, 0.1, 0.0)], w * 0.35, 3.0, 10.0, false)
 			n.position.y = h * 0.5

@@ -75,8 +75,8 @@ const LOOKS := {
 	"lightning_mage": {"model": "Skeleton_Mage", "right": "Staff", "robe": Color(0.95, 0.85, 0.3), "eyes": Color(0.8, 0.9, 1.0), "fx": ["spark_aura"]},
 	"lightning_mage_shield": {"model": "Skeleton_Mage", "right": "Staff", "robe": Color(0.95, 0.85, 0.3), "eyes": Color(0.8, 0.9, 1.0), "fx": ["spark_aura", "shield"]},
 	"putrid_archer": {"model": "Skeleton_Rogue", "right": "Crossbow", "tint": Color(0.7, 0.95, 0.5), "robe": Color(0.35, 0.5, 0.1), "eyes": Color(0.5, 1.0, 0.2), "fx": ["drip"]},
-	"burning_skeleton": {"model": "Skeleton_Minion", "right": "Blade", "tint": EMBER, "eyes": Color(1.0, 0.75, 0.2), "glow": EMBER_GLOW, "fx": ["fire"], "light": FIRE_LIGHT, "bones": true},
-	"burning_archer": {"model": "Skeleton_Rogue", "right": "Crossbow", "tint": EMBER, "robe": Color(0.85, 0.2, 0.02), "eyes": Color(1.0, 0.75, 0.2), "glow": EMBER_GLOW, "fx": ["fire"], "light": FIRE_LIGHT},
+	"burning_skeleton": {"model": "Skeleton_Minion", "right": "Blade", "tint": EMBER, "eyes": Color(1.0, 0.75, 0.2), "glow": EMBER_GLOW, "fx": ["blaze"], "light": FIRE_LIGHT, "bones": true},
+	"burning_archer": {"model": "Skeleton_Rogue", "right": "Crossbow", "tint": EMBER, "robe": Color(0.85, 0.2, 0.02), "eyes": Color(1.0, 0.75, 0.2), "glow": EMBER_GLOW, "fx": ["blaze"], "light": FIRE_LIGHT},
 	# bosses
 	"boss": {"argile": "lich", "rig": "medium", "tint": Color(1.35, 1.25, 1.6), "glow": Color(0.06, 0.02, 0.1), "fx": ["lich_aura"]},
 	"bone_herald": {"argile": "bone_herald", "rig": "medium", "tint": Color(1.15, 1.1, 1.0), "fx": ["bone_aura"]},
