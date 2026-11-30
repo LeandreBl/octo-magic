@@ -63,13 +63,13 @@ static func title(u: Dictionary, level: int) -> String:
 	return name if u.max == 1 else "%s %s" % [name, roman(level)]
 
 
-## Skill `u`'s text: its value per level, translated; none in a text without
-## %d (an internal value: Displosio's blast px).
-static func describe(u: Dictionary) -> String:
+## Skill `u`'s text: its value over `level` levels (1: what one level gives),
+## translated; none in a text without %d (an internal value: Displosio's blast px).
+static func describe(u: Dictionary, level := 1) -> String:
 	var text := TranslationServer.translate(u.desc)
-	text = text % abs(u.step) if "%d" in text else text  # the sign is in the text
+	text = text % abs(u.step * level) if "%d" in text else text  # the sign is in the text
 	if _surcharged(u):
-		text += "\n" + TranslationServer.translate(SURCHARGE_DESC) % roundi(SURCHARGE * 100)
+		text += "\n" + TranslationServer.translate(SURCHARGE_DESC) % roundi(SURCHARGE * 100 * level)
 	return text
 
 

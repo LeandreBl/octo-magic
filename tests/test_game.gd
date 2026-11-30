@@ -104,6 +104,7 @@ func _test_upgrades() -> void:
 	check(["I", "II", "III", "IV", "V", "IX", "XI"] == [1, 2, 3, 4, 5, 9, 11].map(Upgrades.roman), "levels in roman numerals")
 	check(Upgrades.title(Upgrades.LIST.haste, 3) == "Celeritas III" and Upgrades.title(Upgrades.LIST.channeling, 1) == "Meditatio", "single-level skill has no numeral")
 	check(Upgrades.describe(Upgrades.LIST.thrift) == "-15% mana cost", "thrift described")
+	check(Upgrades.describe(Upgrades.LIST.damage, 3) == "+75% damage\n+24% mana cost of the spell", "a skill's total over its levels")
 	var free := Stats.total([Upgrades.bonus(Upgrades.LIST.thrift, 11)])
 	check(is_equal_approx(Stats.total([Upgrades.bonus(Upgrades.LIST.thrift, 2)]).mana_cost, 0.7) and free.mana_cost == 0.0, "thrift: -15% a level, down to free")
 	check(Stats.cost(10, 0.01) == 1 and Stats.cost(0.5, 0.01) == 0.5 and Stats.cost(10, free.mana_cost) == 0, "free spells only at -100%")
