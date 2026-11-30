@@ -17,6 +17,7 @@ const LIST := {
 	"haste": {"name": "Celeritas", "desc": "+%d%% cast rate", "step": 10, "max": 9, "kind": "hero", "stat": "cast_rate%", "pct": true},
 	"fireproof": {"name": "Tutela Ignis", "desc": "+%d%% fire resistance", "step": -10, "max": 9, "kind": "hero", "stat": "fire%", "pct": true},
 	"flow": {"name": "Fluxus", "desc": "+%d%% mana regeneration", "step": 35, "max": 9, "kind": "hero", "stat": "mana_regen%", "pct": true},
+	"precision": {"name": "Praecisio", "desc": "+%d%% critical chance", "step": 20, "max": 5, "kind": "hero", "stat": "crit", "pct": true},
 	"reservoir": {"name": "Receptaculum", "desc": "+%d max mana", "step": 50, "max": 4, "kind": "hero", "stat": "mana"},
 	"channeling": {"name": "Meditatio", "desc": "+%d%% mana regen standing still", "step": 300, "max": 1, "kind": "spell", "stat": "still_regen%", "pct": true},
 	"antidote": {"name": "Antidotum", "desc": "+%d%% poison resistance", "step": -10, "max": 9, "kind": "hero", "stat": "poison%", "pct": true},

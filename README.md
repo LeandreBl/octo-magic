@@ -29,7 +29,7 @@ and the spells are words you write on scrolls, forged by an AI.
   at the end of a wave.
 - Grimoires: a choice of 3 skills (red: hero, blue: spell); each pick raises a
   skill one level (I, II, III...) up to its max. Skills (`game/upgrades.gd`):
-  Robur (HP), Receptaculum (mana), Fluxus (mana regen), Celeritas (cast rate),
+  Robur (HP), Receptaculum (mana), Fluxus (mana regen), Praecisio (crit chance, 100 % at V), Celeritas (cast rate),
   Pernicitas (speed), Magnes (pickup radius), Antidotum and Tutela Ignis
   (poison and fire resistance), Inspiratio (a 4th card), Parsimonia (mana cost),
   Potentia (damage), Meditatio (x4 mana regen standing still).

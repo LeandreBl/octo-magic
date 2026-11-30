@@ -808,6 +808,9 @@ msgstr "+%d de vie max"
 msgid "+%d max mana"
 msgstr "+%d de mana max"
 
+msgid "+%d%% critical chance"
+msgstr "+%d %% de chances de critique"
+
 msgid "+%d%% mana regeneration"
 msgstr "+%d %% de régénération de mana"
 

@@ -71,7 +71,7 @@ func _test_french() -> void:
 	for m in RegEx.create_from_string("\"[A-Z_]+\": \"([^\"]+)\"").search_all(FileAccess.get_file_as_string("res://game/online.gd")):
 		texts.append(m.get_string(1))  # Online.ERRORS (the autoload needs Profile)
 	texts += Settings.REBINDABLE.values().filter(func(t): return t != "Pause")
-	var same := ["Scribe", "Robur", "Parsimonia", "Inspiratio", "Celeritas", "Tutela Ignis", "Fluxus", "Receptaculum", "Meditatio", "Antidotum", "Pernicitas", "Magnes", "Potentia", "Catena", "Procella", "Aether", "Ventus Algidus", "Rigor", "Stupor", "Plura Tela", "Conus Glaciei", "Displosio", "Favillae", "Immolatio", "Vis Teli", "Fortune", "Endurance", "Attraction", "Fulmen", "Flatus Gelidus", "Pila Ignea", "Telum Magicum", "Fragmen Glaciei", "Arcus Fulguris", "Spiculum Veneni", "Tela Arcana", "Poison", "Zone", "Projectiles", "Abomination"]
+	var same := ["Scribe", "Robur", "Parsimonia", "Inspiratio", "Celeritas", "Tutela Ignis", "Fluxus", "Praecisio", "Receptaculum", "Meditatio", "Antidotum", "Pernicitas", "Magnes", "Potentia", "Catena", "Procella", "Aether", "Ventus Algidus", "Rigor", "Stupor", "Plura Tela", "Conus Glaciei", "Displosio", "Favillae", "Immolatio", "Vis Teli", "Fortune", "Endurance", "Attraction", "Fulmen", "Flatus Gelidus", "Pila Ignea", "Telum Magicum", "Fragmen Glaciei", "Arcus Fulguris", "Spiculum Veneni", "Tela Arcana", "Poison", "Zone", "Projectiles", "Abomination"]
 	for t in texts:
 		check(t in same or TranslationServer.translate(t) != t, "French for: " + t)
 	check(Spell.describe({"description": "x", "description_fr": "y"}) == "y", "forged spell described in French")
@@ -182,6 +182,8 @@ func _test_upgrades() -> void:
 	check(RunState.ENEMIES.fire_mage.get("fire") and RunState.ENEMIES.burning_archer.get("fire") and not RunState.ENEMIES.archer.has("fire"), "fire enemies marked")
 	var flow: Dictionary = Upgrades.LIST.flow
 	check(flow.max == 9 and is_equal_approx(Stats.total([Upgrades.bonus(flow, 2)]).mana_regen, Stats.BASE.mana_regen * 1.7), "Flow: +35 % mana regeneration per level, 9 levels")
+	var precision: Dictionary = Upgrades.LIST.precision
+	check(precision.max == 5 and is_equal_approx(Stats.total([Upgrades.bonus(precision, 2)]).crit, Stats.BASE.crit + 0.4) and Stats.total([Upgrades.bonus(precision, 5)]).crit == 1.0, "Precision: +20 % critical chance per level, 100 % at level 5")
 	var power: Dictionary = Upgrades.LIST.damage
 	check(power.max == 9 and is_equal_approx(Stats.total([Upgrades.bonus(power, 3)]).damage, 1.75), "Power: +25 % spell damage per level, 9 levels")
 	var antidote: Dictionary = Upgrades.LIST.antidote
