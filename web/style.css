@@ -392,8 +392,6 @@ td.none { color: var(--muted); text-align: center; padding: 1.5rem; }
 .grimoire .parchment .chip { background: none; border-color: var(--parchment-ink); color: var(--parchment-ink); }
 .grimoire .parchment .spell-card { box-shadow: none; }
 .grimoire .parchment p { margin: 0; font-size: 1rem; line-height: 1.5; }
-.grimoire .parchment.closed { opacity: .55; }
-.grimoire .parchment.closed .slot img { filter: grayscale(1); }
 .grimoire .parchment:not(.equipped) .spell-card .slot { box-shadow: none; }
 .grimoire .blank { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; min-height: 12.5rem; padding: 1.4rem; text-align: center; }
 .grimoire .blank img { width: 48px; height: 48px; }
