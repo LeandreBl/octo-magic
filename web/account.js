@@ -37,7 +37,7 @@ const TEXT = {
       best_level: "Meilleur niveau", gold_total: "Or gagné", scrolls: "Parchemins trouvés",
     },
     elements: { fire: "Feu", ice: "Glace", lightning: "Foudre", poison: "Poison", arcane: "Arcane", physical: "Physique" },
-    modes: { signin: "Entrer dans le donjon", signup: "Créer mon compte", reset: "Envoyer le lien" },
+    modes: { signin: "Entrer dans le cimetière", signup: "Créer mon compte", reset: "Envoyer le lien" },
     email: "Indique ton adresse e-mail.",
     reset: "Lien envoyé ! Jette un œil à ta boîte mail.",
     changed: "Mot de passe changé.",
@@ -47,8 +47,8 @@ const TEXT = {
     unlocked: (n, total) => `${n} sur ${total} obtenus`,
     primary: "Sort principal", secondary: "Sort secondaire", equip: "Équipable dans le jeu",
     blankFirst: "Un parchemin attend un mot", blankMore: "Un nouveau parchemin ?",
-    blankText: "Arrache des parchemins vierges aux boss, puis grave-y un mot dans le jeu.",
-    blankButton: "Aller au donjon",
+    blankText: "Trouve des parchemins vierges en jeu, puis grave-y un mot de pouvoir.",
+    blankButton: "Aller au cimetière",
   },
   en: {
     achievements: {
@@ -71,7 +71,7 @@ const TEXT = {
       best_level: "Best level", gold_total: "Gold earned", scrolls: "Scrolls found",
     },
     elements: { fire: "Fire", ice: "Ice", lightning: "Lightning", poison: "Poison", arcane: "Arcane", physical: "Physical" },
-    modes: { signin: "Enter the dungeon", signup: "Create my account", reset: "Send the link" },
+    modes: { signin: "Enter the graveyard", signup: "Create my account", reset: "Send the link" },
     email: "Enter your email.",
     reset: "Link sent! Check your inbox.",
     changed: "Password changed.",
@@ -81,8 +81,8 @@ const TEXT = {
     unlocked: (n, total) => `${n} of ${total} unlocked`,
     primary: "Primary spell", secondary: "Secondary spell", equip: "Ready to equip in the game",
     blankFirst: "A scroll awaits a word", blankMore: "A new scroll?",
-    blankText: "Wrest blank scrolls from the bosses, then carve a word on them in the game.",
-    blankButton: "To the dungeon",
+    blankText: "Find blank scrolls in the game, then carve a word of power on them.",
+    blankButton: "To the graveyard",
   },
 }[site.lang];
 const TOTAL = Object.keys(GOALS).length;

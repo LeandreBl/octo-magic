@@ -49,7 +49,7 @@ const GLYPHS = [
 
 const TEXT = {
   fr: {
-    dial: "Composition de l'adresse du donjon…",
+    dial: "Composition de l'adresse du cimetière…",
     steps: [
       "Tracé du premier glyphe…", "Alignement des astres…", "Éveil des runes anciennes…",
       "Déroulement des parchemins…", "Invocation des monstres…", "Aiguisage des bâtons…",
@@ -61,7 +61,7 @@ const TEXT = {
     gate: "Chargement du jeu",
   },
   en: {
-    dial: "Dialing the dungeon's address…",
+    dial: "Dialing the graveyard's address…",
     steps: [
       "Tracing the first glyph…", "Aligning the stars…", "Waking the ancient runes…",
       "Unrolling the scrolls…", "Summoning the monsters…", "Sharpening the staves…",
