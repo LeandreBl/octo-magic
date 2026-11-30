@@ -43,7 +43,7 @@ export function PlayerPage() {
       <Link to="/players" className="back"><ArrowLeft size={16} /> Joueurs</Link>
       <div className="head">
         <div>
-          <h1>{account.email ?? "E-mail inconnu"}</h1>
+          <h1 className="plain">{account.email ?? "E-mail inconnu"}</h1>
           <p className="muted">
             <span className="mono">{uid}</span> · vu <span title={fullDate(account.lastSeen)}>{since(account.lastSeen)}</span>
             {" "}· créé <span title={fullDate(account.createdAt)}>{since(account.createdAt)}</span>

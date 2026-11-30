@@ -26,13 +26,13 @@ const send = (method: string, body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
-export type Stats = {
-  accounts: number;
-  active: { day: number; week: number; month: number };
-  characters: number;
-  spells: number;
-  lobby: { rooms: number; players: number };
-};
+/** Every metric now, by name (backend/src/admin/metrics.service.ts). */
+export type Stats = Record<string, number>;
+
+export type Range = "day" | "week" | "month" | "year";
+
+/** Each metric over a range, averaged by bucket. */
+export type History = Record<string, { at: string; value: number }[]>;
 
 export type Account = { uid: string; email: string | null; createdAt: string | null; lastSeen: string | null };
 
@@ -55,6 +55,7 @@ export type Room = { code: string; players: number };
 export const api = {
   me: () => request<{ email: string }>("/me"),
   stats: () => request<Stats>("/stats"),
+  history: (range: Range) => request<History>(`/metrics?range=${range}`),
   lobby: () => request<Room[]>("/lobby"),
   players: (q: string, offset: number, limit: number) =>
     request<{ items: PlayerRow[]; total: number }>(`/players?${new URLSearchParams({ q, offset: String(offset), limit: String(limit) })}`),

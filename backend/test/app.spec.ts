@@ -28,6 +28,7 @@ type Row = { id: string; uid: string; name: string; spell: string; profile: unkn
 const characters: Row[] = [];
 const spells = new Map<string, Uint8Array>();
 const accounts = new Map<string, { email: string | null }>();
+const samples: { metric: string; value: number }[] = [];
 const key = ({ where }: Where) => `${where.uid_id!.uid}/${where.uid_id!.id}`;
 const mine = ({ where }: Where) =>
   characters.filter((c) => c.uid === where.uid && (where.id === undefined || c.id === where.id));
@@ -42,7 +43,7 @@ const prisma = {
     findMany: async (q: Where) => mine(q).map(pick),
     findFirst: async (q: Where) => mine(q)[0] ?? null,
     findUnique: async ({ where }: Where) => characters.find((c) => c.id === where.id) ?? null,
-    count: async (q: Where) => mine(q).length,
+    count: async (q?: Where) => (q ? mine(q).length : characters.length),
     create: async ({ data }: { data: Omit<Row, "id" | "updatedAt"> }) => {
       const c = { ...data, id: `c${characters.length + 1}-${data.uid}`, updatedAt: new Date() };
       characters.push(c);
@@ -55,6 +56,7 @@ const prisma = {
     deleteMany: async (q: Where) => drop(q),
   },
   spell: {
+    count: async () => spells.size,
     findUnique: async (q: Where) => (spells.has(key(q)) ? { bundle: spells.get(key(q)) } : null),
     upsert: async (q: Where & { create: { bundle: Uint8Array } }) => spells.set(key(q), q.create.bundle),
     deleteMany: async ({ where }: Where) => {
@@ -63,7 +65,13 @@ const prisma = {
       return { count: gone.length };
     },
   },
+  metricSample: {
+    createMany: async ({ data }: { data: { metric: string; value: number }[] }) => samples.push(...data),
+  },
+  // The metrics' history: every sample in one bucket.
+  $queryRaw: async () => samples.map(({ metric, value }) => ({ metric, at: new Date(0), value })),
   account: {
+    count: async () => accounts.size,
     upsert: async ({ where, update }: Where & { update: { email: string | null } }) => accounts.set(where.uid!, update),
     deleteMany: async ({ where }: Where) => ({ count: Number(accounts.delete(where.uid!)) }),
   },
@@ -203,6 +211,15 @@ test("admin: only the verified ADMIN_EMAILS reach it", async () => {
     assert.equal((await send("DELETE", "/api/admin/players/cat/spells/s1")).status, 200);
     assert.equal((await send("DELETE", "/api/admin/players/cat/spells/s1")).status, 404);
     assert.deepEqual(await (await get("/api/admin/lobby", "boss")).json(), []);
+
+    const stats = await (await get("/api/admin/stats", "boss")).json();
+    assert.equal(stats.characters, characters.length);
+    assert.equal(stats.coopRooms, 0);
+    // Sampled at start-up, for the charts.
+    const history = await (await get("/api/admin/metrics?range=week", "boss")).json();
+    assert.equal(history.coopPlayers[0].value, 0);
+    assert.ok("accounts" in history);
+    assert.equal((await get("/api/admin/metrics?range=century", "boss")).status, 400);
   } finally {
     await admin.close();
   }

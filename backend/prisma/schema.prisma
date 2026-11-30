@@ -47,3 +47,15 @@ model Account {
 
   @@map("accounts")
 }
+
+/// A value of an admin metric (src/admin/metrics.service.ts), sampled every
+/// 10 minutes: the admin panel's charts.
+model MetricSample {
+  id     BigInt   @id @default(autoincrement())
+  metric String
+  value  Float
+  at     DateTime @default(now()) @db.Timestamptz
+
+  @@index([metric, at])
+  @@map("metric_samples")
+}

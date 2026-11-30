@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -19,8 +20,8 @@ import { LobbyService } from "../lobby/lobby.service";
 import { characterName, jsonObject, spellId } from "../player/player.controller";
 import { PlayerService } from "../player/player.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { MetricsService, RANGES, type Range } from "./metrics.service";
 
-const DAY = 24 * 3600 * 1000;
 const MAX_PAGE = 100;
 
 /** The admin panel's API (admin/): every account, its characters and spells, the lobby. */
@@ -33,6 +34,7 @@ export class AdminController {
     private readonly prisma: PrismaService,
     private readonly players: PlayerService,
     private readonly lobby: LobbyService,
+    private readonly metrics: MetricsService,
   ) {}
 
   @Get("me")
@@ -42,22 +44,16 @@ export class AdminController {
   }
 
   @Get("stats")
-  @ApiOperation({ summary: "Counts: accounts, active ones, characters, spells, the live lobby" })
-  async stats() {
-    const since = (days: number) => ({ where: { lastSeen: { gte: new Date(Date.now() - days * DAY) } } });
-    const [accounts, active1, active7, active30, characters, spells] = await Promise.all([
-      this.prisma.account.count(),
-      this.prisma.account.count(since(1)),
-      this.prisma.account.count(since(7)),
-      this.prisma.account.count(since(30)),
-      this.prisma.character.count(),
-      this.prisma.spell.count(),
-    ]);
-    const rooms = this.lobby.list();
-    return {
-      accounts, active: { day: active1, week: active7, month: active30 }, characters, spells,
-      lobby: { rooms: rooms.length, players: rooms.reduce((n, r) => n + r.players, 0) },
-    };
+  @ApiOperation({ summary: "Every metric now: {accounts, activeDay, activeWeek, activeMonth, characters, spells, coopRooms, coopPlayers}" })
+  stats() {
+    return this.metrics.current();
+  }
+
+  @Get("metrics")
+  @ApiOperation({ summary: "Each metric over range (day, week, month, year), averaged by bucket: {metric: [{at, value}]}" })
+  history(@Query("range") range = "day") {
+    if (!Object.hasOwn(RANGES, range)) throw new BadRequestException("range: day, week, month or year");
+    return this.metrics.history(range as Range);
   }
 
   @Get("players")

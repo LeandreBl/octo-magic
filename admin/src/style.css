@@ -70,10 +70,16 @@ textarea { font-family: ui-monospace, monospace; font-size: 13px; resize: vertic
   .layout > main { padding: 20px 16px; }
 }
 
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
-.tile { display: flex; flex-direction: column; padding: 16px; }
-.tile strong { font-size: 30px; color: var(--gold); }
-.tile span { color: var(--muted); }
+.toggles { display: flex; flex-wrap: wrap; gap: 6px; }
+.toggles button { padding: 6px 12px; box-shadow: 0 2px 0 var(--ink); }
+.toggles button.on { background: var(--gold); color: var(--gold-ink); }
+.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+.chart { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.chart-head span { color: var(--muted); font-weight: 600; }
+.chart-head strong { font-size: 26px; color: var(--gold); }
+.chart-body, .chart-empty { height: 160px; }
+.chart-empty { display: grid; place-items: center; border: 2px dashed var(--night-700); border-radius: 10px; font-size: 14px; }
 
 table { width: 100%; border-collapse: collapse; background: var(--night-850); border-radius: 12px; overflow: hidden; }
 th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--night-700); }
@@ -89,7 +95,7 @@ td.actions, .actions { text-align: right; white-space: nowrap; }
 .back { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; }
 .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .head p { margin: 4px 0 0; }
-.head h1 { font-family: Fredoka, sans-serif; font-weight: 600; overflow-wrap: anywhere; }
+h1.plain { font-family: Fredoka, sans-serif; font-weight: 600; overflow-wrap: anywhere; }
 .character { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px 16px; margin: 0; }
 .stats dt { color: var(--muted); font-size: 12px; }
