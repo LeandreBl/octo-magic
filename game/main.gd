@@ -329,9 +329,9 @@ func _on_killed(e: Node2D) -> void:
 			drop("gold", g / n + int(i < g % n), e.position + Vector2.from_angle(randf() * TAU) * randf_range(10, e.radius + 30))
 	elif randf() < (0.5 if loot else 0.25):  # half the old gold drop rate
 		drop("gold", e.gold, e.position + Vector2(randf_range(-8, 8), randf_range(-8, 8)))
-	if randf() < (0.15 if loot else 0.04):
+	if randf() < (0.075 if loot else 0.02):  # halved
 		drop("mana", 1, e.position + Vector2(randf_range(-10, 10), -10))
-	if randf() < (0.1 if loot else 0.01):  # rarer than the rest
+	if randf() < (0.025 if loot else 0.0025):  # rarer than the rest, quartered
 		drop("life", 1, e.position + Vector2(randf_range(-10, 10), 10))
 	if loot and randf() < QUAD_CHANCE:
 		drop("quad", 1, e.position + Vector2(randf_range(-12, 12), 16))
