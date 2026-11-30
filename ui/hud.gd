@@ -5,7 +5,7 @@ extends Control
 ## frames with Diablo-like liquids (top center: the
 ## other enemies show none); the spell slots, primary then secondary, with
 ## cooldown (top right: touch a slot to cast it), then the
-## passive (shield, time until it is back).
+## passive (shield: no number; broken, a bar at its right fills up until it is back).
 
 signal paused
 
@@ -39,8 +39,8 @@ var _boss: VBoxContainer  # the bosses' names and health bar, hidden without one
 var _boss_bar: ProgressBar
 var _score: Label
 var _passive: Control
-var _shield: Label
-var _shield_wait: ColorRect  # covers the passive while a broken shield comes back
+var _shield_icon: Control
+var _shield_wait: ProgressBar  # at the passive's right while a broken shield comes back: full, it is up
 var _slots := {}  # slot -> [icon, cooldown ColorRect, spell shown, unused, name Label, panel, seconds Label]
 var _ready_box: StyleBox
 var _busy_box: StyleBox
@@ -118,7 +118,7 @@ func _ready() -> void:
 	margin.add_child(right)
 	for slot in Spell.RUN_SLOTS:
 		right.add_child(_slot(slot))
-	_passive = _box(VBoxContainer.new(), 6)
+	_passive = _box(HBoxContainer.new(), 4)
 	_passive.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var p_panel := Panel.new()
 	p_panel.theme_type_variation = "Slot"
@@ -126,18 +126,20 @@ func _ready() -> void:
 	p_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p_panel.clip_contents = true
-	var shield := UITheme.icon_rect(UITheme.glyph("shield", UITheme.MANA), 36)
-	shield.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	p_panel.add_child(shield)
-	_shield_wait = ColorRect.new()
-	_shield_wait.color = Color(UITheme.OUTLINE, 0.65)
-	_shield_wait.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_shield_wait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p_panel.add_child(_shield_wait)
+	var center := CenterContainer.new()  # the icon centered in the slot
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p_panel.add_child(center)
+	_shield_icon = UITheme.icon_rect(UITheme.glyph("shield", UITheme.MANA), 36)
+	center.add_child(_shield_icon)
 	_passive.add_child(p_panel)
-	_shield = UITheme.label("", "", 14, UITheme.TEXT_DIM)
-	_shield.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_passive.add_child(_shield)
+	_shield_wait = _bar(UITheme.MANA, 60)  # the shield glyph's blue
+	_shield_wait.custom_minimum_size.x = 8
+	_shield_wait.fill_mode = ProgressBar.FILL_BOTTOM_TO_TOP
+	_shield_wait.get_theme_stylebox("fill").expand_margin_left = 0
+	_shield_wait.get_theme_stylebox("fill").expand_margin_right = 0
+	_shield_wait.add_theme_stylebox_override("background", UITheme.flat(Color(UITheme.OUTLINE, 0.65), UITheme.OUTLINE, 1, 0, 0))
+	_passive.add_child(_shield_wait)
 	right.add_child(_passive)
 
 	# Upper third: every MILESTONE waves, a message fades in and out (clicks go through).
@@ -318,8 +320,10 @@ func _process(_delta: float) -> void:
 	_score.text = "Score %d" % Run.score()
 	_passive.visible = "shield" in p.passives
 	if _passive.visible:  # no key: it applies itself
-		_shield.text = "%s %d" % [tr(Profile.AUGMENTS.shield.name), p.shield]
-		_shield_wait.offset_top = -_shield_wait.get_parent().size.y * clampf(p.shield_wait / p.SHIELD_WAIT, 0.0, 1.0)
+		var broken: bool = p.shield_wait > 0.0
+		_shield_icon.modulate.a = 0.35 if broken else 1.0
+		_shield_wait.modulate.a = 1.0 if broken else 0.0  # hidden, its room kept: the icon stays put
+		_set_bar(_shield_wait, p.shield_time() - p.shield_wait, p.shield_time())
 	for slot in _slots:
 		var ui: Array = _slots[slot]
 		ui[0].get_parent().get_parent().visible = Run.spells.has(slot)  # secondary: an active augment slotted

@@ -9,6 +9,9 @@ class_name Upgrades
 ## offered only when the run's primary spell is it (Run.base). Its stat is
 ## read by the engine only, never part of the spell format: the forge cannot
 ## write it on a spell (tasks #369 and on).
+## "augment": a skill of that Profile.AUGMENTS id, offered only when it is
+## slotted (Run.augments): the shield, the ring of fire... (task #585).
+## "icon": its icon when it has none of its own ("up_" + id).
 
 const LIST := {
 	"toughness": {"name": "Robur", "desc": "+%d max HP", "step": 25, "max": 4, "kind": "hero", "stat": "hp"},
@@ -36,6 +39,12 @@ const LIST := {
 	"embers": {"name": "Favillae", "desc": "Pila Ignea leaves burning embers: +%d%% of its damage a second", "step": 10, "max": 5, "kind": "spell", "stat": "embers", "pct": true, "spell": "fireball"},
 	"immolation": {"name": "Immolatio", "desc": "Pila Ignea sets its targets on fire (+%d%% of its damage a second)", "step": 20, "max": 5, "kind": "spell", "stat": "immolate", "pct": true, "spell": "fireball"},
 	"explode": {"name": "Displosio", "desc": "Pila Ignea explodes on hit: 30% of its damage to the enemies around", "step": 50, "max": 5, "kind": "spell", "stat": "explode", "spell": "fireball"},
+	"aegis": {"name": "Aegis", "desc": "+%d%% shield HP", "step": 25, "max": 5, "kind": "hero", "stat": "shield%", "pct": true, "augment": "shield", "icon": "up_ward"},
+	"renewal": {"name": "Renovatio", "desc": "The shield comes back %d%% sooner", "step": -12, "max": 5, "kind": "hero", "stat": "shield_wait%", "pct": true, "augment": "shield", "icon": "up_cooldown"},
+	"ring_might": {"name": "Vis Anuli", "desc": "+%d%% Ring of fire damage", "step": 25, "max": 5, "kind": "spell", "stat": "might%", "pct": true, "augment": "ring_of_fire", "icon": "up_damage"},
+	"ring_volley": {"name": "Plures Flammae", "desc": "The Ring of fire throws +%d fireballs", "step": 2, "max": 5, "kind": "spell", "stat": "volley", "augment": "ring_of_fire", "icon": "up_more_missiles"},
+	"more_potions": {"name": "Ampullae", "desc": "Potions: +%d", "step": 1, "max": 3, "kind": "hero", "stat": "potions", "augment": "potions", "icon": "up_toughness"},
+	"glory": {"name": "Gloria", "desc": "+%d%% Blaze of glory damage", "step": 40, "max": 5, "kind": "hero", "stat": "blaze%", "pct": true, "augment": "blaze_of_glory", "icon": "up_explode"},
 }
 const KINDS := ["hero", "spell"]
 ## Each level of a sub-skill (but Aether, which lightens it) or of a damage
@@ -88,9 +97,11 @@ static func _surcharged(u: Dictionary) -> bool:
 
 ## Up to `n` distinct {id, level} offers (level: the one it would reach) among
 ## the skills of `list` of `kind` (KINDS, "" for both) below their max at
-## `levels` (id -> level taken); a sub-skill only for its `base` spell.
-static func offers(levels: Dictionary, rng: RandomNumberGenerator, kind := "", n := 3, list := LIST, base := "") -> Array:
-	var pool := list.keys().filter(func(id): return kind in ["", list[id].kind] and levels.get(id, 0) < list[id].max and list[id].get("spell", base) == base)
+## `levels` (id -> level taken); a sub-skill only for its `base` spell, an
+## augment's skill only with that augment among `augments`.
+static func offers(levels: Dictionary, rng: RandomNumberGenerator, kind := "", n := 3, list := LIST, base := "", augments := []) -> Array:
+	var pool := list.keys().filter(func(id): return kind in ["", list[id].kind] and levels.get(id, 0) < list[id].max \
+		and list[id].get("spell", base) == base and list[id].get("augment", "") in [""] + augments)
 	for i in range(pool.size() - 1, 0, -1):  # Fisher-Yates with the run's rng
 		var j := rng.randi_range(0, i)
 		var t = pool[i]

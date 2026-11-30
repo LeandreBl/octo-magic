@@ -1355,3 +1355,21 @@ msgstr "Les compétences propres à ton sort commencent au niveau 4"
 
 msgid "Your spell's own skills start at level 5"
 msgstr "Les compétences propres à ton sort commencent au niveau 5"
+
+msgid "+%d%% shield HP"
+msgstr "+%d %% de PV du bouclier"
+
+msgid "The shield comes back %d%% sooner"
+msgstr "Le bouclier revient %d %% plus tôt"
+
+msgid "+%d%% Ring of fire damage"
+msgstr "+%d %% de dégâts de l'Anneau de feu"
+
+msgid "The Ring of fire throws +%d fireballs"
+msgstr "L'Anneau de feu lance +%d boules de feu"
+
+msgid "Potions: +%d"
+msgstr "Potions : +%d"
+
+msgid "+%d%% Blaze of glory damage"
+msgstr "+%d %% de dégâts de Baroud d'honneur"

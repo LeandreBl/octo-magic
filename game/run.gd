@@ -28,12 +28,13 @@ var rng := RandomNumberGenerator.new()
 var bonuses := []  # the profile's Stats bonuses
 var stats := Stats.total([])  # Stats.total(bonuses and the skills')
 var passives := []  # the slotted Profile.AUGMENTS passive ids
+var augments := []  # every slotted Profile.AUGMENTS id (active and passive): their skills are offered (Upgrades "augment")
 
 
-## `equipped`: slot -> spell; `bonus_list`: Profile.bonus_list(); `augments`:
+## `equipped`: slot -> spell; `bonus_list`: Profile.bonus_list(); `augments_in`:
 ## Profile.slotted_augments(), an active one is the secondary spell. The
 ## damage stat is applied to the spells, once, here. `base_id`: Run.base.
-func start(equipped: Dictionary, bonus_list := [], augments := [], base_id := "") -> void:
+func start(equipped: Dictionary, bonus_list := [], augments_in := [], base_id := "") -> void:
 	base = base_id
 	bonuses = bonus_list.duplicate()
 	stats = Stats.total(bonuses)
@@ -50,9 +51,10 @@ func start(equipped: Dictionary, bonus_list := [], augments := [], base_id := ""
 	pending = []
 	spells = {}
 	passives = []
+	augments = augments_in.map(func(a): return a.id)
 	for slot in equipped:
 		spells[slot] = Spell.scale_damage(equipped[slot], stats.damage)
-	for a in augments:
+	for a in augments_in:
 		if a.kind == "active":
 			spells.secondary = Spell.scale_damage(Spell.sanitize(a.spell), stats.damage)
 		else:
@@ -74,7 +76,7 @@ func start(equipped: Dictionary, bonus_list := [], augments := [], base_id := ""
 func to_dict() -> Dictionary:
 	return {"wave": wave, "level": level, "xp": xp, "kills": kills, "bosses": bosses, "gold": gold,
 		"scrolls": scrolls, "spells": spells, "levels": levels, "base": base,
-		"pending": pending, "bonuses": bonuses, "passives": passives}
+		"pending": pending, "bonuses": bonuses, "passives": passives, "augments": augments}
 
 
 ## Back to a to_dict() snapshot (a JSON copy: numbers come back as floats).
@@ -96,6 +98,7 @@ func restore(d: Dictionary) -> bool:
 			levels[id] = clampi(int(lv[id]), 1, list[id].max)
 	pending = _arr(d.get("pending")).map(str).filter(func(k): return k in Upgrades.KINDS)
 	passives = _arr(d.get("passives")).map(str)
+	augments = _arr(d.get("augments", passives)).map(str)
 	bonuses = _arr(d.get("bonuses")).filter(func(b): return b is Dictionary and b.values().all(func(v): return v is float or v is int))
 	_restat()
 	if not pending.is_empty():
@@ -138,7 +141,7 @@ func _offer() -> void:
 	# A dead pick at the cap: Inspiration counted as taken.
 	var lv := levels if n < Stats.BOUNDS.choices[1] else levels.merged({"inspiration": 1})
 	while offers.is_empty() and not pending.is_empty():
-		offers = Upgrades.offers(lv, rng, pending[0], n, list, base)
+		offers = Upgrades.offers(lv, rng, pending[0], n, list, base, augments)
 		if offers.is_empty():
 			pending.pop_front()
 	if not offers.is_empty():

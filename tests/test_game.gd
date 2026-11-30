@@ -71,7 +71,7 @@ func _test_french() -> void:
 	for m in RegEx.create_from_string("\"[A-Z_]+\": \"([^\"]+)\"").search_all(FileAccess.get_file_as_string("res://game/online.gd")):
 		texts.append(m.get_string(1))  # Online.ERRORS (the autoload needs Profile)
 	texts += Settings.REBINDABLE.values().filter(func(t): return t != "Pause")
-	var same := ["Scribe", "Robur", "Parsimonia", "Inspiratio", "Celeritas", "Tutela Ignis", "Fluxus", "Praecisio", "Receptaculum", "Meditatio", "Antidotum", "Pernicitas", "Magnes", "Potentia", "Catena", "Procella", "Aether", "Ventus Algidus", "Rigor", "Stupor", "Plura Tela", "Conus Glaciei", "Displosio", "Favillae", "Immolatio", "Vis Teli", "Fortune", "Endurance", "Attraction", "Fulmen", "Flatus Gelidus", "Pila Ignea", "Telum Magicum", "Fragmen Glaciei", "Arcus Fulguris", "Spiculum Veneni", "Tela Arcana", "Poison", "Zone", "Projectiles", "Abomination"]
+	var same := ["Scribe", "Robur", "Parsimonia", "Inspiratio", "Celeritas", "Tutela Ignis", "Fluxus", "Praecisio", "Receptaculum", "Meditatio", "Antidotum", "Pernicitas", "Magnes", "Potentia", "Catena", "Procella", "Aether", "Ventus Algidus", "Rigor", "Stupor", "Plura Tela", "Conus Glaciei", "Displosio", "Favillae", "Immolatio", "Vis Teli", "Aegis", "Renovatio", "Vis Anuli", "Plures Flammae", "Ampullae", "Gloria", "Fortune", "Endurance", "Attraction", "Fulmen", "Flatus Gelidus", "Pila Ignea", "Telum Magicum", "Fragmen Glaciei", "Arcus Fulguris", "Spiculum Veneni", "Tela Arcana", "Poison", "Zone", "Projectiles", "Abomination"]
 	for t in texts:
 		check(t in same or TranslationServer.translate(t) != t, "French for: " + t)
 	check(Spell.describe({"description": "x", "description_fr": "y"}) == "y", "forged spell described in French")
@@ -324,6 +324,28 @@ func _test_augments(run: Object, p: Object) -> void:
 	check(me.hp == me.stats.hp and me.shield == Player.SHIELD_HP - 30.0, "shield absorbs")
 	me.hurt(30.0)
 	check(me.hp == me.stats.hp - 20.0 and me.shield == 0.0 and me.shield_wait == Player.SHIELD_WAIT, "shield breaks")
+	# Its skills (Upgrades "augment"): offered only with it slotted; Aegis tops up a shield that is up.
+	var rng := RandomNumberGenerator.new()
+	var mine := func(ids: Array) -> Array:
+		var got := {}
+		for i in 50:
+			for o in Upgrades.offers({}, rng, "", 40, Upgrades.LIST, "", ids):
+				got[o.id] = 1
+		return got.keys().filter(func(id): return Upgrades.LIST[id].has("augment"))
+	check(mine.call([]).is_empty() and mine.call(["shield"]).all(func(id): return Upgrades.LIST[id].augment == "shield") \
+		and "aegis" in mine.call(["shield"]) and "ring_volley" in mine.call(["ring_of_fire"]), "an augment's skills only with it slotted")
+	run.start(p.equipped_spells(), [], p.slotted_augments())
+	check(run.augments == ["shield", "ring_of_fire"] and run.to_dict().augments == run.augments, "a run knows its augments")
+	var sh := Player.new()
+	sh.loadout_json = JSON.stringify(l.merged({"fresh": true}))
+	var up := l.duplicate(true)
+	up.stats = Stats.total([Upgrades.bonus(Upgrades.LIST.aegis, 2), Upgrades.bonus(Upgrades.LIST.renewal, 5)])
+	sh.loadout_json = JSON.stringify(up)
+	check(sh.shield == Player.SHIELD_HP * 1.5 and sh.shield_max() == sh.shield and is_equal_approx(sh.shield_time(), Player.SHIELD_WAIT * 0.4), "Aegis and Renovatio")
+	check(sh.emit("secondary", Spell.sanitize(ProfileState.RING_OF_FIRE)).count == 12, "no volley without Plures Flammae")
+	sh.stats = Stats.total([Upgrades.bonus(Upgrades.LIST.ring_volley, 2)])
+	check(sh.emit("secondary", Spell.sanitize(ProfileState.RING_OF_FIRE)).count == 16, "Plures Flammae: +2 fireballs a level")
+	sh.free()
 	l.passives = ["potions"]
 	me.loadout_json = JSON.stringify(l)
 	check(me.shield == 0.0 and me.potions == Player.POTIONS, "no shield without the passive, potions with theirs")

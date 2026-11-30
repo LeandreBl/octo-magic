@@ -3,8 +3,8 @@ extends Node2D
 ## screen moves, right half aims and fires the main spell).
 ## Main spell: left click / right stick or RT / touch aim; secondary (an active
 ## augment): right click / Space / RB. `held` lets a touch UI fire them.
-## Passive augments (PASSIVES): "shield" absorbs SHIELD_HP damage, comes back
-## SHIELD_WAIT seconds after it breaks; "potions": POTIONS heals of POTION_HEAL,
+## Passive augments (PASSIVES): "shield" absorbs shield_max() damage, comes back
+## shield_time() seconds after it breaks; "potions": POTIONS (+ the "potions" stat) heals of POTION_HEAL,
 ## drunk below POTION_AT of the max HP; "blaze_of_glory": BLAZE bursts out of
 ## the mage as it dies (its kills count); "weird_eye": arrows to the grimoires
 ## and scrolls on the floor (shown for the local mage).
@@ -22,8 +22,8 @@ const SIZE := 1.2  # the tentacles this much longer than their art (game/tentacl
 const STICK_RANGE := 80.0
 const MISSILE_FAN := 12.0  # degrees between Plura Tela missiles, on a spell with no spread
 const STILL_TIME := 3.0  # s without moving before the mage channels
-const SHIELD_HP := 40.0
-const SHIELD_WAIT := 8.0
+const SHIELD_HP := 40.0  # times the "shield" stat (Aegis)
+const SHIELD_WAIT := 8.0  # s, times the "shield_wait" stat (Renovatio)
 const PASSIVES := ["shield", "potions", "blaze_of_glory", "weird_eye"]
 const POTIONS := 3
 const POTION_AT := 0.3
@@ -149,9 +149,13 @@ func _apply(l: Dictionary) -> void:
 			mage.set_staff(id)
 	if l.fresh:
 		setup(l.stats)
-	else:  # a skill: the extra health and mana come filled
+	else:  # a skill: the extra health, mana, shield and potions come filled
 		hp += maxf(0.0, l.stats.hp - stats.hp)
 		mana += maxf(0.0, l.stats.mana - stats.mana)
+		if shield > 0.0:
+			shield += maxf(0.0, SHIELD_HP * (l.stats.shield - stats.get("shield", 1.0)))
+		if "potions" in passives:
+			potions += maxi(0, int(l.stats.potions) - int(stats.get("potions", 0.0)))
 		stats = l.stats
 	if l.refill:  # a level-up
 		hp = minf(stats.hp, hp + LEVEL_UP_HEAL)
@@ -160,8 +164,8 @@ func _apply(l: Dictionary) -> void:
 			mage.level_up()
 	if l.passives != passives:  # a new run
 		passives = l.passives
-		shield = SHIELD_HP if "shield" in passives else 0.0
-		potions = POTIONS if "potions" in passives else 0
+		shield = shield_max() if "shield" in passives else 0.0
+		potions = POTIONS + int(stats.get("potions", 0.0)) if "potions" in passives else 0
 
 
 class Loadout:
@@ -187,7 +191,7 @@ func hurt(amount: float, fire := false, poison := false, pierce := false) -> voi
 		shield -= absorbed
 		amount -= absorbed
 		if shield <= 0.0:
-			shield_wait = SHIELD_WAIT
+			shield_wait = shield_time()
 	if fire and amount > 0.0:  # burnt: only a filter (STATUS_FILTERS), fire hurts no longer
 		afflict("burn", 0.0, BURN_TIME)
 	if poison:  # poison never kills: it leaves the mage at 1 hp at worst
@@ -205,7 +209,7 @@ func hurt(amount: float, fire := false, poison := false, pierce := false) -> voi
 ## Blaze of glory: cast by the host (its bodies hurt), drawn by the peers.
 @rpc("authority", "call_local", "reliable")
 func _blaze() -> void:
-	var s := Spell.sanitize(BLAZE)
+	var s := Spell.scale_damage(Spell.sanitize(BLAZE), stats.get("blaze", 1.0))  # Gloria
 	SpellBody.cast(s.emit, global_position, aim, self, s, get_parent())
 
 
@@ -306,7 +310,7 @@ func _physics_process(delta: float) -> void:
 	if shield_wait > 0.0:
 		shield_wait -= delta
 		if shield_wait <= 0.0 and "shield" in passives:
-			shield = SHIELD_HP
+			shield = shield_max()
 	for slot in Spell.RUN_SLOTS:
 		cooldowns[slot] = cooldowns.get(slot, 0.0) - delta
 		if firing.get(slot, false) and run and run.spells.has(slot):
@@ -373,7 +377,8 @@ func cast(slot: String) -> bool:
 	# Potentia and Vis Teli (Upgrades "damage", "potent_missiles"): the primary
 	# cast hits harder; an engine stat, not spell data (no forged spell has it),
 	# paid in mana by the skills' surcharge ("ether").
-	var mult: float = stats.get("potency", 1.0) if slot == "primary" and ratio >= 1.0 else 1.0
+	# Vis Anuli: the secondary's (the ring of fire).
+	var mult: float = (stats.get("potency", 1.0) if slot == "primary" else stats.get("might", 1.0)) if ratio >= 1.0 else 1.0
 	var crit: bool = randf() < stats.crit
 	if crit:
 		mult *= Stats.CRIT_MULT
@@ -392,10 +397,11 @@ func cast(slot: String) -> bool:
 ## The emit `slot`'s spell `s` is cast with: the Plura Tela sub-skill
 ## (Upgrades "more_missiles") adds its "missiles" stat to the primary's bodies,
 ## fanned out over MISSILE_FAN degrees a body when the spell has no spread.
+## Plures Flammae ("volley") adds its bodies to the secondary's the same way.
 ## An engine stat, not spell data: no forged spell has it, nor pays mana for it.
 func emit(slot: String, s: Dictionary) -> Dictionary:
-	var n := int(stats.get("missiles", 0.0))
-	if slot != "primary" or n == 0 or s.has("weak"):  # no sub-skill on a cast short of mana
+	var n := int(stats.get("missiles", 0.0) if slot == "primary" else stats.get("volley", 0.0))
+	if n == 0 or s.has("weak"):  # no sub-skill on a cast short of mana
 		return s.emit
 	var e: Dictionary = s.emit.duplicate()
 	e.count += n
@@ -450,6 +456,16 @@ func _swing() -> float:
 	return maxf(_cast_t, 0.0) / CAST_TIME if _channel_t <= 0.0 else 0.0
 
 
+## The shield's HP when up, under the Aegis skill.
+func shield_max() -> float:
+	return SHIELD_HP * stats.get("shield", 1.0)
+
+
+## Seconds a broken shield takes to come back, under the Renovatio skill.
+func shield_time() -> float:
+	return SHIELD_WAIT * stats.get("shield_wait", 1.0)
+
+
 ## Standing still with the Meditatio skill: mana regen times stats.still_regen.
 ## A short wait so a frame without a synced position is not a stop.
 func channeling() -> bool:
@@ -463,7 +479,7 @@ func _show() -> void:
 	mage.meditating = channeling()
 	mage.statuses = statuses
 	mage.dead = hp <= 0.0
-	mage.shield = shield / SHIELD_HP
+	mage.shield = shield / shield_max()
 	var tint := Color.TRANSPARENT
 	for st in STATUS_FILTERS:
 		if statuses.has(st):

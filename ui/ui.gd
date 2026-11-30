@@ -857,7 +857,7 @@ func _refresh_pause() -> void:
 ## effect as a tooltip.
 func _skill_icons(box: Control, size: int) -> void:
 	for id in Run.levels:
-		var icon := UITheme.icon_box(UITheme.icon("up_" + id), size, UITheme.RIM)
+		var icon := UITheme.icon_box(UITheme.icon(Run.list[id].get("icon", "up_" + id)), size, UITheme.RIM)
 		var u: Dictionary = Run.list[id]
 		icon.tooltip_text = "%s\n%s" % [Upgrades.title(u, Run.levels[id]), Upgrades.describe(u, Run.levels[id])]  # the total
 		icon.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # already translated
@@ -971,7 +971,7 @@ func _show_level_up(offers: Array) -> void:
 		medal.custom_minimum_size = Vector2(120, 120)
 		medal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		medal.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var icon := UITheme.icon_rect(UITheme.icon("up_" + o.id), 76)
+		var icon := UITheme.icon_rect(UITheme.icon(u.get("icon", "up_" + o.id)), 76)
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		medal.add_child(icon)

@@ -7,7 +7,7 @@ extends SceneTree
 ## stats=explode:60,chain:3     the mage's stats set (sub-skills: embers, explode...)
 ## enemies=skeleton,zombie:3    kinds (Run.ENEMIES) around the mage, :n of them (or looks: fire_mage_shield)
 ## drops=gold,mana,scroll       pickups around the mage (they stay on the floor), far=60 px away
-## status=burn,quad             statuses on the mage (Player.STATUS_FILTERS), shield=1 its shield
+## status=burn,quad             statuses on the mage (Player.STATUS_FILTERS), shield=0.7 its shield's hp share (0: broken, coming back)
 ## meditate=1 eye=1             the Meditatio channel; the weird_eye arrows
 ## fov=12                       a closer camera (degrees, View.FOV by default)
 ## move=x,y                     the mage walks this way, px/s
@@ -121,8 +121,12 @@ func _initialize() -> void:
 			p.stats.pickup = 0.0  # the drops stay where they are shown
 		for st in (o.status.split(",") if o.has("status") else []):
 			p.statuses[st] = [1.0, 1.0]
-		if o.get("shield") == "1":
-			p.shield = p.SHIELD_HP * 0.7
+		if o.has("shield"):
+			if not "shield" in p.passives:
+				p.passives.append("shield")
+			p.shield = p.shield_max() * float(o.shield)
+			if p.shield == 0.0 and p.shield_wait <= 0.0:
+				p.shield_wait = p.shield_time() * 0.6
 		if o.has("move"):
 			p.position += Vector2(float(o.move.get_slice(",", 0)), float(o.move.get_slice(",", 1))) / 60.0
 		p.stats.merge(stats, true)
