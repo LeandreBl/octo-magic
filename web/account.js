@@ -13,7 +13,18 @@ const STATS = [
   ["gold", "gold"], ["runs", "spark"], ["kills", "meteor_rain"], ["bosses", "black_hole"],
   ["best_wave", "blizzard"], ["best_level", "staff_crystal"], ["gold_total", "ring_gold"], ["scrolls", "scroll"],
 ];
-// Spell elements (spell/spell.gd ELEMENTS): the icon of a spell card.
+// Base spells, same order, ids, elements and unlocks as game/spells.json: [id, name, element, icon, unlock].
+const BASE = [
+  ["fireball", "Pila Ignea", "fire", "fire_nova", ""],
+  ["lightning", "Fulmen", "lightning", "storm", ""],
+  ["magic_missile", "Telum Magicum", "arcane", "arcane_orbit", ""],
+  ["frost_jet", "Flatus Gelidus", "ice", "blizzard", ""],
+  ["frost_shard", "Fragmen Glaciei", "ice", "frost_shard", "hunter"],
+  ["spark", "Arcus Fulguris", "lightning", "spark", "boss"],
+  ["venom_dart", "Spiculum Veneni", "poison", "venom_dart", "wave10"],
+  ["arcane_missiles", "Tela Arcana", "arcane", "arcane_missiles", "level10"],
+];
+// Spell elements (spell/spell.gd ELEMENTS): the icon of a forged spell's card.
 const ELEMENT_ICON = { fire: "fire_nova", ice: "frost_shard", lightning: "storm", poison: "toxic_cloud", arcane: "arcane_missiles", physical: "meteor_rain" };
 const TEXT = {
   fr: {
@@ -45,9 +56,17 @@ const TEXT = {
     noScore: "Aucun score pour l'instant. La première run t'attend !",
     reached: "obtenu",
     unlocked: (n, total) => `${n} sur ${total} obtenus`,
-    primary: "Sort principal", secondary: "Sort secondaire", equip: "Équipable dans le jeu",
+    spells: {
+      fireball: "Une boule de feu.", lightning: "Un arc électrique.", magic_missile: "Un missile magique autoguidé.",
+      frost_jet: "Un cône de givre.", frost_shard: "Un éclat glacé qui transperce et ralentit.",
+      spark: "Une étincelle qui saute d'ennemi en ennemi.", venom_dart: "Un dard à tête chercheuse qui empoisonne.",
+      arcane_missiles: "Trois missiles qui traquent les ennemis.",
+    },
+    equipped: ["Équipé", "Ton sort pour la prochaine run"], open: "Disponible", closed: "Verrouillé", equip: "Équipable dans le jeu", improved: (name) => `Gravé sur ${name}`,
+    locked: (name) => `Se débloque avec le succès « ${name} »`,
     blankFirst: "Un parchemin attend un mot", blankMore: "Un nouveau parchemin ?",
-    blankText: "Trouve des parchemins vierges en jeu, puis grave-y un mot de pouvoir.",
+    blankCount: (n) => `${n} parchemin${n > 1 ? "s" : ""} vierge${n > 1 ? "s" : ""} à graver`,
+    blankText: "Trouve des parchemins vierges en jeu, puis grave-y un mot de pouvoir pour améliorer ton sort.",
     blankButton: "Aller au cimetière",
   },
   en: {
@@ -79,9 +98,17 @@ const TEXT = {
     noScore: "No score yet. Your first run awaits!",
     reached: "unlocked",
     unlocked: (n, total) => `${n} of ${total} unlocked`,
-    primary: "Primary spell", secondary: "Secondary spell", equip: "Ready to equip in the game",
+    spells: {
+      fireball: "A fireball.", lightning: "An electric arc.", magic_missile: "A homing magic missile.",
+      frost_jet: "A cone of frost.", frost_shard: "An icy shard that pierces and slows.",
+      spark: "A spark that jumps from enemy to enemy.", venom_dart: "A homing dart that poisons.",
+      arcane_missiles: "Three missiles that hunt down enemies.",
+    },
+    equipped: ["Equipped", "Your spell for the next run"], open: "Available", closed: "Locked", equip: "Ready to equip in the game", improved: (name) => `Carved on ${name}`,
+    locked: (name) => `Unlocked by the "${name}" achievement`,
     blankFirst: "A scroll awaits a word", blankMore: "A new scroll?",
-    blankText: "Find blank scrolls in the game, then carve a word of power on them.",
+    blankCount: (n) => `${n} blank scroll${n > 1 ? "s" : ""} to carve`,
+    blankText: "Find blank scrolls in the game, then carve a word of power on them to improve your spell.",
     blankButton: "To the graveyard",
   },
 }[site.lang];
@@ -245,20 +272,30 @@ function render(p, character) {
   $("done-label").textContent = TEXT.unlocked(count, TOTAL);
   $("done-bar").style.width = `${Math.round((count / TOTAL) * 100)}%`;
 
-  // Spells as scrolls, then a blank one that sends to the game.
+  // The spells: forged ones, then the base ones (locked last), then a blank scroll that sends to the game.
   const forged = Array.isArray(p.forged) ? p.forged : [];
+  const equipped = p.spells?.primary ?? character?.spell ?? BASE[0][0];
+  const baseName = Object.fromEntries(BASE.map(([id, name]) => [id, name]));
+  // A spell's scroll; `state`: "equipped", "open" or "closed" (locked), `hint` under it unless equipped.
+  const card = (name, element, desc, ic, state, hint) => el("li", { className: `parchment ${state}` },
+    el("header", {}, el("span", { textContent: name }), TEXT.elements[element] ? el("span", { className: "chip", textContent: TEXT.elements[element] }) : null),
+    desc ? el("p", { textContent: desc }) : null,
+    el("span", { className: "spell-card" }, el("span", { className: "slot" }, icon(ic)),
+      el("span", {}, ...(state === "equipped" ? TEXT.equipped : [TEXT[state], hint]).map((t, i) => el(i ? "small" : "b", { textContent: t })))));
+  const blanks = Number(p.blank_scrolls ?? 0);
   $("forged").replaceChildren(
     ...forged.map((f) => {
       const s = f.spell ?? {};
-      const element = TEXT.elements[s.element];
-      return el("li", { className: "parchment" },
-        el("header", {}, el("span", { textContent: s.name ?? f.id }), element ? el("span", { className: "chip", textContent: element }) : null),
-        s.description ? el("p", { style: "margin: 0; font-size: 1rem; line-height: 1.5", textContent: s.description }) : null,
-        el("span", { className: "spell-card" }, el("span", { className: "slot" }, icon(ELEMENT_ICON[s.element] ?? "scroll")),
-          el("span", {}, el("b", { textContent: f.slot === "secondary" ? TEXT.secondary : TEXT.primary }), el("small", { textContent: TEXT.equip }))));
+      return card(s.name ?? f.id, s.element, s.description, ELEMENT_ICON[s.element] ?? "scroll",
+        f.id === equipped ? "equipped" : "open", baseName[f.base] ? TEXT.improved(baseName[f.base]) : TEXT.equip);
     }),
+    ...BASE.map(([id, name, element, ic, unlock]) => {
+      const open = !unlock || unlock in reached;
+      return { open, li: card(name, element, TEXT.spells[id], ic, id === equipped ? "equipped" : open ? "open" : "closed",
+        open ? TEXT.equip : TEXT.locked(TEXT.achievements[unlock][0])) };
+    }).sort((a, b) => b.open - a.open).map((b) => b.li),
     el("li", { className: "blank dashed" }, icon("scroll"),
-      el("b", { textContent: forged.length ? TEXT.blankMore : TEXT.blankFirst }),
+      el("b", { textContent: blanks ? TEXT.blankCount(blanks) : forged.length ? TEXT.blankMore : TEXT.blankFirst }),
       el("span", { textContent: TEXT.blankText }),
       el("a", { className: "btn btn-sm", href: `${site.base}/game`, textContent: TEXT.blankButton })));
 }
