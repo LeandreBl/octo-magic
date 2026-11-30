@@ -43,12 +43,20 @@ static func play(spell: Dictionary, body: Dictionary, depth: int, node: Node2D, 
 		node.tree_exiting.connect(_release.bind(s, node, depth, db))
 		if bodies.size() == 1:
 			_attach_loop(s, node, depth, db)
+			# A recording's attack (lightning_start.ogg next to lightning.ogg), once as the channel opens.
+			var start := s.resource_path.replace(".ogg", "_start.ogg")
+			if s.resource_path.ends_with(".ogg") and ResourceLoader.exists(start):
+				_one_shot(load(start), CAST_DB + db, node, world)
 	else:
-		var p := Sfx.world_player(cast_stream(spell.element, body, depth), CAST_DB - 4.0 * depth + db)
-		p.autoplay = true  # also when the world enters the tree later
-		p.position = View.at(node.position, Sfx.HEIGHT)
-		p.finished.connect(p.queue_free)
-		world.add_child(p)
+		_one_shot(cast_stream(spell.element, body, depth), CAST_DB - 4.0 * depth + db, node, world)
+
+
+static func _one_shot(s: AudioStream, db: float, node: Node2D, world: Node) -> void:
+	var p := Sfx.world_player(s, db)
+	p.autoplay = true  # also when the world enters the tree later
+	p.position = View.at(node.position, Sfx.HEIGHT)
+	p.finished.connect(p.queue_free)
+	world.add_child(p)
 
 
 static func _attach_loop(s: AudioStream, node: Node2D, depth: int, db: float) -> void:
