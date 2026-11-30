@@ -6,7 +6,7 @@ class_name Stats
 
 const BASE := {
 	"hp": 100.0,  # max HP
-	"hp_regen": 0.0,  # HP per second
+	"hp_regen": 0.2,  # HP per second (1 HP every 5 s)
 	"mana": 100.0,  # max mana
 	"mana_regen": 5.0,  # mana per second
 	"mana_cost": 1.0,  # multiplier on Spell.mana_cost
