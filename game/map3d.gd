@@ -401,7 +401,7 @@ func _castle(_e: Dictionary) -> void:
 	model("castle_gatehouse", at([771, 168]), front, Vector3(0, GATEHOUSE_HEIGHT, 0), STONE, 0.0, WINDOWS)
 	for x in [560, 985]:  # the notch's corners
 		model("castle_tower", at([x, 230]), front, Vector3(0, 13.0, 0), STONE, 0.0, WINDOWS)
-	for side in [[[590, 262], [700, 262]], [[842, 262], [955, 262]]]:  # curtain walls, gatehouse to corner tower
+	for side in [[[590, 262], [700, 262]], [[842, 262], [955, 262]], [[522, 10], [538, 200]], [[1021, 12], [1004, 200]]]:  # curtain walls, gatehouse to corner tower; the notch's sides, ramparts to corner tower (no outer wall there)
 		row("castle_wall", at(side[0]), at(side[1]), 7.0, 6.0, 1.6, STONE)
 	for side in RAMPARTS:
 		for k in side.size() - 1:
