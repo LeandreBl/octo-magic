@@ -53,6 +53,7 @@ signal warmed  # warm is done
 const WARM_STEPS := ["Monsters", "Monsters' shots and spells", "Treasures", "Spells"]
 var progress := 0.0  # warm: 0 .. 1, 1 once warmed
 var step := -1  # the WARM_STEPS index warm is at; WARM_STEPS.size() once warmed
+var _warmed_level := ""  # the graphics quality warm drew at
 
 var camera := Camera3D.new()
 ## Where the world's sounds are heard from (Sfx.world_player): the local mage,
@@ -144,6 +145,8 @@ func _quality() -> void:
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if Quality.s.shadows > 1 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	moon.directional_shadow_max_distance = 40.0
 	env.environment.glow_enabled = Quality.s.glow
+	if _warmed_level and _warmed_level != Quality.level and progress >= 1.0:
+		warm()  # another level, other variants (the moon's shadows): all of them again, now
 
 
 func _process(delta: float) -> void:
@@ -243,20 +246,37 @@ func _held(m: Vector2) -> Vector2:
 	return out
 
 
-## What a run will draw, drawn once at its start, under the ground at the
-## local mage (hidden, but lit by its light and in the moon's shadows): the web
-## build (WebGL) compiles a shader variant at its first draw (by material, lit
-## or not by a lamp, a spell...) and builds a monster's body at its first spawn,
-## freezes that would come mid-wave; here they come under the loading screen.
-## Every monster look, its shots, ground zones, drops, and the spells' bursts.
+## What a run will draw, drawn once before it, far off the map (SpellIcon.AT)
+## and seen by a hidden viewport of this world (its moon, its environment, a
+## lamp): the web build (WebGL) compiles a shader variant at its first draw
+## (by material, by pass: lit by a lamp or a spell, in the moon's shadows,
+## instanced as particles...), a freeze of a quarter second each on some
+## browsers; and builds a monster's body at its first spawn. Every monster
+## look, its shots, ground zones, drops, every base spell flying, the hits,
+## bursts, blasts, the level-up's halo and the floating numbers.
 func warm() -> void:
-	var p: Node2D = get_parent().local_player() if get_parent() and get_parent().has_method("local_player") else null
+	var vp := SubViewport.new()  # this world seen elsewhere: the same variants as the screen's, none of it on screen
+	vp.size = Vector2i(320, 180)
+	vp.world_3d = get_viewport().find_world_3d()
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.scaling_3d_scale = get_viewport().scaling_3d_scale
+	vp.msaa_3d = get_viewport().msaa_3d
+	vp.use_hdr_2d = get_viewport().use_hdr_2d
+	var eye := Camera3D.new()
+	eye.fov = FOV
+	eye.far = 200.0
+	eye.rotation = Vector3(-deg_to_rad(PITCH), 0.0, 0.0)
+	eye.position = at(SpellIcon.AT) + Vector3(0.0, sin(deg_to_rad(PITCH)), cos(deg_to_rad(PITCH))) * 12.0
+	vp.add_child(eye)
+	add_child(vp)
+	eye.make_current()
+	Quality.s = Quality.s.merged({"bursts": 1000, "lights": 1.0})  # none skipped for the caps (restored after)
 	var holder := Node3D.new()
-	holder.position = at(p.global_position if p else Arena.START, -1.5)
-	add_child(holder)
+	holder.position = at(SpellIcon.AT)
+	vp.add_child(holder)
 	var light := OmniLight3D.new()  # as a lamp or a spell: the lit variants
-	light.omni_range = 6.0
-	light.position = Vector3(0.0, 1.0, 0.0)
+	light.omni_range = 8.0
+	light.position = Vector3(0.0, 1.5, 0.0)
 	holder.add_child(light)
 	var looks := Monster3D.LOOKS.keys()
 	var total := looks.size() + 3.0  # a monster each, then a unit per other step
@@ -278,13 +298,37 @@ func warm() -> void:
 		holder.add_child(Pickup._build(k, 10))
 	await get_tree().process_frame
 	_warm_at(3, tr("Spells"), (looks.size() + 2) / total)
+	for e in get_node("/root/Profile").base_spells:  # flying, as the HUD's icons show them (SpellIcon.Stage, physics off)
+		var stage := SpellIcon.Stage.new()
+		stage.spell = e.spell
+		vp.add_child(stage)
 	for el in ["fire", "ice", "lightning", "poison", "arcane"]:
 		SpellVfx.burst(holder, Vector3.ZERO, Color.WHITE, el)
+		SpellVfx.hit(holder, Vector2.ZERO, Vector2(-10.0, 0.0), Color.WHITE, el)  # + bone chips (lit, shadowed particles)
 	SpellVfx.halo(holder, Vector2.ZERO, 60.0, 0.3)  # the level-up's ground shockwave (spell/ground.gdshader) and motes
 	SpellVfx.blast(holder, Vector2.ZERO, 20.0, Color.WHITE)
+	for kind in [Feel.HIT, Feel.CRIT, Feel.DOT, Feel.HURT]:
+		Feel.number(SpellIcon.AT, 12.0, kind)
+	Feel.banner(SpellIcon.AT, "1")
+	View.flash(SpellIcon.AT, 60.0, 0.3)
+	var bar: ProgressBar = load("res://ui/hud.gd")._bar(Color.RED)  # the HUD's 2D shaders: its liquid bars, its icons added
+	bar.value = 50.0
+	vp.add_child(bar)
+	var icon := TextureRect.new()
+	icon.texture = PlaceholderTexture2D.new()
+	icon.material = CanvasItemMaterial.new()
+	icon.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	vp.add_child(icon)
+	holder.add_child(Mage3D.new())
 	for i in WARM_FRAMES:
 		await get_tree().process_frame
-	holder.queue_free()
+	for l in vp.find_children("*", "Light3D", true, false):  # and out of any lamp's reach: other variants
+		l.visible = false
+	for i in 2:
+		await get_tree().process_frame
+	Quality.s = Quality.SETS[Quality.level]
+	vp.queue_free()
+	_warmed_level = Quality.level
 	_warm_at(WARM_STEPS.size(), "", 1.0)
 	warmed.emit()
 

@@ -229,7 +229,7 @@ func _gauge(parent: Control, bars: Array) -> void:
 
 
 ## A bar of `color`, `height` tall (the slot's), its fill a liquid.
-func _bar(color: Color, height := SLOT) -> ProgressBar:
+static func _bar(color: Color, height := SLOT) -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.custom_minimum_size = Vector2(250, height)
 	bar.show_percentage = false

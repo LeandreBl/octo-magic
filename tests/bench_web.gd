@@ -17,6 +17,9 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		o[a.get_slice("=", 0)] = a.get_slice("=", 1)
 	seed(int(o.seed))  # runs alike, to compare (the frame times still sway them)
+	if o.has("quality"):  # from launch, as a player's: a level changed later compiles every shader again
+		Settings.set_value("display", "quality", o.quality)  # not saved; auto would lower it
+		Quality.refresh()
 	for i in 5:
 		await process_frame
 	var main: Node = current_scene  # the web export runs it as its main loop (run/main_loop_type), the scene loaded
@@ -27,8 +30,7 @@ func _initialize() -> void:
 			await process_frame
 	while main.get_node("UI")._launching or View.world.progress < 1.0:  # the warm-up (View.warm): a player's run starts after it
 		await process_frame
-	if o.has("quality"):
-		Settings.set_value("display", "quality", o.quality)  # not saved; auto would lower it
+	print("BENCH start")  # what comes after is the run (the shaders a browser compiles from here on: freezes)
 	main.start_run()
 	await process_frame
 	if o.has("set"):  # after the run started: its settings saved (the tutorial seen) apply the level again
