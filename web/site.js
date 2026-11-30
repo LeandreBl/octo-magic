@@ -226,7 +226,8 @@ export async function deleteAccount(password) {
 const who = document.querySelector("[data-who]");
 if (who) {
   const name = session()?.email ?? TEXT.login;
-  who.querySelector("span").textContent = name;
+  // The home page's link is plain text, the other pages' an icon and a <span>.
+  (who.querySelector("span") ?? who).textContent = name;
   who.setAttribute("aria-label", name);
 }
 
