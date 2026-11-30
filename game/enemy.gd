@@ -305,7 +305,8 @@ func cast(sp: Dictionary, to: Vector2) -> bool:
 	var d := to.length()
 	match sp.type:
 		"bolt":
-			_shot(lead(to, 260.0).normalized(), 260.0, dmg)
+			var v := 310.0 if data.get("shot", "").ends_with("arrow") else 260.0  # archers' arrows fly faster than orbs
+			_shot(lead(to, v).normalized(), v, dmg)
 		"ring":  # shots all around
 			var a := randf() * TAU
 			for i in sp.count:
