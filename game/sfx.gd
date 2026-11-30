@@ -62,7 +62,7 @@ const DEATHS := {
 }
 const ECHO_DELAY := 0.11  # s between repeats of the tail
 const ECHO_FEEDBACK := 0.4
-const GAP := 0.04  # s: the same sound twice closer than this plays once (boss rings, swarms)
+const GAP := 0.04  # s: the same sound twice closer than this plays once (boss rings, swarms), deaths aside
 const MUSIC_DB := -6.0
 ## s: a track fades in from silence over its first seconds, out to silence over
 ## its last ones, then the next starts; a track cut short fades out over the new one.
@@ -264,7 +264,8 @@ static func play(sound: String, at: Variant = null, db := 0.0) -> void:
 	if not _node:
 		return
 	var now := Time.get_ticks_msec()
-	if now - _node._last.get(sound, -100000) < GAP * 1000.0:
+	# Deaths ("die*") always play, a horde falling at once is meant to stack them.
+	if not sound.begins_with("die") and now - _node._last.get(sound, -100000) < GAP * 1000.0:
 		return
 	_node._last[sound] = now
 	var p: AudioStreamPlayer = _node._players.get(sound)
