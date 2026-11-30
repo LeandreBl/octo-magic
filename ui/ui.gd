@@ -531,6 +531,9 @@ func _title() -> Control:
 	_title_scrolls.pivot_offset = _title_scrolls.size / 2
 	_title_scrolls.position = Vector2(56 - 17, 17) - _title_scrolls.size / 2  # centered on the corner's diagonal
 	_title_scrolls.rotation = PI / 4
+	var ribbon := StyleBoxFlat.new()
+	ribbon.bg_color = UITheme.GOLD
+	_title_scrolls.add_theme_stylebox_override("normal", ribbon)
 	corner_clip.add_child(_title_scrolls)
 	_title_glow = Panel.new()
 	var aura := StyleBoxFlat.new()
@@ -639,13 +642,21 @@ func _forge_button() -> Button:
 	b.add_theme_font_size_override("font_size", 30)
 	b.icon = UITheme.icon("scroll")
 	b.expand_icon = false
-	var seal := Color(0.95, 0.42, 0.3)  # the gold plate as sealing-wax red copper
-	b.add_theme_stylebox_override("normal", UITheme.painted("primary", 12, seal))
-	b.add_theme_stylebox_override("hover", UITheme.painted("primary", 12, seal * UITheme.LIT))
-	b.add_theme_stylebox_override("pressed", UITheme.painted("primary", 12, seal * UITheme.PRESSED, 3))
-	for c in ["font_color", "font_focus_color"]:
-		b.add_theme_color_override(c, UITheme.PARCH_LIGHT)
+	_paint_forge(b, false)
 	return b
+
+
+## The forge button's plate: sealing-wax red, or a plain grey one when `idle`
+## (no blank scroll: it still opens the forge).
+func _paint_forge(b: Button, idle: bool) -> void:
+	var plate := "button" if idle else "primary"
+	var tint := Color.WHITE if idle else Color(0.95, 0.42, 0.3)  # the gold plate as sealing-wax red copper
+	b.add_theme_stylebox_override("normal", UITheme.painted(plate, 12, tint))
+	b.add_theme_stylebox_override("hover", UITheme.painted(plate, 12, tint * UITheme.LIT))
+	b.add_theme_stylebox_override("pressed", UITheme.painted(plate, 12, tint * UITheme.PRESSED, 3))
+	for c in ["font_color", "font_focus_color"]:
+		b.add_theme_color_override(c, UITheme.TEXT_DIM if idle else UITheme.PARCH_LIGHT)
+	b.add_theme_color_override("icon_normal_color", Color(1, 1, 1, 0.5) if idle else Color.WHITE)
 
 
 func _refresh_title() -> void:
@@ -661,10 +672,9 @@ func _refresh_title() -> void:
 	_title_spell_icon.texture = preload("res://ui/hud.gd")._icon(spell)
 	var n: int = Profile.blank_scrolls
 	_title_scrolls.text = str(n)
-	var ribbon := StyleBoxFlat.new()
-	ribbon.bg_color = UITheme.GOLD if n else UITheme.TEXT_DIM
-	_title_scrolls.add_theme_stylebox_override("normal", ribbon)
+	_title_scrolls.visible = n > 0
 	_title_glow.visible = n > 0
+	_paint_forge(_title_scrolls.get_parent().get_parent(), not n)
 
 
 # --- records (achievements, leaderboard, stats) ---------------------------------------
