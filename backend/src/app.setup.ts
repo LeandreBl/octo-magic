@@ -16,7 +16,7 @@ const MAX_BUNDLE = "4mb";
 const ROOT_ROUTES = ["health", "api/config"];
 
 /** Everything main.ts and the tests share: routes, bodies, errors. */
-export function setupApp(app: NestExpressApplication, webDir?: string) {
+export function setupApp(app: NestExpressApplication, webDir?: string, adminDir?: string) {
   app.setGlobalPrefix("api", { exclude: ROOT_ROUTES });
   app.useGlobalFilters(new HttpExceptionFilter());
   app.enableCors();
@@ -25,6 +25,7 @@ export function setupApp(app: NestExpressApplication, webDir?: string) {
   // is JSON, spells are zips, the forge's requests pass through untouched.
   const any = () => true;
   app.use("/api/characters", json({ limit: MAX_JSON, type: any }));
+  app.use("/api/admin", json({ limit: MAX_JSON, type: any }));
   app.use("/api/forge", raw({ limit: MAX_JSON, type: any }));
   app.use("/api/spells", raw({ limit: MAX_BUNDLE, type: any }));
   app.use((err: { status?: number; type?: string }, _req: Request, res: Response, next: NextFunction) => {
@@ -58,6 +59,15 @@ export function setupApp(app: NestExpressApplication, webDir?: string) {
   });
   app.useStaticAssets(web, { extensions: ["html"] });
   app.useStaticAssets(resolve(__dirname, "../../assets"), { prefix: "/assets" });
+
+  // The admin panel (admin/, a single page app): its files, else its page
+  // for any of its routes. Locally (no ADMIN_DIR), the repository's build.
+  const admin = adminDir || resolve(__dirname, "../../admin/dist");
+  app.useStaticAssets(admin, { prefix: "/admin" });
+  app.use("/admin", (req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== "GET" || !existsSync(join(admin, "index.html"))) return next();
+    res.sendFile("index.html", { root: admin });
+  });
 
   // Any other page: the site's 404 (English under /en). Express runs this
   // before Nest's routes, registered at init, so those are let through; an

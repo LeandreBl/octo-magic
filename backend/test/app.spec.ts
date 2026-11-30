@@ -19,13 +19,15 @@ import { PrismaService } from "../src/prisma/prisma.service";
 const firebase = {
   verifyToken: async (t: string) => {
     if (!t.startsWith("token-")) throw new Error("bad token");
-    return { uid: t.slice(6), email: `${t.slice(6)}@x.org` };
+    const uid = t.slice(6);
+    return { uid, email: `${uid}@x.org`, email_verified: !uid.startsWith("unverified") };
   },
 };
 type Where = { where: { uid?: string; id?: string; uid_id?: { uid: string; id: string } } };
 type Row = { id: string; uid: string; name: string; spell: string; profile: unknown; updatedAt: Date };
 const characters: Row[] = [];
 const spells = new Map<string, Uint8Array>();
+const accounts = new Map<string, { email: string | null }>();
 const key = ({ where }: Where) => `${where.uid_id!.uid}/${where.uid_id!.id}`;
 const mine = ({ where }: Where) =>
   characters.filter((c) => c.uid === where.uid && (where.id === undefined || c.id === where.id));
@@ -39,6 +41,7 @@ const prisma = {
   character: {
     findMany: async (q: Where) => mine(q).map(pick),
     findFirst: async (q: Where) => mine(q)[0] ?? null,
+    findUnique: async ({ where }: Where) => characters.find((c) => c.id === where.id) ?? null,
     count: async (q: Where) => mine(q).length,
     create: async ({ data }: { data: Omit<Row, "id" | "updatedAt"> }) => {
       const c = { ...data, id: `c${characters.length + 1}-${data.uid}`, updatedAt: new Date() };
@@ -54,12 +57,20 @@ const prisma = {
   spell: {
     findUnique: async (q: Where) => (spells.has(key(q)) ? { bundle: spells.get(key(q)) } : null),
     upsert: async (q: Where & { create: { bundle: Uint8Array } }) => spells.set(key(q), q.create.bundle),
-    deleteMany: async ({ where }: Where) => [...spells.keys()].forEach((k) => k.startsWith(`${where.uid}/`) && spells.delete(k)),
+    deleteMany: async ({ where }: Where) => {
+      const gone = [...spells.keys()].filter((k) => where.id === undefined ? k.startsWith(`${where.uid}/`) : k === `${where.uid}/${where.id}`);
+      gone.forEach((k) => spells.delete(k));
+      return { count: gone.length };
+    },
+  },
+  account: {
+    upsert: async ({ where, update }: Where & { update: { email: string | null } }) => accounts.set(where.uid!, update),
+    deleteMany: async ({ where }: Where) => ({ count: Number(accounts.delete(where.uid!)) }),
   },
   $transaction: (ops: Promise<unknown>[]) => Promise.all(ops),
 };
 
-async function start(): Promise<[NestExpressApplication, string]> {
+async function start(adminDir?: string): Promise<[NestExpressApplication, string]> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(FirebaseService)
     .useValue(firebase)
@@ -67,7 +78,7 @@ async function start(): Promise<[NestExpressApplication, string]> {
     .useValue(prisma)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false, logger: false });
-  setupApp(app);
+  setupApp(app, undefined, adminDir);
   await app.listen(0, "127.0.0.1");
   return [app, `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`];
 }
@@ -92,6 +103,7 @@ test("characters, their profiles and spells are kept per player", async () => {
   assert.equal(bad.status, 401);
   assert.deepEqual(await bad.json(), { error: "invalid token" });
   assert.deepEqual(await (await api("/api/characters", "ann")).json(), []);
+  assert.deepEqual(accounts.get("ann")?.email, "ann@x.org");
 
   const made = await post("ann", { name: " Zed ", spell: "fireball", profile: { gold: 42 } });
   assert.equal(made.status, 201);
@@ -146,9 +158,71 @@ test("characters, their profiles and spells are kept per player", async () => {
 
   assert.equal((await api("/api/account", null, { method: "DELETE" })).status, 401);
   assert.equal((await api("/api/account", "ann", { method: "DELETE" })).status, 200);
+  assert.equal(accounts.has("ann"), false);
   assert.deepEqual(await (await api("/api/characters", "ann")).json(), []);
   assert.equal((await profile("ann", zed.id)).status, 404);
   assert.equal((await api("/api/spells/s1", "ann")).status, 404);
+});
+
+test("admin: only the verified ADMIN_EMAILS reach it", async () => {
+  process.env.ADMIN_EMAILS = "x@y.z, Boss@x.org";
+  const [admin, url] = await start();
+  delete process.env.ADMIN_EMAILS;
+  const get = (p: string, uid: string | null, init: RequestInit = {}) =>
+    fetch(url + p, { ...init, headers: uid ? { Authorization: `Bearer token-${uid}` } : {} });
+  try {
+    assert.equal((await get("/api/admin/me", null)).status, 401);
+    assert.equal((await get("/api/admin/me", "ann")).status, 403);
+    assert.deepEqual(await (await get("/api/admin/me", "boss")).json(), { email: "boss@x.org" });
+    // Same address, not verified: anyone could have signed up with it.
+    process.env.ADMIN_EMAILS = "unverified-boss@x.org";
+    const [other, otherUrl] = await start();
+    delete process.env.ADMIN_EMAILS;
+    const r = await fetch(`${otherUrl}/api/admin/me`, { headers: { Authorization: "Bearer token-unverified-boss" } });
+    assert.equal(r.status, 403);
+    await other.close();
+    // Nobody when unset (the main app).
+    assert.equal((await api("/api/admin/me", "boss")).status, 403);
+
+    const zed = await (await post("cat", { name: "Zed", spell: "fireball", profile: { gold: 1 } })).json();
+    const send = (method: string, p: string, body?: string) => get(p, "boss", { method, body });
+    assert.equal((await send("PUT", `/api/admin/characters/${zed.id}/profile`, '{"gold": 999}')).status, 200);
+    assert.deepEqual(await (await api(`/api/characters/${zed.id}/profile`, "cat")).json(), { gold: 999 });
+    assert.equal((await send("PUT", `/api/admin/characters/${zed.id}/profile`, "[1]")).status, 400);
+    assert.equal((await send("PATCH", `/api/admin/characters/${zed.id}`, '{"name": "Zoe"}')).status, 200);
+    assert.equal((await (await api("/api/characters", "cat")).json())[0].name, "Zoe");
+    assert.equal((await send("PATCH", "/api/admin/characters/nope", '{"name": "Zoe"}')).status, 404);
+    assert.equal((await get(`/api/admin/characters/${zed.id}`, "ann", { method: "DELETE" })).status, 403);
+    assert.equal((await send("DELETE", `/api/admin/characters/${zed.id}`)).status, 200);
+    assert.deepEqual(await (await api("/api/characters", "cat")).json(), []);
+
+    await api("/api/spells/s1", "cat", { method: "PUT", body: "PK\x03\x04zip" });
+    const spell = await get("/api/admin/players/cat/spells/s1", "boss");
+    assert.equal(spell.headers.get("content-type"), "application/zip");
+    assert.equal(await spell.text(), "PK\x03\x04zip");
+    assert.equal((await send("DELETE", "/api/admin/players/cat/spells/s1")).status, 200);
+    assert.equal((await send("DELETE", "/api/admin/players/cat/spells/s1")).status, 404);
+    assert.deepEqual(await (await get("/api/admin/lobby", "boss")).json(), []);
+  } finally {
+    await admin.close();
+  }
+});
+
+test("the admin panel's page answers its routes", async () => {
+  const dir = path.resolve(__dirname, "../dist-admin-test");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, "index.html"), "<h1>admin</h1>");
+  const [panel, url] = await start(dir);
+  try {
+    for (const p of ["/admin", "/admin/", "/admin/players/x"]) {
+      const r = await fetch(url + p, { redirect: "follow" });
+      assert.equal(r.status, 200, p);
+      assert.equal(await r.text(), "<h1>admin</h1>");
+    }
+  } finally {
+    await panel.close();
+    rmSync(dir, { recursive: true });
+  }
 });
 
 test("website pages are public", async () => {
@@ -194,7 +268,7 @@ test("the game's files come precompressed to who takes it", async () => {
 });
 
 test("config and health are public", async () => {
-  assert.deepEqual(await (await api("/api/config", null)).json(), { firebaseApiKey: "k" });
+  assert.deepEqual(await (await api("/api/config", null)).json(), { firebaseApiKey: "k", firebaseProjectId: "test" });
   assert.deepEqual(await (await api("/health", null)).json(), { ok: true });
 });
 

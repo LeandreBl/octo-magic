@@ -14,3 +14,4 @@ assets/models/argile/**/*_[0-9].jpg
 !assets/ui/*.import
 !assets/forge/*.import
 !assets/icons/*.import
+admin/dist/

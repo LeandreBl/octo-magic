@@ -67,6 +67,11 @@ export class LobbyService implements OnApplicationBootstrap, OnApplicationShutdo
     this.wss?.close();
   }
 
+  /** The open rooms, for the admin panel: their code and peers (host included). */
+  list() {
+    return [...this.rooms].map(([code, room]) => ({ code, players: room.size }));
+  }
+
   private send(ws: WebSocket | undefined, msg: object) {
     if (ws?.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(msg));

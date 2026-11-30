@@ -9,7 +9,10 @@ const CHARACTER = { id: true, name: true, spell: true, updatedAt: true } as cons
 export class PlayerService {
   constructor(private readonly prisma: PrismaService) {}
 
-  listCharacters(uid: string) {
+  /** Pulled by the game at each login: the account is seen then. */
+  async listCharacters(uid: string, email?: string) {
+    const seen = { email: email ?? null, lastSeen: new Date() };
+    await this.prisma.account.upsert({ where: { uid }, create: { uid, ...seen }, update: seen });
     return this.prisma.character.findMany({
       where: { uid },
       select: CHARACTER,
@@ -50,6 +53,7 @@ export class PlayerService {
     await this.prisma.$transaction([
       this.prisma.character.deleteMany({ where: { uid } }),
       this.prisma.spell.deleteMany({ where: { uid } }),
+      this.prisma.account.deleteMany({ where: { uid } }),
     ]);
   }
 

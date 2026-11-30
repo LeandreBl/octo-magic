@@ -5,3 +5,4 @@ process.env.FIREBASE_PROJECT_ID = "test";
 process.env.FIREBASE_API_KEY = "k";
 delete process.env.FORGE_URL;
 delete process.env.TURN_URL;
+delete process.env.ADMIN_EMAILS;

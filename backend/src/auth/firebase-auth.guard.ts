@@ -18,8 +18,8 @@ export class FirebaseAuthGuard implements CanActivate {
       throw new UnauthorizedException("missing token");
     }
     try {
-      const { uid, email } = await this.firebase.verifyToken(match[1]);
-      request.user = { uid, email };
+      const { uid, email, email_verified } = await this.firebase.verifyToken(match[1]);
+      request.user = { uid, email, emailVerified: email_verified === true };
     } catch {
       throw new UnauthorizedException("invalid token");
     }

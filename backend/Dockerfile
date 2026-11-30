@@ -22,6 +22,15 @@ RUN godot --headless --import >/dev/null 2>&1 || true; \
     && for f in export/web/*.wasm export/web/*.pck export/web/*.js; do brotli -q 11 -k "$f" && gzip -9 -k "$f"; done
 
 
+# The admin panel (admin/): a static build, served on /admin.
+FROM node:24-alpine AS admin
+WORKDIR /admin
+COPY admin/package*.json ./
+RUN npm ci --no-audit --no-fund
+COPY admin/ .
+RUN npm run build
+
+
 # The NestJS server: compiled with every dependency, run with the runtime ones.
 FROM node:24-alpine AS deps
 WORKDIR /app
@@ -43,7 +52,7 @@ RUN npx prisma generate && npm run build
 
 FROM node:24-alpine
 WORKDIR /app
-ENV NODE_ENV=production WEB_DIR=/app/web
+ENV NODE_ENV=production WEB_DIR=/app/web ADMIN_DIR=/app/admin
 COPY backend/package*.json ./
 COPY --from=prod-deps /app/node_modules ./node_modules
 # The generated client comes from the build stage: prod-deps does not have it.
@@ -58,6 +67,7 @@ COPY assets/icon.png ./web/assets/
 COPY assets/icons ./web/assets/icons
 COPY assets/fonts ./web/assets/fonts
 COPY --from=web /src/export/web ./web/godot
+COPY --from=admin /admin/dist ./admin
 USER node
 EXPOSE 8080
 CMD ["sh", "docker/start.sh"]

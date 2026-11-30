@@ -6,3 +6,4 @@ export
 **/__pycache__
 addons/webrtc_native
 backend/dist
+admin/dist

@@ -35,3 +35,15 @@ model Spell {
   @@id([uid, id])
   @@map("spells")
 }
+
+/// A player's account, seen at each login (the game's characters pull): who
+/// the admin panel lists. Accounts older than this table have no email until
+/// they log in again.
+model Account {
+  uid       String   @id
+  email     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  lastSeen  DateTime @default(now()) @map("last_seen") @db.Timestamptz
+
+  @@map("accounts")
+}

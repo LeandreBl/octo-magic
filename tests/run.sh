@@ -17,4 +17,7 @@ python3 -m unittest discover -s server -p "test_*.py" -q
 # Reinstall when package-lock.json changed since the last install.
 [ backend/node_modules/.package-lock.json -nt backend/package-lock.json ] || npm ci --prefix backend --no-audit --no-fund --silent
 (cd backend && GODOT="$GODOT" npm test --silent) || code=1  # + coop end to end
+# The admin panel type-checks and builds.
+[ admin/node_modules/.package-lock.json -nt admin/package-lock.json ] || npm ci --prefix admin --no-audit --no-fund --silent
+npm run build --prefix admin --silent >/dev/null || code=1
 exit $code

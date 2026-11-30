@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { LoggerModule } from "nestjs-pino";
+import { AdminModule } from "./admin/admin.module";
 import { AppController } from "./app.controller";
 import { AuthModule } from "./auth/auth.module";
 import { validateEnv } from "./common/env.validation";
@@ -37,6 +38,7 @@ const dev = process.env.NODE_ENV !== "production";
     PlayerModule,
     ForgeModule,
     LobbyModule,
+    AdminModule,
   ],
   controllers: [AppController],
 })

@@ -141,6 +141,11 @@ and the spells are words you write on scrolls, forged by an AI.
   shared; players can join mid-run.
 - Website (`web/`): landing page, account with stats and deletion, the web
   game, terms and privacy, in French and English.
+- Admin panel (`admin/`, on `/admin`): Google login, only the verified emails
+  of `ADMIN_EMAILS`. Dashboard (accounts, active ones, characters, spells, open
+  coop rooms), players searched by email, uid or character name, each with its
+  characters (stats, rename, delete, profile edited as JSON) and forged spells
+  (download, delete), or erased whole.
 
 ### Everywhere
 - Keyboard and mouse, gamepad, or touch (left half moves, right half aims).
@@ -165,7 +170,8 @@ and the spells are words you write on scrolls, forged by an AI.
 - `ui/`: every screen (entry `ui/ui.gd`), HUD, shop, forge, options
   (`user://settings.cfg`), theme.
 - `server/`: the spell forge (Python). `backend/`: the NestJS server. `web/`:
-  the website. `tools/`: the icon and UI painters, the map editor and asset tools.
+  the website. `admin/`: the admin panel (Vite + React, its API in
+  `backend/src/admin/`). `tools/`: the icon and UI painters, the map editor and asset tools.
 - Design decisions: `docs/design.md`.
 
 ## Run
@@ -190,7 +196,9 @@ and the spells are words you write on scrolls, forged by an AI.
   exports the game into `web/godot` for local dev.
   Server: NestJS in TypeScript (Firebase login guard, profiles and spells in
   Postgres through Prisma, forge proxy, coop lobby on `/play`, serves `web/`);
-  API docs on `/api/docs`. Local dev: `cd backend && npm i && npm run start:dev`
+  API docs on `/api/docs`. Admin panel: built into the image, on `/admin`;
+  local dev `cd admin && npm i && npm run dev` (http://localhost:3001/admin/,
+  API from the server on :8080). Local dev: `cd backend && npm i && npm run start:dev`
   (with the variables of `example.env` and a `DATABASE_URL`); migrations in
   `backend/prisma/migrations`, applied at container start-up.
 - Coop (menu → Coop, logged in): the server only introduces the

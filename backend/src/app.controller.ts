@@ -17,6 +17,9 @@ export class AppController {
   @ApiOperation({ summary: "Public settings the game reads before logging in" })
   publicConfig() {
     // The Firebase web API key is public: it ships in every client.
-    return { firebaseApiKey: this.config.get("FIREBASE_API_KEY") ?? "" };
+    return {
+      firebaseApiKey: this.config.get("FIREBASE_API_KEY") ?? "",
+      firebaseProjectId: this.config.get("FIREBASE_PROJECT_ID") ?? "",
+    };
   }
 }

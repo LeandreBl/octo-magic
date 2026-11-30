@@ -73,6 +73,8 @@ services:
       FORGE_URL: http://forge:8765
       # Who may forge (see example.env); empty: every logged-in player.
       FORGE_EMAILS: ${FORGE_EMAILS:-}
+      # Who reaches the admin panel, /admin (see example.env).
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       # docker/start.sh assembles DATABASE_URL, percent-encoding the password.
       POSTGRES_HOST: postgres
       POSTGRES_USER: octo

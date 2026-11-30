@@ -61,6 +61,14 @@ const ENV_SPEC: Record<string, EnvVarSpec> = {
       "the forge runs on the owner's Claude subscription; unset: every " +
       "logged-in player",
   },
+  ADMIN_EMAILS: {
+    description:
+      "Comma-separated emails of the admins, who reach the admin panel " +
+      "(/admin) with a Google login; unset: nobody",
+  },
+  ADMIN_DIR: {
+    description: "Directory of the admin panel's build (admin/dist), served on /admin; unset: the repository's admin/dist",
+  },
   WEB_DIR: {
     description: "Directory of the website (web/ with the game's web export in godot/), served on /; unset: the repository's web/",
   },

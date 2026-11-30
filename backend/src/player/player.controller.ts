@@ -27,14 +27,14 @@ import { PlayerService } from "./player.service";
 
 const SPELL_ID = /^[\w-]{1,64}$/;
 
-function spellId(id: unknown): string {
+export function spellId(id: unknown): string {
   if (typeof id !== "string" || !SPELL_ID.test(id)) {
     throw new BadRequestException("invalid spell id");
   }
   return id;
 }
 
-function characterName(name: unknown): string {
+export function characterName(name: unknown): string {
   const trimmed = typeof name === "string" ? name.trim() : "";
   if (!trimmed || trimmed.length > 24) {
     throw new BadRequestException("name must be 1 to 24 characters");
@@ -42,7 +42,7 @@ function characterName(name: unknown): string {
   return trimmed;
 }
 
-function jsonObject(v: unknown, what: string): Prisma.JsonObject {
+export function jsonObject(v: unknown, what: string): Prisma.JsonObject {
   if (!v || typeof v !== "object" || Array.isArray(v)) {
     throw new BadRequestException(`${what} must be an object`);
   }
@@ -59,7 +59,7 @@ export class PlayerController {
   @Get("characters")
   @ApiOperation({ summary: "The account's characters [{id, name, spell, updatedAt}], oldest first" })
   listCharacters(@CurrentUser() user: AuthUser) {
-    return this.players.listCharacters(user.uid);
+    return this.players.listCharacters(user.uid, user.email);
   }
 
   @Post("characters")
