@@ -519,14 +519,15 @@ func _title() -> Control:
 	corner_clip.clip_contents = true
 	corner_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	corner_clip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	corner_clip.offset_left = -56
+	corner_clip.offset_left = -61
+	corner_clip.offset_right = -5  # the button's drop shadow
 	corner_clip.offset_bottom = 56
 	forge.add_child(corner_clip)
-	_title_scrolls = UITheme.label("", "", 15, UITheme.ON_GOLD)
+	_title_scrolls = UITheme.label("", "", 16, UITheme.ON_GOLD)
 	_title_scrolls.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # a number
 	_title_scrolls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_scrolls.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_title_scrolls.size = Vector2(90, 20)
+	_title_scrolls.size = Vector2(90, 22)
 	_title_scrolls.pivot_offset = _title_scrolls.size / 2
 	_title_scrolls.position = Vector2(56 - 17, 17) - _title_scrolls.size / 2  # centered on the corner's diagonal
 	_title_scrolls.rotation = PI / 4
