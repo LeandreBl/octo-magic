@@ -55,6 +55,13 @@ var progress := 0.0  # warm: 0 .. 1, 1 once warmed
 var step := -1  # the WARM_STEPS index warm is at; WARM_STEPS.size() once warmed
 var _warmed_level := ""  # the graphics quality warm drew at
 var _kept := []  # the materials warm drew: their shaders live on
+## The web build's heavy data (the graveyard's art and models, the monsters,
+## the music) is a second pack, export preset WebData: fetched behind the
+## menus (fetch), so the rune gate only waits for the engine and the menus.
+const DATA_PACK := "index.data.pck"
+const DATA_PROBE := "res://assets/maps/graveyard/ground.png"  # in it
+const DATA_SHARE := 0.6  # of the loading bars: the download, then warm
+var _from := 0.0  # progress warm starts from (the download's share, when there was one)
 
 var camera := Camera3D.new()
 ## Where the world's sounds are heard from (Sfx.world_player): the local mage,
@@ -358,7 +365,8 @@ static func _materials(root: Node) -> Array:
 				out.append(n.get_surface_override_material(i))
 		elif n is GPUParticles3D:
 			out.append(n.process_material)
-			meshes.append_array([n.draw_pass_1, n.draw_pass_2])
+			for i in n.draw_passes:
+				meshes.append(n.get_draw_pass_mesh(i))
 		elif n is MultiMeshInstance3D and n.multimesh:
 			meshes.append(n.multimesh.mesh)
 		for m in meshes.filter(func(m): return m):
@@ -369,8 +377,45 @@ static func _materials(root: Node) -> Array:
 
 func _warm_at(at_step: int, what: String, done: float) -> void:
 	step = at_step
-	progress = done
+	progress = _from + done * (1.0 - _from) if at_step >= 0 else done
 	loading.emit(what)
+
+
+static func _save(path: String, data: PackedByteArray) -> bool:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if not f:
+		return false
+	f.store_buffer(data)
+	f.close()
+	return true
+
+
+## The data pack fetched and mounted (web), retried until it is; at once when
+## its files are there (native, the editor, the tests).
+func fetch() -> void:
+	if ResourceLoader.exists(DATA_PROBE) or not OS.has_feature("web"):
+		return
+	var url: String = JavaScriptBridge.eval("new URL('%s', location.href).href" % DATA_PACK)
+	var path := "user://" + DATA_PACK
+	while true:
+		var req := HTTPRequest.new()  # its download_file is not written on the web: the body, then a file
+		add_child(req)
+		var done := []
+		req.request_completed.connect(func(result: int, code: int, _h, body: PackedByteArray):
+			done.append(result == HTTPRequest.RESULT_SUCCESS and code == 200 and _save(path, body)))
+		req.request(url)
+		while done.is_empty():
+			var mb := req.get_downloaded_bytes() / 1e6
+			var total := req.get_body_size() / 1e6
+			_warm_at(-1, tr("Downloading the graveyard") + (" · %.0f / %.0f MB" % [mb, total] if total > 0.0 else " · %.0f MB" % mb),
+				DATA_SHARE * clampf(mb / total, 0.0, 1.0) if total > 0.0 else 0.0)
+			await get_tree().process_frame
+		req.queue_free()
+		if done[0] and ProjectSettings.load_resource_pack(path):
+			_from = DATA_SHARE
+			return
+		_warm_at(-1, tr("Download failed, trying again…"), 0.0)
+		await get_tree().create_timer(3.0, true, false, true).timeout
 
 
 ## The ground point (world pixels) under a screen point, or under the mouse.

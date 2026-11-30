@@ -10,7 +10,8 @@ const BUBBLE := preload("res://game/bubble.gdshader")
 const RunState := preload("res://game/run.gd")
 const ZONE := preload("res://game/zone.gdshader")
 const BEAM := preload("res://game/beam.gdshader")
-const ARROW := preload("res://assets/models/kaykit/weapons/Skeleton_Arrow.gltf")  # held: loaded again, its material is new, its shader compiled again
+const ARROW := "res://assets/models/kaykit/weapons/Skeleton_Arrow.gltf"
+static var _arrow: PackedScene  # held: loaded again, its material is new, its shader compiled again
 const LIGHTS_MAX := 10  # lights of shots and zones alive at once (bosses' auras aside)
 
 static var lights := 0  # alive (light)
@@ -420,7 +421,9 @@ static func shot(fx: String) -> Node3D:
 	var size: float = sp[2]
 	match sp[1]:
 		"arrow":
-			var a: Node3D = ARROW.instantiate()
+			if not _arrow:
+				_arrow = load(ARROW)
+			var a: Node3D = _arrow.instantiate()
 			a.scale = Vector3.ONE * 2.2
 			a.rotation = Vector3(-PI / 2.0, 0, 0)  # the model points up: lay it along -z
 			var holder := Node3D.new()

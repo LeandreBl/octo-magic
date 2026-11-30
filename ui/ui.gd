@@ -321,6 +321,20 @@ func open(name: String) -> void:
 	show_screen(name)
 
 
+## The coop lobby: a run there starts on the host's word, the game's data
+## must be ready first (as Play waits for it).
+func _open_coop() -> void:
+	if View.world and View.world.progress < 1.0:
+		if _launching:
+			return
+		_launching = true
+		var loader := _loader(tr("Preparing the run…"))
+		await _warm()
+		loader.fade()
+		_launching = false
+	open("multiplayer")
+
+
 func open_forge() -> void:
 	_forge_from = current
 	show_screen("forge")
@@ -506,7 +520,7 @@ func _title() -> Control:
 	# Coop beside Play: the other way to start a run.
 	var play_row := _hbox(12)
 	play_row.add_child(play)
-	var coop := _button("Coop", open.bind("multiplayer"))
+	var coop := _button("Coop", _open_coop)
 	coop.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	coop.custom_minimum_size = Vector2(132, 76)
 	play_row.add_child(coop)

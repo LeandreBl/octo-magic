@@ -17,7 +17,8 @@ WORKDIR /src
 COPY . .
 RUN godot --headless --import >/dev/null 2>&1 || true; \
     mkdir -p export/web && godot --headless --export-release Web export/web/index.html \
-    && test -f export/web/index.pck \
+    && godot --headless --export-pack WebData export/web/index.data.pck \
+    && test -f export/web/index.pck && test -f export/web/index.data.pck \
     && for f in export/web/*.wasm export/web/*.pck export/web/*.js; do brotli -q 11 -k "$f" && gzip -9 -k "$f"; done
 
 

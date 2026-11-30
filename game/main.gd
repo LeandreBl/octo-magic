@@ -494,10 +494,24 @@ func ensure_map() -> bool:
 	for n in get_children():
 		if n is Arena:
 			return false
+	if not _mapping:
+		_build_map()
+	return true
+
+
+var _mapping := false  # _build_map under way (the web's data pack downloading)
+
+
+## The graveyard and the warm-up, once its data is there (View.fetch: the
+## web's second pack, behind the menus; at once elsewhere).
+func _build_map() -> void:
+	_mapping = true
+	if View.world:
+		await View.world.fetch()
 	add_child(Arena.new())
 	if View.world:
 		View.world.warm()
-	return true
+	_mapping = false
 
 
 func _on_peer_joined(id: int) -> void:

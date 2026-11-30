@@ -6,3 +6,4 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 mkdir -p web/godot
 "$GODOT" --headless --export-release Web web/godot/index.html
+"$GODOT" --headless --export-pack WebData web/godot/index.data.pck  # fetched behind the menus (View.fetch)

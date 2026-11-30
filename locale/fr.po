@@ -1316,3 +1316,9 @@ msgstr "Un autre mage choisit une compétence…"
 
 msgid "+%d%% mana cost of the spell"
 msgstr "+%d%% de coût en mana du sort"
+
+msgid "Downloading the graveyard"
+msgstr "Téléchargement du cimetière"
+
+msgid "Download failed, trying again…"
+msgstr "Échec du téléchargement, nouvel essai…"
