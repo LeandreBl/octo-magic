@@ -101,7 +101,7 @@ static func apply() -> void:
 		AudioServer.set_bus_volume_db(i, linear_to_db(v))
 		AudioServer.set_bus_mute(i, v <= 0.0)
 	if not OS.has_feature("web") and DisplayServer.get_name() != "headless":
-		var full: bool = get_value("display", "fullscreen", false)
+		var full: bool = OS.has_feature("mobile") or get_value("display", "fullscreen", false)  # mobile: immersive
 		var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != mode:
 			DisplayServer.window_set_mode(mode)

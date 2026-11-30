@@ -203,6 +203,9 @@ msgstr "Connecté : %s"
 msgid "Log in or create an account to play."
 msgstr "Connecte-toi ou crée un compte pour jouer."
 
+msgid "Playing offline: log in to keep your progress online."
+msgstr "Partie hors ligne : connecte-toi pour garder ta progression en ligne."
+
 msgid "Logging in…"
 msgstr "Connexion…"
 

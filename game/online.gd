@@ -8,6 +8,10 @@ extends Node
 ## active character's (picked or created on game/characters.gd): pulled at
 ## login, pushed on every save, forged .spell bundles (per account) with it.
 ## The forge (/api/forge) and the coop lobby (game/net.gd) use its token.
+## Offline: the session (and its characters' names) is kept, the game plays
+## on the local profile; saved meanwhile, that profile is pushed, not pulled,
+## once the server answers. Native builds play without an account too
+## (can_play), on the local profile.
 ##
 ## Server URL: OCTO_SERVER, else the page's origin on web, else
 ## octo/server_url in project.godot, else the production API. OCTO_AUTH_EMULATOR (host:port) logs in
@@ -49,6 +53,7 @@ var _dirty := false
 var _pending := []  # [character id, profile] of the last save, for _push
 var _google: TCPServer  # the native Google login waiting for the browser
 var _link := ""  # Google ID token to link to the account at the next password login
+var _offline := ""  # the character whose profile was saved while unsynced: pushed at the next sync
 
 
 func _init() -> void:
@@ -71,6 +76,8 @@ func _ready() -> void:
 	if s is Dictionary and s.get("refresh", "") != "":
 		email = str(s.get("email", ""))
 		character = str(s.get("character", ""))
+		characters = s.get("characters") if s.get("characters") is Array else []
+		_offline = str(s.get("offline", ""))
 		_refresh = str(s.refresh)
 	# Until the server answered, the session is unchecked and the profile is the
 	# local one: tried again (server down, a request timed out across a long
@@ -93,6 +100,12 @@ func character_name() -> String:
 
 func logged_in() -> bool:
 	return not _refresh.is_empty()
+
+
+## A run may start: logged in with a character, or a guest on a native build
+## (the mobile app plays without internet).
+func can_play() -> bool:
+	return not character.is_empty() if logged_in() else not OS.has_feature("web")
 
 
 ## Logs in (or creates the account), then syncs the profile. Returns an error
@@ -191,6 +204,7 @@ func logout() -> void:
 	_token = ""
 	_refresh = ""
 	_synced = false
+	_offline = ""
 	status = ""
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("localStorage.removeItem('%s')" % WEB_SESSION)
@@ -291,6 +305,7 @@ func pull() -> void:
 		status = "Profile not synced (server unreachable)."
 		return
 	characters = l.json
+	_save_session()  # their names, for offline
 	if characters.is_empty():
 		character = ""
 		_save_session()
@@ -300,6 +315,12 @@ func pull() -> void:
 	if not characters.any(func(c): return c is Dictionary and str(c.get("id")) == character):
 		character = str(characters[0].id)
 		_save_session()
+	if _offline == character:  # played offline: the local profile is the newest
+		_offline = ""
+		_save_session()
+		_synced = true
+		_push()
+		return
 	var r := await api("/api/characters/%s/profile" % character.uri_encode())
 	if not r.ok or not r.json is Dictionary:
 		status = "Profile not synced (server unreachable)."
@@ -334,8 +355,13 @@ func push_spell(id: String, path: String) -> void:
 
 
 func _on_saved() -> void:
-	if logged_in() and _synced and not _pulling and not character.is_empty():
+	if not logged_in() or _pulling or character.is_empty():
+		return
+	if _synced:
 		_push()
+	elif _offline != character:
+		_offline = character
+		_save_session()
 
 
 ## One PUT at a time, the last save wins. Taken at the save: a character
@@ -351,6 +377,9 @@ func _push() -> void:
 		_dirty = false
 		var r := await api("/api/characters/%s/profile" % _pending[0].uri_encode(), HTTPClient.METHOD_PUT, _pending[1])
 		status = "Profile synced." if r.ok else "Profile not synced (server unreachable)."
+		if not r.ok and _offline != _pending[0]:  # closed before the next save: pushed at the next launch
+			_offline = _pending[0]
+			_save_session()
 	_pushing = false
 
 
@@ -371,14 +400,15 @@ func _set_session(token: String, refresh: String, expires_in: Variant) -> void:
 
 
 func _save_session() -> void:
-	var s := JSON.stringify({"email": email, "refresh": _refresh, "character": character})
+	var s := JSON.stringify({"email": email, "refresh": _refresh, "character": character,
+		"characters": characters, "offline": _offline})
 	if OS.has_feature("web"):  # JSON of a string is a JS string literal
 		JavaScriptBridge.eval("localStorage.setItem('%s', %s)" % [WEB_SESSION, JSON.stringify(s)])
 	else:
 		FileAccess.open(SESSION, FileAccess.WRITE).store_string(s)
 
 
-## {email, refresh, character} of the last login, or null. On web, the website's: logged
+## {email, refresh, character, characters, offline} of the last login, or null. On web, the website's: logged
 ## in on the site, logged in in the game.
 func _load_session() -> Variant:
 	var text := ""

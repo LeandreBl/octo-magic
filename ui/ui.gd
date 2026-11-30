@@ -157,10 +157,10 @@ func _on_session_changed() -> void:
 		show_screen("title")
 
 
-## What the title menu is: the account screen logged out, the characters
-## screen without a character (no play without either).
+## What the title menu is: the account screen logged out on web, the
+## characters screen without a character (no play without either, Online.can_play).
 func _home() -> String:
-	return "account" if not Online.logged_in() else "characters" if Online.character.is_empty() else "title"
+	return "title" if Online.can_play() else "account" if not Online.logged_in() else "characters"
 
 
 ## The UI size option, capped on menus to what their layout fits in: their
@@ -599,7 +599,7 @@ func _title() -> Control:
 	var intro := _button("Intro", play_intro)
 	intro.icon = UITheme.glyph("play", UITheme.TEXT_DIM)
 	corner.add_child(intro)
-	_title_profile = _button("", open.bind("characters"))
+	_title_profile = _button("", func(): open("characters" if Online.logged_in() else "account"))
 	_title_profile.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # the character's name
 	_title_profile.icon = UITheme.glyph("user", UITheme.TEXT_DIM)
 	_title_profile.tooltip_text = "Profile"
@@ -1271,7 +1271,7 @@ var _menu_load: Control  # _menu_bar while the data warms
 ## title's view down to the mage's (View.TITLE_BLEND). The map and the
 ## monsters' shaders are ready since launch (_prepare).
 func _play(tutorial := false) -> void:
-	if not Online.logged_in() or Online.character.is_empty():
+	if not Online.can_play():
 		show_screen("title")
 		return
 	if _launching:  # still preparing, or a second click while the menu fades

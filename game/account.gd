@@ -65,13 +65,13 @@ func _ready() -> void:
 func _refresh() -> void:
 	var on := Online.logged_in()
 	for k in buttons:
-		buttons[k].visible = on == (k in ["Log out", "Back"])
+		buttons[k].visible = on == (k in ["Log out", "Back"]) or k == "Back" and Online.can_play()  # a guest's way back
 	var profile := on and not Online.character.is_empty()
 	tabs.visible = profile
 	title.text = "Profile" if profile else "Account"
 	mail.visible = not on
 	password.visible = not on
-	info.text = (tr("Logged in: %s") % Online.email if on else tr("Log in or create an account to play.")) \
+	info.text = (tr("Logged in: %s") % Online.email if on else tr("Log in or create an account to play." if OS.has_feature("web") else "Playing offline: log in to keep your progress online.")) \
 		+ ("\n" + tr(Online.status) if Online.status else "")
 
 
