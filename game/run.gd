@@ -114,7 +114,7 @@ static func _arr(v: Variant) -> Array:
 
 
 static func xp_to_next(lvl: int) -> int:
-	return 10 + (lvl - 1) * 8  # ENEMIES xp counts double the old scale
+	return 5 + roundi(lvl * lvl * 0.5)  # steeper than a wave's XP grows: levels come apart from waves
 
 
 func add_xp(amount: int) -> void:
@@ -328,13 +328,13 @@ static func wave_type(w: int) -> String:
 
 ## The enemy kinds of wave `w`, by its wave_type: a boss every BOSS_EVERY waves
 ## (BOSSES) with a small escort, else the kinds unlocked so far, each weighted
-## up over RAMP waves. Seeded by `w`: the same plan on every peer.
+## up over RAMP waves; a mix wave is half to almost twice its usual size. Seeded by `w`: the same plan on every peer.
 static func wave_plan(w: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = w
 	var pool := ENEMIES.keys().filter(func(k): return ENEMIES[k].get("weight", 0.0) > 0.0 and ENEMIES[k].from <= w)
 	var out := []
-	var n := 4 + w * 2
+	var n: float = 4 + w * 2
 	match wave_type(w):
 		"boss":
 			out.append(BOSSES[mini(w, BOSSES.keys().max())])
@@ -351,9 +351,10 @@ static func wave_plan(w: int) -> Array:
 		"swarm":
 			pool = [pool[rng.randi() % pool.size()]]
 			n = 10 + w * 3
-	n = ceili(n * MORE)
+	if wave_type(w) == "mix":
+		n *= rng.randf_range(0.5, 1.8)  # a big wave or a small one
 	var weights := PackedFloat32Array(pool.map(func(k): return ENEMIES[k].weight * minf(1.0, (w - ENEMIES[k].from + 1) / RAMP)))
-	for i in n:
+	for i in ceili(n * MORE):
 		out.append(pool[rng.rand_weighted(weights)])
 	return out
 

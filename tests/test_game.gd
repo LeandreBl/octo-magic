@@ -471,7 +471,19 @@ func _test_waves() -> void:
 		var e: Array = RunState.ENEMIES[k].get("effect", [])
 		check(not e or e[0] in ["poison", "freeze", "stun"], "%s puts a known status" % k)
 		check(not RunState.ENEMIES[k].has("gunk") or e and e[0] == "poison", "%s gunk is poison" % k)
-	check(RunState.wave_plan(9).size() > RunState.wave_plan(4).size(), "waves grow")
+	check(RunState.wave_plan(19).size() > RunState.wave_plan(4).size(), "waves grow")
+	var gained := {}  # levels a wave brings -> how many waves bring that many
+	var xp := 0
+	var lvl := 1
+	for w in range(1, 31):
+		var before := lvl
+		for k in RunState.wave_plan(w):
+			xp += RunState.enemy_stats(k, w).xp
+		while xp >= RunState.xp_to_next(lvl):
+			xp -= RunState.xp_to_next(lvl)
+			lvl += 1
+		gained[lvl - before] = gained.get(lvl - before, 0) + 1
+	check(gained.get(0, 0) >= 3 and gained.get(2, 0) >= 3, "a wave brings no level, one or several: not one each %s" % gained)
 	# Waves spawn out of every mage's view: tests/test_arena.gd (Arena.spawn_point).
 	var sk := func(w): return RunState.enemy_stats("skeleton", w)
 	check(is_equal_approx(sk.call(30).hp, 2.0 * sk.call(1).hp) and is_equal_approx(sk.call(30).damage, 2.0 * sk.call(1).damage), "monsters x2 by wave 30")
