@@ -171,6 +171,11 @@ func _test_upgrades() -> void:
 	check(is_equal_approx(Stats.total([Upgrades.bonus(Upgrades.LIST.damage, 7)]).ether, 1.56), "7 levels at 8 %: +56 % mana cost")
 	check(is_equal_approx(Stats.cost(50, Stats.cost_mult(dear, "primary")), 90.0) and Stats.cost(50, Stats.cost_mult(dear, "secondary")) == 50
 		and "\n" in Upgrades.describe(Upgrades.LIST.stun) and not "\n" in Upgrades.describe(aether), "a sub-skill makes its spell dearer, +8 % a level")
+	var sharp := Stats.total([Upgrades.bonus(Upgrades.LIST.precision, 5)])
+	check(is_equal_approx(Stats.cost(50, Stats.cost_mult(sharp, "primary")), 70.0) and is_equal_approx(Stats.cost(50, Stats.cost_mult(sharp, "secondary")), 70.0)
+		and Upgrades.describe(Upgrades.LIST.precision) == "+20% critical chance\n+8% mana cost of the spells", "crits make every spell dearer, +8 % a level")
+	var ring := Stats.total([Upgrades.bonus(Upgrades.LIST.ring_might, 2), Upgrades.bonus(Upgrades.LIST.ring_volley, 3)])
+	check(is_equal_approx(Stats.cost(50, Stats.cost_mult(ring, "secondary")), 70.0) and Stats.cost(50, Stats.cost_mult(ring, "primary")) == 50, "the ring of fire's skills make it dearer, the primary untouched")
 	var rigor: Dictionary = Upgrades.LIST.harden
 	check(rigor.max == 5 and rigor.spell == "frost_jet" and is_equal_approx(Stats.total([Upgrades.bonus(rigor, 5)]).harden, 0.15), "Rigor: +3 % freeze chance a level, up to V, for Flatus Gelidus")
 	var stupor: Dictionary = Upgrades.LIST.stun

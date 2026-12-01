@@ -47,12 +47,14 @@ const LIST := {
 	"glory": {"name": "Gloria", "desc": "+%d%% Blaze of glory damage", "step": 40, "max": 5, "kind": "hero", "stat": "blaze%", "pct": true, "augment": "blaze_of_glory", "icon": "up_explode"},
 }
 const KINDS := ["hero", "spell"]
-## Each level of a sub-skill (but Aether, which lightens it) or of a damage
-## skill (Potentia) makes its spell this much dearer: a stronger spell costs
-## more mana: + SURCHARGE x level of the base cost, added across skills
-## ("ether", the primary's cost: 7 levels = +56 %).
+## Each level of a skill that raises the damage dealt makes the spells it
+## strengthens this much dearer: + SURCHARGE x level of the base cost.
+## A sub-skill (but Aether, which lightens it) or Potentia: the primary's
+## ("ether", added across skills: 7 levels = +56 %); a ring of fire skill: the
+## secondary's ("ether_secondary"); Praecisio (crits): every spell's ("mana_cost%").
 const SURCHARGE := 0.08
 const SURCHARGE_DESC := "+%d%% mana cost of the spell"
+const SURCHARGE_ALL_DESC := "+%d%% mana cost of the spells"
 const ROMAN := [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]
 
 
@@ -78,21 +80,30 @@ static func title(u: Dictionary, level: int) -> String:
 static func describe(u: Dictionary, level := 1) -> String:
 	var text := TranslationServer.translate(u.desc)
 	text = text % abs(u.step * level) if "%d" in text else text  # the sign is in the text
-	if _surcharged(u):
-		text += "\n" + TranslationServer.translate(SURCHARGE_DESC) % roundi(SURCHARGE * 100 * level)
+	var stat := _surcharge(u)
+	if stat:
+		text += "\n" + TranslationServer.translate(SURCHARGE_ALL_DESC if stat == "mana_cost%" else SURCHARGE_DESC) % roundi(SURCHARGE * 100 * level)
 	return text
 
 
-## Skill `u` at `level` as a Stats bonus; a sub-skill also raises its spell's cost.
+## Skill `u` at `level` as a Stats bonus; a damage skill also raises its spells' cost.
 static func bonus(u: Dictionary, level: int) -> Dictionary:
 	var b := {u.stat: u.step * level * (0.01 if u.get("pct") else 1.0)}
-	if _surcharged(u):
-		b["ether"] = SURCHARGE * level
+	var stat := _surcharge(u)
+	if stat:
+		b[stat] = SURCHARGE * level
 	return b
 
 
-static func _surcharged(u: Dictionary) -> bool:
-	return (u.has("spell") or u.stat == "potency%") and u.stat != "ether%"
+## The cost stat skill `u` raises (SURCHARGE), "" for none.
+static func _surcharge(u: Dictionary) -> String:
+	if u.stat == "crit":
+		return "mana_cost%"
+	if u.get("augment") == "ring_of_fire":
+		return "ether_secondary"
+	if (u.has("spell") or u.stat == "potency%") and u.stat != "ether%":
+		return "ether"
+	return ""
 
 
 ## Up to `n` distinct {id, level} offers (level: the one it would reach) among

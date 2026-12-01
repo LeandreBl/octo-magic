@@ -28,6 +28,7 @@ const BASE := {
 	"chain": 0.0,  # enemies a beam's arc jumps on to after its target (SpellBody, Catena)
 	"gust": 0.0,  # knockback force a cone pushes the enemies it strikes away with (SpellBody, Procella)
 	"ether": 1.0,  # multiplier on the primary spell's mana cost, on top of mana_cost (Aether lightens it, the other sub-skills raise it)
+	"ether_secondary": 1.0,  # multiplier on the secondary spell's mana cost, on top of mana_cost (the ring of fire's skills raise it)
 	"chill": 0.0,  # fraction of their speed a cone's targets lose (SpellBody, Ventus Algidus)
 	"harden": 0.0,  # chance a cone strike freezes its target (SpellBody, Rigor)
 	"missiles": 0.0,  # bodies added to each primary cast (Player.emit, Plura Tela)
@@ -50,7 +51,7 @@ const BOUNDS := {
 	"speed": [80.0, 660.0], "pickup": [30.0, 600.0], "armor": [-1.0, 0.75],
 	"crit": [0.0, 1.0], "damage": [0.1, 20.0], "gold": [0.0, 6.0], "xp": [0.0, 6.0],
 	"poison": [0.0, 1.0], "fire": [0.0, 1.0], "orbs": [0.0, 4.0], "luck": [0.0, 4.0],
-	"choices": [3.0, 4.0], "still_regen": [1.0, 4.0], "chain": [0.0, 5.0], "gust": [0.0, 300.0], "ether": [0.2, 5.0], "chill": [0.0, 0.5], "harden": [0.0, 0.15], "missiles": [0.0, 5.0], "cone": [1.0, 3.0], "embers": [0.0, 0.5], "immolate": [0.0, 1.0], "stun": [0.0, 0.15], "potency": [1.0, 7.0], "explode": [0.0, 400.0],
+	"choices": [3.0, 4.0], "still_regen": [1.0, 4.0], "chain": [0.0, 5.0], "gust": [0.0, 300.0], "ether": [0.2, 5.0], "ether_secondary": [1.0, 5.0], "chill": [0.0, 0.5], "harden": [0.0, 0.15], "missiles": [0.0, 5.0], "cone": [1.0, 3.0], "embers": [0.0, 0.5], "immolate": [0.0, 1.0], "stun": [0.0, 0.15], "potency": [1.0, 7.0], "explode": [0.0, 400.0],
 	"shield": [1.0, 4.0], "shield_wait": [0.3, 1.0], "might": [1.0, 4.0], "volley": [0.0, 12.0], "potions": [0.0, 5.0], "blaze": [1.0, 4.0],
 }
 const CRIT_MULT := 2.0
@@ -63,9 +64,10 @@ static func cost(base: float, mult: float) -> float:
 
 
 ## The mana cost multiplier of run slot `slot` under `stats`: the
-## sub-skills ("ether") only change the primary spell's.
+## sub-skills ("ether") only change the primary spell's, the ring of fire's
+## skills ("ether_secondary") the secondary's.
 static func cost_mult(stats: Dictionary, slot: String) -> float:
-	return stats.mana_cost * (stats.ether if slot == "primary" else 1.0)
+	return stats.mana_cost * (stats.ether if slot == "primary" else stats.ether_secondary)
 
 
 static func total(bonuses: Array) -> Dictionary:
