@@ -264,3 +264,23 @@ Not done (in order of gain, if the bandwidth bites again):
   6 -> 4 bytes a moving enemy, needs acks;
 - spawns carry their whole stats dictionary (~300 B, a boss ~560 B, by
   reliable RPC): a wave of 1000 is ~300 KB, spread over the wave.
+
+# Spatial grid queries and boids' separation (task #593)
+
+`Horde.near(at, reach)` reads the enemies' 32 px grid (rebuilt on demand once
+one moved, came or went): a bolt's hit sweep, zones, cones, the beam's target
+and the tentacles' obstacles no longer go through the whole crowd. The
+enemies also steer out of each other's room (Reynolds' separation, within 1.5x
+their touching distance, up to half their walk speed). The map has no solid
+circle: `Arena.slide`'s loop over them is empty, its polygons were already
+bucketed. `tests/bench_mobs.gd [-- mobs]` (headless, native; base: b70752c):
+```
+mobs  physics/frame (base)   200 hit searches: grid / whole crowd (the way before)
+ 220  31.8 (34.1) ms         0.96 / 16.8 ms
+1000  38.8 (38.4) ms         1.40 / 82.6 ms
+3000  89-103 (78.1) ms       2.1 / 239-284 ms
+```
+- A hit search through the grid is ~10 µs at any crowd (17x faster at 220,
+  ~115x at 3000).
+- The separation's wider reach (more cells, more neighbours round the mage)
+  costs ~15-30% of the enemies' physics at 3000, nothing seen at 1000.
