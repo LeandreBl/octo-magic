@@ -51,7 +51,8 @@ const KINDS := ["hero", "spell"]
 ## strengthens this much dearer: + SURCHARGE x level of the base cost.
 ## A sub-skill (but Aether, which lightens it) or Potentia: the primary's
 ## ("ether", added across skills: 7 levels = +56 %); a ring of fire skill: the
-## secondary's ("ether_secondary"); Praecisio (crits): every spell's ("mana_cost%").
+## secondary's ("ether_secondary"); Praecisio (crits) and Celeritas (cast
+## rate): every spell's ("mana_cost%").
 const SURCHARGE := 0.08
 const SURCHARGE_DESC := "+%d%% mana cost of the spell"
 const SURCHARGE_ALL_DESC := "+%d%% mana cost of the spells"
@@ -97,7 +98,7 @@ static func bonus(u: Dictionary, level: int) -> Dictionary:
 
 ## The cost stat skill `u` raises (SURCHARGE), "" for none.
 static func _surcharge(u: Dictionary) -> String:
-	if u.stat == "crit":
+	if u.stat in ["crit", "cast_rate%"]:
 		return "mana_cost%"
 	if u.get("augment") == "ring_of_fire":
 		return "ether_secondary"

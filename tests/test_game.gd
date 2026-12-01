@@ -174,6 +174,7 @@ func _test_upgrades() -> void:
 	var sharp := Stats.total([Upgrades.bonus(Upgrades.LIST.precision, 5)])
 	check(is_equal_approx(Stats.cost(50, Stats.cost_mult(sharp, "primary")), 70.0) and is_equal_approx(Stats.cost(50, Stats.cost_mult(sharp, "secondary")), 70.0)
 		and Upgrades.describe(Upgrades.LIST.precision) == "+20% critical chance\n+8% mana cost of the spells", "crits make every spell dearer, +8 % a level")
+	check(is_equal_approx(Stats.total([Upgrades.bonus(Upgrades.LIST.haste, 3)]).mana_cost, 1.24), "a faster cast rate makes every spell dearer, +8 % a level")
 	var ring := Stats.total([Upgrades.bonus(Upgrades.LIST.ring_might, 2), Upgrades.bonus(Upgrades.LIST.ring_volley, 3)])
 	check(is_equal_approx(Stats.cost(50, Stats.cost_mult(ring, "secondary")), 70.0) and Stats.cost(50, Stats.cost_mult(ring, "primary")) == 50, "the ring of fire's skills make it dearer, the primary untouched")
 	var rigor: Dictionary = Upgrades.LIST.harden
