@@ -22,15 +22,16 @@ node tools/bench_web.mjs http://127.0.0.1:8590/m1000.html 380
 Lines it prints at the end:
 - `BENCH split`: per frame, averaged: `process` (every `_process`, the
   monsters' bodies, the UI, the scene's own work), `physics` (one physics
-  tick: `enemy.gd _physics_process`...), `xK steps` (physics ticks per frame:
+  tick: `Horde._physics_process`...), `xK steps` (physics ticks per frame:
   60 Hz, capped at 8 by the engine), `net` (`multiplayer.poll`: the
   synchronizers, spawns, RPCs), `rcpu`/`rgpu` (the renderer).
 - `BENCH physics`: the enemies' `_physics_process` over one tick, and its
   pieces: `way` (`Arena.way`, as often as `_steer` calls it), `apart`
-  (`Arena.neighbours` + `Arena.apart`), `slide` (`Arena.slide`), `rest`.
-- `BENCH anim`: `AnimationPlayer.advance` of every body and the skeletons'
-  bone update (the CPU side of skinning), scaled to what one frame does
-  (on screen only, every 2nd/3rd frame in a crowd: `Monster3D.advance`).
+  (`Horde._bucket` + `Horde._apart`; before #592 `Arena.neighbours` +
+  `Arena.apart`), `slide` (`Arena.slide`), `rest`.
+- `BENCH anim`: the bosses' `AnimationPlayer.advance` and bone update (the
+  CPU side of skinning; every body before #591), the bodies' `_process`
+  (`Horde._process`: posing every crowd instance) and the crowds' upload.
 
 ## Machine
 Linux, GTX 1050 Ti, Godot 4.7.2. Native: Vulkan Mobile on the GPU (the
@@ -167,3 +168,53 @@ mobs   fps (before)   rgpu (before)
 3000   19.8 (10.1)    32.3 (77.0)
 ```
 Impostors: only once the physics holds thousands and the GPU is the wall again.
+
+# Enemies in arrays (task #592)
+
+No node per enemy any more: `Horde` (`game/horde.gd`) keeps them all in
+packed arrays (position, hp, radius, speed, knock, cooldowns, statuses as
+power/time slots and a bit mask...), moves them in one loop per physics tick
+and poses their bodies straight into their look's `MonsterCrowd`, uploaded in
+one buffer per crowd (`RenderingServer.multimesh_set_buffer`). The push apart
+reads a grid of the map's 32 px cells built by a counting sort each tick (flat
+arrays, no dictionary). A `Horde.Foe` is a handle (index + cold data: kind,
+spells, timers) for the spells, main.gd and the HUD, freed once the enemy is
+gone. Coop: spawns and deaths go by reliable RPC (a newcomer gets the
+roster), positions, hp and status bits in snapshots of 64 enemies a packet,
+instead of a `MultiplayerSynchronizer` per enemy.
+
+## Stress bench, native (same machine and command; base: the code before, rerun the same session)
+```
+mobs  fps (base)    frame (base)     process  physics/tick x steps (base)   rgpu
+ 200  35.9 (30.7)   27.9 (32.6)ms   19.0ms    8.4ms x1.7 (10.0 x2.0)       13.0
+1000  3.9 (2.9)    256 (342)ms      51.5ms   28.7ms x8   (42.8 x8)         31.7
+3000  1.3 (0.9)    760 (1140)ms    102.9ms   84.3ms x8  (147.3 x8)         62.1
+```
+The enemies' tick alone (`BENCH physics`, one tick timed at the end):
+```
+mobs  enemies (base)   way    apart (base)   slide   rest
+ 200   4.7 (6.2)       0.7    0.7 (2.2)      1.2     2.1
+1000  25.0 (30.4)      3.1    4.1 (14.5)     6.3    11.5
+3000  82.7 (112.3)    10.2   15.9 (60.2)    21.0    35.6
+```
+Headless (no renderer: the simulation alone), 1000: physics a tick 39.2 ->
+26.9 ms, frame 272 -> 200 ms, process 6.9 -> 6.0 ms.
+- The push apart is no longer the big piece (60 -> 16 ms at 3000): the grid
+  is linear, the dictionary of buckets grew with the crowd packed round the
+  mage. `rest` (the AI, statuses, touch, the look's heading and hits on
+  every enemy, ~11 µs each) is the biggest now, then `slide`; the physics
+  still spirals past ~250 monsters (several ticks a frame, up to 8).
+- The bodies' `_process` is about the same (4.8 ms at 1000, 18.5 at 3000):
+  each instance is still posed in GDScript; the upload costs 0.04-0.07 ms
+  (it was 1.6-4.3 ms of `set_instance_*` calls).
+- `process` with the renderer (52-103 ms) is mostly not the horde's: headless
+  it is 6 ms at 1000.
+
+## Network (native, ENet on localhost, one client, 200 monsters)
+```
+          host poll  host sent   host fps   client frame  client poll
+base      0.45ms     160 KB/s    28-29      6.9ms         0.10ms
+horde     0.06ms     125 KB/s    35-37      6.9ms         0.07ms
+```
+About 17 bytes per enemy per host frame (id, position, hp, status bits);
+the node count of the scene falls by ~600 at 200 enemies (1930 -> 1320).
