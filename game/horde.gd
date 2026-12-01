@@ -713,6 +713,11 @@ func _pose(f: Foe, i: int, delta: float, seen: Rect2) -> void:
 			MonsterCrowd.pose(f.clip, b_t[i], b_from[i], b_blend[i], 0.0))
 
 
+## The row (MonsterCrowd) its crowd's body shows now; -1 when it has none.
+func row(f: Foe) -> float:
+	return f.clip[0] + roundf(MonsterCrowd.frame(f.clip, b_t[f.i])) if f.clip else -1.0
+
+
 ## Its crowd's body plays move `m` (Monster3D.MOVES); `time`: s it lasts (sped
 ## up to fit), 0: its own pace. It blends from where the last one was.
 func _play_clip(f: Foe, i: int, m: String, time: float) -> void:
@@ -720,7 +725,7 @@ func _play_clip(f: Foe, i: int, m: String, time: float) -> void:
 	if not f.crowd.clips.has(a):
 		return
 	if f.clip:
-		b_from[i] = f.clip[0] + roundf(MonsterCrowd.frame(f.clip, b_t[i]))
+		b_from[i] = row(f)
 		b_blend[i] = 1.0
 	f.move = m
 	f.clip = f.crowd.clips[a]
@@ -1042,7 +1047,8 @@ class Foe extends Object:
 
 
 ## A fallen enemy (main.gd _killed): its body plays its death where it fell,
-## turned as it was, then burns away into wisps; its crowd draws it. Past
+## turned as it was, blending from the pose it had (`from`, a row of its
+## crowd: no snap upright), then burns away into wisps; its crowd draws it. Past
 ## CORPSES of them at once (a horde dying), only the wisps.
 class Corpse extends Node2D:
 	const FALL := 0.9  # s of its death move
@@ -1053,6 +1059,7 @@ class Corpse extends Node2D:
 	var look := "skeleton"
 	var radius := 12.0
 	var angle := PI / 2.0
+	var from := -1.0
 	var age := 0.0
 	var crowd: MonsterCrowd
 	var _clip := []
@@ -1113,8 +1120,9 @@ class Corpse extends Node2D:
 			queue_free()
 			return
 		var at := View.at(position, _lift) + _throw * ease(minf(age / FALL, 1.0), 0.3)
+		var blend := 1.0 - age / Monster3D.BLEND if from >= 0.0 else 0.0
 		crowd.put(Transform3D(_basis, at), Color(0, 0, 0, 0),
-			MonsterCrowd.pose(_clip, age * _rate, 0.0, 0.0, clampf((age - FALL) / BURN, 0.0, 1.0)))
+			MonsterCrowd.pose(_clip, age * _rate, maxf(from, 0.0), blend, clampf((age - FALL) / BURN, 0.0, 1.0)))
 
 	## Its soul leaving: wisps of its eyes' color rising.
 	func _wisps() -> void:

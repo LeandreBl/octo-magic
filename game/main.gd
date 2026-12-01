@@ -330,7 +330,7 @@ func _on_summoned(kind: String, pos: Vector2, hp: float) -> void:
 
 func _on_killed(e: Horde.Foe) -> void:
 	var luck: float = get_tree().get_nodes_in_group("players").reduce(func(m, p): return maxf(m, p.stats.luck), 1.0)
-	_killed.rpc(e.kind, e.xp, e.look, e.position, e.radius, e.angle)
+	_killed.rpc(e.kind, e.xp, e.look, e.position, e.radius, e.angle, horde.row(e))
 	var loot: bool = e.data.get("loot", false)  # the Archfiend's imps
 	if Run.is_boss(e.kind):  # a shower of coins around it, half its gold split among them
 		var g: int = maxi(e.gold / 2, 1)
@@ -371,7 +371,7 @@ static func grimoires_now(left: int, remaining: int) -> int:
 
 ## Kills and drops are shared: every peer counts them in its own Run.
 @rpc("authority", "call_local", "reliable")
-func _killed(kind: String, xp: int, look: String, pos: Vector2, radius: float, angle: float) -> void:
+func _killed(kind: String, xp: int, look: String, pos: Vector2, radius: float, angle: float, from: float) -> void:
 	Run.killed(kind)
 	Run.collect("xp", xp)  # XP comes from the kill itself, no crystal to pick up
 	if not Run.is_boss(kind):
@@ -381,6 +381,7 @@ func _killed(kind: String, xp: int, look: String, pos: Vector2, radius: float, a
 		c.position = pos
 		c.radius = radius
 		c.angle = angle
+		c.from = from
 		add_child(c)
 		return
 	var fx := BossDeath.new()  # sounds its own blasts
