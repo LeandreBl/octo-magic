@@ -376,7 +376,7 @@ func _show_tally() -> void:
 	_tally_seen = now
 	if not more:
 		return
-	_tally_kills.text = tr("%d kills") % now.x
+	_tally_kills.text = "%d kill%s" % [now.x, "s" if now.x > 1 else ""]  # the same in French
 	_tally_gold.text = str(now.y)
 	if _tally_tween:
 		_tally_tween.kill()
