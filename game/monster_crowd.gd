@@ -49,6 +49,14 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
+## Every crowd emptied at once (the world is cleared, maybe paused: Horde.clear).
+static func empty_all() -> void:
+	for c in _all.values():
+		if is_instance_valid(c):
+			c._k = 0
+			c.multimesh.visible_instance_count = 0
+
+
 ## A body this frame: `xf` where it stands (scaled, turned, leaning), `color`
 ## its flash or tint, `custom` its pose (pose()).
 func put(xf: Transform3D, color: Color, custom: Color) -> void:
@@ -79,8 +87,11 @@ func put(xf: Transform3D, color: Color, custom: Color) -> void:
 	_k += 1
 
 
-## This frame's bodies to the GPU, in one buffer.
+## This frame's bodies to the GPU, in one buffer. Paused (the world stops,
+## nobody puts): the last ones stay drawn, frozen.
 func _process(_delta: float) -> void:
+	if _k == 0 and (Engine.get_main_loop() as SceneTree).paused:
+		return
 	if _k > 0:
 		if multimesh.instance_count * STRIDE != _buf.size():
 			multimesh.instance_count = _buf.size() / STRIDE

@@ -475,6 +475,10 @@ func _test_boss_death() -> void:
 	check(crowd._k == 1 and is_equal_approx(crowd._buf[16], pose.r) and is_equal_approx(crowd._buf[3], View.at(m.position).x), "drawn by its look's crowd, where it stands")
 	crowd._process(0.0)
 	check(crowd.multimesh.visible_instance_count == 1 and crowd._k == 0, "its crowd draws what was put this frame")
+	paused = true
+	crowd._process(0.0)
+	check(crowd.multimesh.visible_instance_count == 1, "paused, the bodies stay drawn, frozen")
+	paused = false
 	m.add_status("freeze", 1.0, 1.0)
 	horde._pose(m, m.i, 0.05, MonsterCrowd.seen(null))
 	check(m.effects.has("status_freeze") and is_equal_approx(crowd._buf[15], Monster3D.tint(Monster3D.FREEZE, false).a), "a frozen one wears its ice, tinted")

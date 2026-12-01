@@ -232,6 +232,7 @@ func clear() -> void:
 	while foes:
 		_drop(foes[-1])
 	_dead.clear()
+	MonsterCrowd.empty_all()
 
 
 ## Out of the arrays: the last one takes its place.
