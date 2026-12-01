@@ -314,3 +314,61 @@ mobs  physics/tick (base)   enemies (base)   way (base)
 `way` was already a small piece (6-10 % of a tick): the tick gains 1-6 %.
 The field is ~4 ms a walk in one tick out of 6 (a spike, not spread):
 if it shows on the web, walk it a slice of the grid a tick.
+
+# Hordes of thousands (task #597)
+
+The enemies' tick was ~23 µs an enemy natively (GDScript: way, push apart,
+slide, the AI and the look): 1000 of them already cost 26 ms a tick, past a
+frame, and the engine ran up to 8 ticks a frame to catch up (1-4 fps).
+- **Sliced ticks** (`Horde.SLICE`, `SLICE_MAX`): past 150 enemies each one
+  ticks one physics frame in k (k = n / 150, up to 4), staggered by id, with
+  k x delta; bosses every frame. On the host its body is drawn between where
+  it stood before its last tick and after it (`last`, `since`): no stutter
+  at 15 Hz. A move is slid in steps under the enemy's radius (`Arena.slide`
+  pushes out, it does not sweep: a knock at k=4 is 60 px), but a doom flies.
+- **At most `APART_MAX` (6) overlaps** an enemy gets out of in a tick: in the
+  crowd packed round the mage, the push apart halves.
+- **Off-screen crowd bodies** only run their clock (`_pose`).
+- **`Horde.FX_MAX` (60)** crowd bodies wear effects (auras, a burning one's
+  light, statuses' particles); past it their tint alone shows them. A horde
+  wave of burning skeletons had one light and its particles each: the
+  renderer's CPU 26 -> 4 ms at 1100.
+- **Spawns gated by the host's own tick** (`main.gd`): no monster comes out
+  while `Horde.tick_ms` (smoothed) is past `Horde.BUSY` (8 ms) or 3000 are out
+  (`ALIVE_MAX`): a machine holds what it can, the wave pours in as it dies.
+- **`physics/common/max_physics_steps_per_frame=3`** (was 8): an overloaded
+  machine slows the game down instead of spiralling to a few fps.
+- O(n) a frame gone: spell targeting (`SpellBody.nearest_enemy`, every tick
+  for homing) asks the grid at 160 then 640 px before the whole crowd; the
+  HUD's boss bar and the music's boss reads `Horde.bosses()`; its crowd count
+  `Horde.near`.
+
+## Stress bench (mobs=N, native; base: before, same machine)
+```
+            headless                     Vulkan (Xvfb, GTX 1050 Ti)
+mobs  fps (base)    frame (base)       fps (base)   frame   rgpu
+1000  105 (5.3)     9.5 (189) ms       17.7 (4.1)   57 ms   18.4
+2000  17.4          58 ms  x3 steps    10.3         97 ms   26.7
+3000  12.1 (1.7)    82 (592) ms        7.2 (1.4)   139 ms   37.5
+```
+The enemies' tick (all of it, one tick): 7.8 ms at 1000, 15.3 at 2000, 21.4
+at 3000 (69 before): ~7 µs an enemy alive, ~28 µs a ticking one.
+
+## A real horde wave (wave=38: 2074 skeletons, the mage casting)
+Headless the gate holds ~1170 out (BUSY), 43-145 fps. Rendered (Vulkan, Xvfb,
+other benches running on the box): ~1100 out at 12-17 fps, the GPU at
+13-25 ms (3-7 M primitives) and `process` ~40 ms: on this box the renderer is
+the wall past ~350 bodies (35 fps), as for the stress run's 200 before.
+
+## Gameplay (game/run.gd, main.gd)
+Waves grow with the wave: `Run.more(w)` = 1.5 + 0.15 w (x1.65 at wave 1, x6 at
+30, x10.5 at 60; a horde wave 1300 at 28, 2074 at 38, 4162 at 58), a boss's
+escort as before. Each monster is worth `Run.share(w)` = 1.5 / more(w) of
+one before: its XP comes at that chance, its drops (gold, mana, life,
+grimoires, scrolls) are that much rarer, its health and damage x its square
+root. A wave brings the same XP and loot on average; its whole health grows
+by the other root (x2 at wave 30), each blow weakens: area spells pay.
+
+Not done: the per-enemy cost is GDScript's (slide ~8 µs, push apart ~5, way
+~5 a ticking enemy); more would take native code (a GDExtension, built for
+the web too) or threads (the web export has none).
