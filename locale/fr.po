@@ -612,7 +612,7 @@ msgid "Score %d"
 msgstr "Score %d"
 
 msgid "%d kills"
-msgstr "%d éliminations"
+msgstr "%d kills"
 
 msgid "Scrolls found"
 msgstr "Parchemins trouvés"
