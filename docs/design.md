@@ -12,7 +12,7 @@
 
 ## Boucle de jeu
 - Vue de dessus, vagues d'ennemis croissantes, boss toutes les N vagues.
-- XP en run → level up (+100 PV et mana) ; les grimoires lâchés par les monstres donnent le choix d'un skill.
+- XP en run → level up (+100 PV et mana) ; les grimoires lâchés par les monstres donnent le choix d'un skill ; une vague en lâche un, quelle que soit sa taille (x chance, répartis au hasard sur ses kills, le dernier lâche le reste), un boss les siens (#615).
 - Mort permanente : la run est perdue, l'or est conservé.
 - Or → boutique entre les runs (bâtons, robes, anneaux) + bonus permanents.
 - Succès, scores, classement (local d'abord).

@@ -31,6 +31,13 @@ func _initialize() -> void:
 		and Forge._progress({"started": now, "lead_in": 5.0}) < 0.01
 		and is_equal_approx(Forge._progress({"started": now - 10000, "lead_in": 2.0, "progress": 1.0}), 1.0),
 		"forge glyphs: a fake 10% lead-in, then the forge's real progress over 90%")
+	var Main: GDScript = load("res://game/main.gd")
+	for size in [1, 5, 300]:
+		for budget in [0, 1, 2]:
+			var left: int = budget
+			for k in size:
+				left -= Main.grimoires_now(left, size - k)
+			check(left == 0, "a wave of %d drops its %d grimoires" % [size, budget])
 	await _test_play()
 	var horde := Horde.new()
 	root.add_child(horde)

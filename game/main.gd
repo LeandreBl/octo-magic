@@ -23,7 +23,7 @@ const LEVEL_BLAST_RADIUS := 220.0  # px around the mage leveling up
 const LEVEL_BLAST_FORCE := 900.0  # knock speed: about 270 px of slide (enemy knock decays 1500/s)
 const LEVEL_BLAST_TIME := 0.6  # s of game time for the halo's front to reach LEVEL_BLAST_RADIUS
 const BOSS_COINS := 30  # gold pieces a boss scatters
-const GRIMOIRE_CHANCE := 0.017  # a kill drops a grimoire (red or blue)
+const GRIMOIRES_PER_WAVE := 1.0  # grimoires (red or blue) the kills of a wave drop, however many they are (x luck, bosses apart)
 const BOSS_GRIMOIRES := 2  # a boss rolls that many times (so at most that many grimoires)
 const BOSS_GRIMOIRE_CHANCE := 0.4  # chance per roll: 36% none, 48% one, 16% two
 const QUAD_CHANCE := 0.03  # an Archfiend's imp drops Quad Damage
@@ -48,6 +48,7 @@ var spawned := 0  # names of spawned drops
 var to_spawn := []  # the current wave's kinds not out yet (host)
 var _spawn_in := 0.0  # s until the next one comes out
 var _spawn_every := SPAWN_EVERY  # this wave's pace
+var _grimoires := 0  # host: grimoires the wave's kills still have to drop (_next_wave)
 var map_name := "crypt"  # the run's first music track (Sfx.TRACKS), for players dropping in
 ## Scrolls being written, in parallel: {id, words (scrolls used), slot (of the
 ## improved spell, the forged one goes there), spell (the improved one), text
@@ -288,6 +289,8 @@ func _next_wave() -> void:
 	to_spawn = Run.wave_plan(Run.wave)
 	_spawn_every = minf(SPAWN_EVERY, SPAWN_SPAN / to_spawn.size())
 	_spawn_in = 0.0
+	var luck: float = get_tree().get_nodes_in_group("players").reduce(func(m, p): return maxf(m, p.stats.luck), 1.0)
+	_grimoires = 0 if Run.wave_type(Run.wave) == "boss" else floori(GRIMOIRES_PER_WAVE * luck + randf())  # a boss drops its own
 
 
 ## One monster of the wave, at a random spot off every mage's screen. A
@@ -346,10 +349,24 @@ func _on_killed(e: Horde.Foe) -> void:
 		for i in BOSS_GRIMOIRES:
 			if randf() < BOSS_GRIMOIRE_CHANCE * luck:
 				drop("grimoire_" + Upgrades.KINDS.pick_random(), 1, e.position + Vector2.from_angle(TAU * i / BOSS_GRIMOIRES) * (e.radius + 20))
-	elif randf() < GRIMOIRE_CHANCE * luck:
-		drop("grimoire_" + Upgrades.KINDS.pick_random(), 1, e.position + Vector2(randf_range(-12, 12), -16))
+	else:  # the wave's foes still to kill, this one included (the dead stay in foes until the frame's end)
+		var n := grimoires_now(_grimoires, to_spawn.size() + horde.foes.size() - horde._dead.size())
+		_grimoires -= n
+		for i in n:
+			drop("grimoire_" + Upgrades.KINDS.pick_random(), 1, e.position + Vector2(randf_range(-12, 12), -16 + 14 * i))
 	if randf() < (0.05 / 3 if Run.is_boss(e.kind) else 0.0025 / 3) * luck:  # rare: ~1 boss in 60
 		drop("scroll", 1, e.position + Vector2(0, 14))
+
+
+## Grimoires a kill drops, `left` to drop among the `remaining` foes (this one
+## included): each kill draws its share, the last one drops what is left, so a
+## wave drops them all, spread over it, whatever its size.
+static func grimoires_now(left: int, remaining: int) -> int:
+	if left <= 0:
+		return 0
+	if remaining <= 1:
+		return left
+	return int(randf() * remaining < left)
 
 
 ## Kills and drops are shared: every peer counts them in its own Run.
