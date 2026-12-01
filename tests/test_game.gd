@@ -465,10 +465,10 @@ func _test_inspiration(run: Object) -> void:
 	for i in 1000:
 		seen += Upgrades.offers({}, rng, "hero", 99).filter(func(o): return o.id == "inspiration").size()
 	check(seen > 100 and seen < 200, "inspiration rare: %d draws in 1000" % seen)
-	seen = 0  # Meditatio as rare (task #620)
+	seen = 0  # Meditatio rarer still (task #620)
 	for i in 1000:
 		seen += Upgrades.offers({}, rng, "spell", 99).filter(func(o): return o.id == "channeling").size()
-	check(seen > 100 and seen < 200, "meditation rare: %d draws in 1000" % seen)
+	check(seen > 20 and seen < 90, "meditation rare: %d draws in 1000" % seen)
 
 
 ## Perks: passive augments with Stats bonuses, run rules, extra slots.
