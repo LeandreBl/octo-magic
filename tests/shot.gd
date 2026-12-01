@@ -19,6 +19,7 @@ extends SceneTree
 ## kill=1                       the enemies die just before the shot
 ## at=x,y                      the mage stands there (world px; default the start)
 ## god=1                        the mage takes no damage (monsters attacking it)
+## walk=1                       the enemies walk onto the mage (held still by default)
 ## estatus=freeze               the enemies take that status (freeze, stun, burn, poison, slow)
 ## slow=0.25                    game time that much slower (the software renderer drops frames)
 ## staff=staff_ember            the staff in hand (Profile.ITEMS id)
@@ -83,7 +84,8 @@ func _initialize() -> void:
 		main.drop(kind, 5, p.position + Vector2.from_angle(d * 0.9) * float(o.get("far", "60")))
 		d += 1
 	for e in main.horde.foes:
-		e.speed = 0.0  # hold still in shot
+		if o.get("walk") != "1":
+			e.speed = 0.0  # hold still in shot
 	Settings.pad = true  # aim stays where it is set, not at the mouse
 	if o.get("fire") == "1":
 		p.held = {"primary": true}

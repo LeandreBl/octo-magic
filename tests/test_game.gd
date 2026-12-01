@@ -39,11 +39,7 @@ func _initialize() -> void:
 	var b := horde.spawn("skeleton", small, Vector2(510, 500))  # radius 12 each: 14 too close
 	horde._bucket()
 	check(horde._apart(a.i) == Vector2(-7, 0) and horde._apart(b.i) == Vector2(7, 0), "overlapping enemies push apart")
-	horde._apart(a.i)
-	check(horde._spread.x < 0.0 and horde._spread.length() <= Horde.SEPARATE, "an enemy steers out of a neighbour's room (boids)")
-	b.position = Vector2(530, 500)  # 30 apart: not touching, within SPREAD
-	horde._bucket()
-	check(horde._apart(a.i) == Vector2.ZERO and horde._spread.x < 0.0, "near but not touching: steered, not pushed")
+	b.position = Vector2(530, 500)
 	check(Horde.near(Vector2(560, 500), 20.0) == [b] and Horde.near(Vector2(400, 500), 50.0).is_empty()
 		and Horde.near(Vector2(515, 500), 5.0).size() == 2, "near: the enemies whose circle comes within reach")
 	b.position = Vector2(900, 900)

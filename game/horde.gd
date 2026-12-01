@@ -44,12 +44,7 @@ const WAY_NEAR := 120.0  # px: closer to its mage, every other frame
 const DOT_EVERY := 0.5  # s between two numbers of its burns and poisons
 const CRIT_WINDOW := 0.25  # s a critical hit marks its hp drop (crit_at)
 const BIG_HIT := 0.3  # of its max hp in one hit: a big one (hit-stop, camera)
-const NEAR := 32.0  # px: the cells enemies are bucketed in (push apart, spread, near)
-## Boids' separation (Reynolds 1987): an enemy steers out of the room of the
-## ones within SPREAD x their touching distance, up to SEPARATE of its walk
-## speed, so the horde fans out round its mage instead of piling up.
-const SPREAD := 1.5
-const SEPARATE := 0.5
+const NEAR := 32.0  # px: the cells enemies are bucketed in (push apart, near)
 ## Statuses (Spell.STATUSES), a slot each per enemy in power and left; bit s of Foe.bits.
 const STATUSES := ["burn", "poison", "slow", "freeze", "stun"]
 const NS := 5
@@ -118,7 +113,6 @@ var _cols_n := 0  # cells across the map
 var _rows_n := 0
 var _near_r := 0.0  # the biggest radius among them
 var _stale := true  # moved, added or dropped since: rebuilt at the next near()
-var _spread := Vector2.ZERO  # _apart's separation steer, in walk speeds
 var _send_t := 0.0  # s since the last snapshot
 var _snaps := 0  # snapshots sent
 var sent_bytes := 0  # snapshot bytes sent (the bench's)
@@ -386,9 +380,7 @@ func _think(f: Foe, i: int, delta: float, players: Array, mage: Node2D) -> void:
 	var walk := speed[i]
 	if f.boss and not seen:  # Foe.walk_speed
 		walk = maxf(walk, target.stats.speed * BOSS_CATCH_UP)
-	var apart := _apart(i)  # sets _spread
-	var w := _steer(f, i, to, seen)
-	var motion := (w + _spread if w else w) * walk * slow  # standing still (ai "still"): not spread
+	var motion := _steer(f, i, to, seen) * walk * slow
 	windup[i] -= delta
 	if windup[i] > 0.0:
 		motion = Vector2.ZERO
@@ -398,6 +390,7 @@ func _think(f: Foe, i: int, delta: float, players: Array, mage: Node2D) -> void:
 		if f.lunge <= 0.0:
 			f._doom(target, f.lunge_dmg)
 	# fully out of the mages (they are not pushed back), half out of each other enemy
+	var apart := _apart(i)
 	for p in players:
 		apart += 2.0 * _out_of(pos[i], radius[i], p.position, p.radius, i) if p.hp > 0.0 else Vector2.ZERO
 	pos[i] = Arena.slide(pos[i], (motion + knock[i]) * delta + apart, radius[i])
@@ -447,14 +440,12 @@ func _bucket() -> void:
 
 
 ## How far enemy i moves to get out of the living ones it overlaps: half of
-## each overlap, the other one moving the other half on its own turn. Sets
-## _spread: its separation steer from the ones within SPREAD (boids).
+## each overlap, the other one moving the other half on its own turn.
 func _apart(i: int) -> Vector2:
 	var out := Vector2.ZERO
-	var spread := Vector2.ZERO
 	var me := pos[i]
 	var r := radius[i]
-	var reach := (r + _near_r) * SPREAD
+	var reach := r + _near_r
 	var x0 := clampi(int((me.x - reach) / NEAR), 0, _cols_n - 1)  # as far as the biggest of them touches it
 	var x1 := clampi(int((me.x + reach) / NEAR), 0, _cols_n - 1)
 	var y0 := clampi(int((me.y - reach) / NEAR), 0, _rows_n - 1)
@@ -466,14 +457,8 @@ func _apart(i: int) -> Vector2:
 				if j != i and hp[j] > 0.0:
 					var d := me - pos[j]
 					var min_d := r + radius[j]
-					var room := min_d * SPREAD
-					if d.length_squared() < room * room:
-						var away := d.normalized() if d else Vector2.from_angle(foes[i].id)
-						var l := d.length()
-						spread += away * (1.0 - l / room)
-						if l < min_d:
-							out += away * (min_d - l) * 0.5
-	_spread = spread.limit_length(1.0) * SEPARATE
+					if d.length_squared() < min_d * min_d:
+						out += (d.normalized() if d else Vector2.from_angle(foes[i].id)) * (min_d - d.length()) * 0.5
 	return out
 
 
