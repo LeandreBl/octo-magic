@@ -364,9 +364,9 @@ the wall past ~350 bodies (35 fps), as for the stress run's 200 before.
 Waves grow with the wave: `Run.more(w)` = 1.5 + 0.15 w (x1.65 at wave 1, x6 at
 30, x10.5 at 60; a horde wave 1300 at 28, 2074 at 38, 4162 at 58), a boss's
 escort as before. Each monster is worth `Run.share(w)` = 1.5 / more(w) of
-one before: its XP comes at that chance, its drops (gold, mana, life,
-grimoires, scrolls) are that much rarer, its health and damage x its square
-root. A wave brings the same XP and loot on average; its whole health grows
+one before: its XP comes at that chance, its drops (gold, mana, life) are
+that much rarer (grimoires and scrolls are dealt by the wave, whatever its
+size), its health and damage x its square root. A wave brings the same XP and loot on average; its whole health grows
 by the other root (x2 at wave 30), each blow weakens: area spells pay.
 
 Not done: the per-enemy cost is GDScript's (slide ~8 µs, push apart ~5, way
