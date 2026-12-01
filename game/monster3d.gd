@@ -22,9 +22,8 @@ const RECOIL := 0.28  # m a hit throws the body back (look only: Horde.knock mov
 const LEAN := 1.1  # rad it leans back, per m of recoil
 const SQUASH := 0.2  # of its size a hit squashes it (wider, lower)
 ## Meters of footprint radius of each model at scale 1: a monster is scaled so
-## that its body covers its hit circle (radius, in px). The skeletons' are
-## their footprint / 0.8: drawn 20 % smaller than their hit circle.
-const FOOT := {"Skeleton_Minion": 0.625, "Skeleton_Warrior": 0.69, "Skeleton_Rogue": 0.625, "Skeleton_Mage": 0.75,
+## that its body covers its hit circle (radius, in px).
+const FOOT := {"Skeleton_Minion": 0.5, "Skeleton_Warrior": 0.55, "Skeleton_Rogue": 0.5, "Skeleton_Mage": 0.6,
 	"imp": 0.26, "zombie": 0.21, "rotting_zombie": 0.23, "wraith": 0.22, "grave_maw": 0.3, "archfiend": 0.28,
 	"bone_herald": 0.3, "pyre_lord": 0.3, "lich": 0.3}
 ## The moves of each rig: walk, run (fast ones), idle, attack (touch), shoot
