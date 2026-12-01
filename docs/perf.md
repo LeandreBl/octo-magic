@@ -111,3 +111,44 @@ bandwidth follows the host's frame rate (~29 B per monster per frame at 200).
    the rest is the engine's own per-node work (the 3D nodes' transforms...).
 5. Network: the host's `multiplayer.poll` stays small (2.5 ms at 1000), a
    client applying the crowd far less than the host simulating it.
+
+# The bodies on the GPU (task #591)
+
+Every monster but the bosses is now an instance of its look's `MonsterCrowd`
+(`game/monster_crowd.gd`): one `MultiMesh` per look, skinned in the vertex
+shader (`game/crowd.gdshaderinc`) from a texture of bone matrices, a row per
+frame at 30 fps (GPU Gems 3 ch. 2, "Animated Crowd Rendering": bone matrices,
+not vertex positions, so a look's texture is ~70 x 400 texels; its moves are
+baked once, at its first body). Per instance: the transform (lean, squash,
+rise), `COLOR` (hit flash, status tint), `INSTANCE_CUSTOM` (move, frame, the
+row it blends from and the blend, or the dissolve). Bosses keep their
+skeleton. The renders match the skinned ones (every look, walking, attacking,
+dying, frozen, dissolving: < 1 % of pixels off, the particles).
+
+## Stress bench, native (same machine and command as above)
+```
+mobs  fps    frame   process  physics/tick x steps  rcpu        rgpu
+ 200  29.4   34.1ms   19.8ms   10.1ms x2.0     0.54 (1.6)   12.9 (11.5)
+ 500  5.0   200ms     54.5ms   23.0ms x8       0.57 (3.5)   41.6 (19.2)
+1000  2.8   360ms     58.3ms   42.2ms x8       0.59 (6.4)   37.7 (28.6)
+3000  0.8  1236ms    102ms    160ms   x8       0.66 (16.3)  61.5 (35.2)
+```
+(in brackets: before). The physics still sets the frame; the renderer's CPU
+falls to ~0.6 ms at any count, the bodies' `_process` by ~40 % (5.1 ms at
+1000, 14.1 at 3000), the crowds' instances cost 1.7 ms at 1000.
+
+## The bodies alone (`tests/bench_bodies.gd`, no physics: what drawing costs)
+```
+mobs   fps (before)  bodies' cpu    rcpu          rgpu          draws
+ 200   96.1 (92.3)   0.24 (0.96)   0.24 (1.23)    6.3 (4.5)      78 (466)
+1000   28.7 (25.3)   1.09 (4.44)   0.61 (7.31)   26.9 (18.0)    346 (2334)
+3000   10.1 (8.4)    3.16 (13.1)   1.67 (28.3)   77.0 (49.1)   1012 (7000)
+1000 shadows=0: 55.6 (39.8) fps, rgpu 10.6 (7.6)
+```
+The CPU's share is gone (draws: the auras' particles and lights now, a few
+per look for the bodies); the GPU pays instead: it skins every vertex of every
+body in each pass (the view and the moon's two shadow cascades) every frame,
+where the skinned bodies were skinned once, one frame in three. On the web
+(WebGL 2) the renderer's CPU was the heavier side (68 ms at 3000): not
+measured here, `tools/bench_web.mjs` stalled before the run on this box (the
+build of before too).

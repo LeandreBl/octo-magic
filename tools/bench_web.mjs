@@ -5,15 +5,16 @@
 // "BENCH start" (a freeze on some browsers: View.warm should have drawn it),
 // SHADERALL=1 from the page's load, ALL=1 every console line.
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const [url, secs = 120] = process.argv.slice(2);
 const chrome = process.env.CHROME || process.env.HOME + "/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome";
+const profile = mkdtempSync(join(tmpdir(), "bench-"));  // ~120 MB: removed at the end
 const ch = spawn(chrome, ["--no-sandbox", "--headless=new", "--use-angle=vulkan", "--enable-features=Vulkan",
-  "--ignore-gpu-blocklist", "--window-size=1280,720", "--user-data-dir=" + mkdtempSync(join(tmpdir(), "bench-")),
+  "--ignore-gpu-blocklist", "--window-size=1280,720", "--user-data-dir=" + profile,
   "--remote-debugging-port=9339", "--autoplay-policy=no-user-gesture-required", "about:blank"], { stdio: "ignore" });
-const kill = () => { ch.kill("SIGKILL"); process.exit(0); };
+const kill = () => { ch.kill("SIGKILL"); setTimeout(() => { rmSync(profile, { recursive: true, force: true }); process.exit(0); }, 500); };
 setTimeout(kill, secs * 1000);
 let list;
 for (let i = 0; i < 50; i++) {

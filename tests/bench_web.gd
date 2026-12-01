@@ -218,10 +218,14 @@ func report() -> void:
 	for e in enemies:
 		e._process(1.0 / 60.0)
 	var bodies := (Time.get_ticks_usec() - t) / 1000.0
+	t = Time.get_ticks_usec()
+	for c in MonsterCrowd._all.values():  # the crowds' instances set (the GPU skins them)
+		c._process(1.0 / 60.0)
+	var crowd := (Time.get_ticks_usec() - t) / 1000.0
 	var every: int = mini(1 + Monster3D.alive / Quality.s.crowd, 3)  # Monster3D.advance: a crowd's at a half, a third of the frames
 	print("BENCH physics enemies=%.2fms: way=%.2fms apart=%.2fms slide=%.2fms rest=%.2fms (a physics frame)" % [whole, way, apart, slide, whole - way - apart - slide])
-	print("BENCH anim all=%.2fms bones=%.2fms on_screen=%d every=%d frames -> %.2fms/frame, of the bodies' _process %.2fms" % [anim, bones, shown, every,
-		(anim + bones) * shown / maxf(enemies.size(), 1.0) / every, bodies])
+	print("BENCH anim all=%.2fms bones=%.2fms on_screen=%d every=%d frames -> %.2fms/frame, of the bodies' _process %.2fms, crowds' instances %.2fms" % [anim, bones, shown, every,
+		(anim + bones) * shown / maxf(enemies.size(), 1.0) / every, bodies, crowd])
 
 
 ## net=enet's peer: joins the host on localhost, as a coop player, and prints

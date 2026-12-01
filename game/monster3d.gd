@@ -4,9 +4,12 @@ extends Node3D
 ## animated, with its weapons, colors and effects by look (Run.ENEMIES "look":
 ## its kind, or kind_variant). Shown by enemy.gd (follows it), its Corpse and
 ## BossDeath. Each look is built once (template): its parts and weapons merged
-## into one skinned mesh, its materials shared; a monster duplicates it.
-## Its AnimationPlayer is advanced by hand, only while on screen (220 of them).
+## into one skinned mesh, its materials shared. A boss duplicates it: its
+## AnimationPlayer is advanced by hand, only while on screen. The others are
+## an instance of their look's MonsterCrowd (one MultiMesh, skinned on the
+## GPU): this node only keeps their move's time, flash and lean.
 
+const RunState := preload("res://game/run.gd")
 const SHADER := preload("res://game/monster.gdshader")
 const DIR := "res://assets/models/kaykit/"
 const ARGILE := "res://assets/models/argile/monsters/"  # the owner's Argile Forge: rigged and animated GLBs
@@ -109,6 +112,17 @@ var _scale := 1.0  # scale_for its look and radius
 var _tint := Color(0, 0, 0, 0)  # the flash shader parameter set
 var _statused := false  # had statuses last frame
 var _wings := []  # [bone, its rest rotation, its flap axis] of its wings (tools/rig_monster.py extra bones): they flap
+var _basis := Basis()  # of its body: scale, lean and squash
+# a crowd's body (MonsterCrowd): its instance and what it plays
+var _crowd: MonsterCrowd
+var _slot := -1
+var _clip := []  # MonsterCrowd.clips entry playing
+var _t := 0.0  # s into it
+var _speed := 1.0  # its play speed
+var _pace := 1.0  # x the speed (a walk's stride: AnimationPlayer.speed_scale)
+var _from := 0.0  # the row it blends from
+var _blend := 0.0  # 1 .. 0
+var _dissolve := 0.0
 
 
 ## A body for `look`, sized to hit radius `r` (px).
@@ -121,11 +135,18 @@ static func make(look_name: String, r: float) -> Monster3D:
 
 func _ready() -> void:
 	spec = LOOKS[look]
+	_scale = scale_for(look, radius)
+	_basis = Basis.from_scale(Vector3.ONE * _scale)
+	if not spec.get("eye", false) and not RunState.is_boss(look):
+		_crowd = MonsterCrowd.of(look)
+		_crowd.join(self)
+		play("idle")
+		_effects()
+		return
 	body = _template(look).duplicate()
 	add_child(body)
 	anim = body.get_node_or_null("AnimationPlayer")
 	mesh = body.find_child("Body", true, false)  # its skinned mesh, or the Blight Eye's ball
-	_scale = scale_for(look, radius)
 	body.scale = Vector3.ONE * _scale
 	alive += 1
 	var skel := body.get_node_or_null("Rig/Skeleton3D") as Skeleton3D
@@ -137,14 +158,27 @@ func _ready() -> void:
 	if anim:
 		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		play("idle")
+	_effects()
+
+
+func _effects() -> void:
 	for fx in spec.get("fx", []):
 		effects[fx] = MonsterFx.aura(fx, self)
 	if spec.has("light") or "fire" in spec.get("fx", []):  # whatever burns lights around it
 		MonsterFx.torch(self, spec.get("light", FIRE_LIGHT))
 
 
+func _enter_tree() -> void:
+	if _crowd and _slot < 0:  # back in the tree
+		_crowd.join(self)
+
+
 func _exit_tree() -> void:
-	alive -= 1
+	if body:
+		alive -= 1
+	if is_instance_valid(_crowd) and _slot >= 0:
+		_crowd.leave(self)
+	_slot = -1
 
 
 ## Model scale for `look` covering a hit circle of `r` px.
@@ -174,6 +208,8 @@ static func rig_of(s: Dictionary) -> String:
 
 ## Its height in m once scaled (for effects over its head).
 func height() -> float:
+	if _crowd:
+		return _crowd.top * _scale
 	if not body:
 		return 1.0
 	return (1.0 if spec.get("eye", false) or not mesh else mesh.get_aabb().end.y) * _scale
@@ -182,6 +218,17 @@ func height() -> float:
 ## Plays move `m` (MOVES); `time`: s it lasts (sped up to fit), 0: its own pace.
 func play(m: String, time := 0.0, speed := 1.0) -> void:
 	var a := move_anim(look, m)
+	if _crowd:
+		if not _crowd.clips.has(a):
+			return
+		if _clip:
+			_from = _clip[0] + roundf(_frame())
+			_blend = 1.0
+		move = m
+		_clip = _crowd.clips[a]
+		_t = 0.0
+		_speed = clampf(_clip[2] / time, 0.6, 3.0) if time > 0.0 else speed
+		return
 	if not anim or a == "" or not anim.has_animation(a):
 		return
 	move = m
@@ -213,10 +260,12 @@ func follow(e: Node2D, delta: float) -> void:
 		pace = e.speed * View.PX / ((STRIDE_RUN if run else STRIDE) * _scale)
 		if move != ("run" if run else "walk"):
 			play("run" if run else "walk")
-	elif move != "idle" or (anim and not anim.is_playing()):
+	elif move != "idle" or _ended():
 		play("idle")
-	if anim and move in ["idle", "walk", "run"]:
-		anim.speed_scale = clampf(pace, 0.5, 2.5)
+	if move in ["idle", "walk", "run"]:
+		_pace = clampf(pace, 0.5, 2.5)
+		if anim:
+			anim.speed_scale = _pace
 	hurt_flash(e.hp, delta)
 	_kick *= exp(-10.0 * delta)
 	position += _kick
@@ -250,13 +299,15 @@ func hurt_flash(hp: float, delta: float) -> void:
 		hit = FLASH
 		_squash = maxf(_squash, 0.3)
 	_last_hp = hp
-	if (hit > -delta or _kick.length_squared() > 1e-6) and body:  # until it settles back
+	if hit > -delta or _kick.length_squared() > 1e-6:  # until it settles back
 		hit -= delta
 		var q := _squash * maxf(hit, 0.0) / FLASH
 		var local := _kick.rotated(Vector3.UP, -rotation.y)  # the throw, in its turn
 		var axis := Vector3.UP.cross(local)
 		var lean := Basis(axis.normalized(), local.length() * LEAN) if axis.length_squared() > 1e-8 else Basis()
-		body.basis = lean * Basis.from_scale(Vector3(1.0 + q * SQUASH, 1.0 - q * SQUASH, 1.0 + q * SQUASH) * _scale)
+		_basis = lean * Basis.from_scale(Vector3(1.0 + q * SQUASH, 1.0 - q * SQUASH, 1.0 + q * SQUASH) * _scale)
+		if body:
+			body.basis = _basis
 
 
 ## Its status looks: an ice shell, stars, flames, poison bubbles, a tint.
@@ -269,8 +320,9 @@ func statuses(st: Dictionary) -> void:
 	elif st.has("slow"): tint = Color(0.6, 0.85, 1.0, 0.3)
 	if hit > 0.0:
 		tint = Color(1, 1, 1, 0.85)
-	if mesh and tint != _tint:
-		mesh.set_instance_shader_parameter("flash", tint)
+	if tint != _tint:
+		if mesh:
+			mesh.set_instance_shader_parameter("flash", tint)
 		_tint = tint
 	if st.is_empty() and not _statused:
 		return
@@ -288,6 +340,10 @@ func statuses(st: Dictionary) -> void:
 ## Advances its animation by `dt` (scaled by its pace), on screen only: off it,
 ## the time waits (a little of it) for when it shows up again.
 func advance(dt: float) -> void:
+	if _crowd:  # the GPU poses it (MonsterCrowd): only its time moves
+		_t += dt * _speed * _pace
+		_blend = maxf(_blend - dt / BLEND, 0.0)
+		return
 	if not anim:
 		return
 	_pending = minf(_pending + dt, 0.25)
@@ -307,8 +363,31 @@ func advance(dt: float) -> void:
 
 ## Burned away from the feet up (0..1), for its death.
 func set_dissolve(k: float) -> void:
+	_dissolve = k
 	if mesh:
 		mesh.set_instance_shader_parameter("dissolve", k)
+
+
+## A move played to its end (not a loop).
+func _ended() -> bool:
+	if anim:
+		return not anim.is_playing()
+	return _clip and not _clip[3] and _t >= _clip[2]
+
+
+## The frame its move is at (0 .. its frames, a fraction between two).
+func _frame() -> float:
+	if _clip[3]:
+		return fposmod(_t, _clip[2]) / _clip[2] * _clip[1]
+	return minf(_t / _clip[2], 1.0) * _clip[1]
+
+
+## Its crowd instance's custom data (game/crowd.gdshaderinc): its move's first
+## row, the frame in it, the row it blends from, the blend (or minus its dissolve).
+func pose() -> Color:
+	if not _clip:
+		return Color(0, 0, 0, -_dissolve)
+	return Color(_clip[0], _frame(), _from, _blend if _blend > 0.0 else -_dissolve)
 
 
 # --- templates ----------------------------------------------------------------
@@ -321,6 +400,7 @@ static func free_templates() -> void:
 	for t in _templates.values():
 		t.free()
 	_templates.clear()
+	MonsterCrowd.free_all()
 
 
 static func _template(look_name: String) -> Node3D:

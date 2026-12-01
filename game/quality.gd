@@ -23,9 +23,10 @@ const GRACE := 4.0  # s after a run starts (its warm-up, the loading screen) not
 ## lights; bursts: the one-shot bursts alive at once (SpellVfx's impacts and
 ## hits, MonsterFx's of the dying: each emitter is a pass and a draw); scale: of the 3D resolution; ratio: the most screen pixels per
 ## CSS pixel on the web (a phone's 2.6 costs 7 times the pixels of 1);
-## icons: the HUD's spell icons play live; crowd: the monsters' bodies (the
-## living and the falling) from which they animate every other frame (every
-## third from twice as many: Monster3D.advance), the CPU's heaviest load.
+## icons: the HUD's spell icons play live; crowd: the skinned bodies (the
+## bosses', living and falling; the others are MonsterCrowd's, posed on the GPU)
+## from which they animate every other frame (every third from twice as many:
+## Monster3D.advance).
 const SETS := {
 	"low": {"shadows": 0, "grass": 0.0, "particles": 0.35, "lights": 0.4, "scale": 0.7, "ratio": 1.0, "msaa": false,
 		"glow": false, "icons": false, "crowd": 16, "bursts": 8},
