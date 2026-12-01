@@ -22,8 +22,8 @@ const SIZE := 1.2  # the tentacles this much longer than their art (game/tentacl
 const STICK_RANGE := 80.0
 const MISSILE_FAN := 12.0  # degrees between Plura Tela missiles, on a spell with no spread
 const STILL_TIME := 3.0  # s without moving before the mage channels
-const SHIELD_HP := 40.0  # times the "shield" stat (Aegis)
-const SHIELD_WAIT := 8.0  # s, times the "shield_wait" stat (Renovatio)
+const SHIELD_HP := 40.0  # times the "shield" stat (Aigis)
+const SHIELD_WAIT := 8.0  # s, times the "shield_wait" stat (Ananeosis)
 const PASSIVES := ["shield", "potions", "blaze_of_glory", "weird_eye"]
 const POTIONS := 3
 const POTION_AT := 0.3
@@ -208,7 +208,7 @@ func hurt(amount: float, fire := false, poison := false, pierce := false) -> voi
 ## Blaze of glory: cast by the host (its bodies hurt), drawn by the peers.
 @rpc("authority", "call_local", "reliable")
 func _blaze() -> void:
-	var s := Spell.scale_damage(Spell.sanitize(BLAZE), stats.get("blaze", 1.0))  # Gloria
+	var s := Spell.scale_damage(Spell.sanitize(BLAZE), stats.get("blaze", 1.0))  # Kleos
 	SpellBody.cast(s.emit, global_position, aim, self, s, get_parent())
 
 
@@ -455,12 +455,12 @@ func _swing() -> float:
 	return maxf(_cast_t, 0.0) / CAST_TIME if _channel_t <= 0.0 else 0.0
 
 
-## The shield's HP when up, under the Aegis skill.
+## The shield's HP when up, under the Aigis skill.
 func shield_max() -> float:
 	return SHIELD_HP * stats.get("shield", 1.0)
 
 
-## Seconds a broken shield takes to come back, under the Renovatio skill.
+## Seconds a broken shield takes to come back, under the Ananeosis skill.
 func shield_time() -> float:
 	return SHIELD_WAIT * stats.get("shield_wait", 1.0)
 

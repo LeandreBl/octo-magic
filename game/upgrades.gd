@@ -4,7 +4,8 @@ class_name Upgrades
 ## Every skill is a Stats bonus on the mage (Run.levels, see game/stats.gd):
 ## "step" of "stat" per level ("pct": a percentage, step 10 = +10 %). "desc"
 ## formats the per-level value. "kind": the grimoire that offers it, "hero"
-## (red) or "spell" (blue). One entry per skill (tasks #309 to #320).
+## (red, named in Ancient Greek) or "spell" (blue, named in Latin). One entry
+## per skill (tasks #309 to #320, names #622).
 ## "spell": a sub-skill, an augment of that base spell (game/spells.json id),
 ## offered only when the run's primary spell is it (Run.base). Its stat is
 ## read by the engine only, never part of the spell format: the forge cannot
@@ -12,23 +13,23 @@ class_name Upgrades
 ## "augment": a skill of that Profile.AUGMENTS id, offered only when it is
 ## slotted (Run.augments): the shield, the ring of fire... (task #585).
 ## "icon": its icon when it has none of its own ("up_" + id).
-## "chance": a rare skill, in a grimoire's draw only this often (Inspiratio:
+## "chance": a rare skill, in a grimoire's draw only this often (Epipnoia:
 ## ~5 % of the red grimoires instead of ~30 %, task #614; Meditatio 5 % a draw,
 ## task #620).
 
 const LIST := {
-	"toughness": {"name": "Robur", "desc": "+%d max HP", "step": 25, "max": 4, "kind": "hero", "stat": "hp"},
+	"toughness": {"name": "Ischys", "desc": "+%d max HP", "step": 25, "max": 4, "kind": "hero", "stat": "hp"},
 	"thrift": {"name": "Parsimonia", "desc": "-%d%% mana cost", "step": -15, "max": 11, "kind": "spell", "stat": "mana_cost%", "pct": true},
-	"inspiration": {"name": "Inspiratio", "desc": "+%d choice per grimoire", "step": 1, "max": 1, "kind": "hero", "stat": "choices", "chance": 0.15},
-	"haste": {"name": "Celeritas", "desc": "+%d%% cast rate", "step": 10, "max": 9, "kind": "hero", "stat": "cast_rate%", "pct": true},
-	"fireproof": {"name": "Tutela Ignis", "desc": "+%d%% fire resistance", "step": -10, "max": 9, "kind": "hero", "stat": "fire%", "pct": true},
-	"flow": {"name": "Fluxus", "desc": "+%d%% mana regeneration", "step": 35, "max": 9, "kind": "hero", "stat": "mana_regen%", "pct": true},
-	"precision": {"name": "Praecisio", "desc": "+%d%% critical chance", "step": 20, "max": 5, "kind": "hero", "stat": "crit", "pct": true},
-	"reservoir": {"name": "Receptaculum", "desc": "+%d max mana", "step": 50, "max": 4, "kind": "hero", "stat": "mana"},
+	"inspiration": {"name": "Epipnoia", "desc": "+%d choice per grimoire", "step": 1, "max": 1, "kind": "hero", "stat": "choices", "chance": 0.15},
+	"haste": {"name": "Tachos", "desc": "+%d%% cast rate", "step": 10, "max": 9, "kind": "hero", "stat": "cast_rate%", "pct": true},
+	"fireproof": {"name": "Pyrophylaxis", "desc": "+%d%% fire resistance", "step": -10, "max": 9, "kind": "hero", "stat": "fire%", "pct": true},
+	"flow": {"name": "Rhoe", "desc": "+%d%% mana regeneration", "step": 35, "max": 9, "kind": "hero", "stat": "mana_regen%", "pct": true},
+	"precision": {"name": "Akribeia", "desc": "+%d%% critical chance", "step": 20, "max": 5, "kind": "hero", "stat": "crit", "pct": true},
+	"reservoir": {"name": "Angeion", "desc": "+%d max mana", "step": 50, "max": 4, "kind": "hero", "stat": "mana"},
 	"channeling": {"name": "Meditatio", "desc": "+%d%% mana regen standing still", "step": 300, "max": 1, "kind": "spell", "stat": "still_regen%", "pct": true, "chance": 0.05},
-	"antidote": {"name": "Antidotum", "desc": "+%d%% poison resistance", "step": -10, "max": 9, "kind": "hero", "stat": "poison%", "pct": true},
-	"fleetness": {"name": "Pernicitas", "desc": "+%d%% move speed", "step": 10, "max": 8, "kind": "hero", "stat": "speed%", "pct": true},
-	"magnetism": {"name": "Magnes", "desc": "+%d%% pickup radius", "step": 30, "max": 5, "kind": "hero", "stat": "pickup%", "pct": true},
+	"antidote": {"name": "Antidoton", "desc": "+%d%% poison resistance", "step": -10, "max": 9, "kind": "hero", "stat": "poison%", "pct": true},
+	"fleetness": {"name": "Okytes", "desc": "+%d%% move speed", "step": 10, "max": 8, "kind": "hero", "stat": "speed%", "pct": true},
+	"magnetism": {"name": "Helxis", "desc": "+%d%% pickup radius", "step": 30, "max": 5, "kind": "hero", "stat": "pickup%", "pct": true},
 	"damage": {"name": "Potentia", "desc": "+%d%% damage", "step": 25, "max": 9, "kind": "spell", "stat": "potency%", "pct": true},
 	"harden": {"name": "Rigor", "desc": "Flatus Gelidus freezes its targets %d%% of the time", "step": 3, "max": 5, "kind": "spell", "stat": "harden", "pct": true, "spell": "frost_jet"},
 	"potent_missiles": {"name": "Vis Teli", "desc": "+%d%% Telum Magicum damage", "step": 20, "max": 5, "kind": "spell", "stat": "potency%", "pct": true, "spell": "magic_missile"},
@@ -42,19 +43,19 @@ const LIST := {
 	"embers": {"name": "Favillae", "desc": "Pila Ignea leaves burning embers: +%d%% of its damage a second", "step": 10, "max": 5, "kind": "spell", "stat": "embers", "pct": true, "spell": "fireball"},
 	"immolation": {"name": "Immolatio", "desc": "Pila Ignea sets its targets on fire (+%d%% of its damage a second)", "step": 20, "max": 5, "kind": "spell", "stat": "immolate", "pct": true, "spell": "fireball"},
 	"explode": {"name": "Displosio", "desc": "Pila Ignea explodes on hit: 30% of its damage to the enemies around", "step": 50, "max": 5, "kind": "spell", "stat": "explode", "spell": "fireball"},
-	"aegis": {"name": "Aegis", "desc": "+%d%% shield HP", "step": 25, "max": 5, "kind": "hero", "stat": "shield%", "pct": true, "augment": "shield", "icon": "shield"},
-	"renewal": {"name": "Renovatio", "desc": "The shield comes back %d%% sooner", "step": -12, "max": 5, "kind": "hero", "stat": "shield_wait%", "pct": true, "augment": "shield", "icon": "up_cooldown"},
+	"aegis": {"name": "Aigis", "desc": "+%d%% shield HP", "step": 25, "max": 5, "kind": "hero", "stat": "shield%", "pct": true, "augment": "shield", "icon": "shield"},
+	"renewal": {"name": "Ananeosis", "desc": "The shield comes back %d%% sooner", "step": -12, "max": 5, "kind": "hero", "stat": "shield_wait%", "pct": true, "augment": "shield", "icon": "up_cooldown"},
 	"ring_might": {"name": "Vis Anuli", "desc": "+%d%% Ring of fire damage", "step": 25, "max": 5, "kind": "spell", "stat": "might%", "pct": true, "augment": "ring_of_fire", "icon": "up_damage"},
 	"ring_volley": {"name": "Plures Flammae", "desc": "The Ring of fire throws +%d fireballs", "step": 2, "max": 5, "kind": "spell", "stat": "volley", "augment": "ring_of_fire", "icon": "up_more_missiles"},
-	"more_potions": {"name": "Ampullae", "desc": "Potions: +%d", "step": 1, "max": 3, "kind": "hero", "stat": "potions", "augment": "potions", "icon": "up_toughness"},
-	"glory": {"name": "Gloria", "desc": "+%d%% Blaze of glory damage", "step": 40, "max": 5, "kind": "hero", "stat": "blaze%", "pct": true, "augment": "blaze_of_glory", "icon": "up_explode"},
+	"more_potions": {"name": "Lekythoi", "desc": "Potions: +%d", "step": 1, "max": 3, "kind": "hero", "stat": "potions", "augment": "potions", "icon": "up_toughness"},
+	"glory": {"name": "Kleos", "desc": "+%d%% Blaze of glory damage", "step": 40, "max": 5, "kind": "hero", "stat": "blaze%", "pct": true, "augment": "blaze_of_glory", "icon": "up_explode"},
 }
 const KINDS := ["hero", "spell"]
 ## Each level of a skill that raises the damage dealt makes the spells it
 ## strengthens this much dearer: + SURCHARGE x level of the base cost.
 ## A sub-skill (but Aether, which lightens it) or Potentia: the primary's
 ## ("ether", added across skills: 7 levels = +56 %); a ring of fire skill: the
-## secondary's ("ether_secondary"); Praecisio (crits) and Celeritas (cast
+## secondary's ("ether_secondary"); Akribeia (crits) and Tachos (cast
 ## rate): every spell's ("mana_cost%").
 const SURCHARGE := 0.08
 const SURCHARGE_DESC := "+%d%% mana cost of the spell"
@@ -72,7 +73,7 @@ static func roman(n: int) -> String:
 	return out
 
 
-## Skill `u`'s name at `level`, translated: "Celeritas III"; a single-level skill
+## Skill `u`'s name at `level`, translated: "Tachos III"; a single-level skill
 ## has no numeral.
 static func title(u: Dictionary, level: int) -> String:
 	var name := TranslationServer.translate(u.name)

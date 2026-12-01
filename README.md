@@ -30,10 +30,11 @@ and the spells are words you write on scrolls, forged by an AI.
   Quad Damage (x4 damage for 10 s). Everything on the floor flies to the mage
   at the end of a wave.
 - Grimoires: a choice of 3 skills (red: hero, blue: spell); each pick raises a
-  skill one level (I, II, III...) up to its max. Skills (`game/upgrades.gd`):
-  Robur (HP), Receptaculum (mana), Fluxus (mana regen), Praecisio (crit chance, 100 % at V), Celeritas (cast rate),
-  Pernicitas (speed), Magnes (pickup radius), Antidotum and Tutela Ignis
-  (poison and fire resistance), Inspiratio (a 4th card), Parsimonia (mana cost),
+  skill one level (I, II, III...) up to its max; red skills bear Ancient Greek
+  names, blue ones Latin. Skills (`game/upgrades.gd`):
+  Ischys (HP), Angeion (mana), Rhoe (mana regen), Akribeia (crit chance, 100 % at V), Tachos (cast rate),
+  Okytes (speed), Helxis (pickup radius), Antidoton and Pyrophylaxis
+  (poison and fire resistance), Epipnoia (a 4th card), Parsimonia (mana cost),
   Potentia (+25 % damage of the run's spell a level, +8 % of its mana cost),
   Meditatio (x4 mana regen standing still).
   Sub-skills augment one base spell and are offered only when it is the run's

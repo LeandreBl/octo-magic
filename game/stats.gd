@@ -38,12 +38,12 @@ const BASE := {
 	"immolate": 0.0,  # share of the bolt's damage a second it burns its targets for (SpellBody, Immolatio)
 	"potency": 1.0,  # multiplier on the primary cast's damage (Player.cast, Potentia and Vis Teli)
 	"explode": 0.0,  # px: Pila Ignea's hit blast radius, its damage to the enemies around (SpellBody, Displosio)
-	"shield": 1.0,  # multiplier on the shield passive's HP (Player.shield_max, Aegis)
-	"shield_wait": 1.0,  # multiplier on the time a broken shield takes to come back (Player.shield_time, Renovatio)
+	"shield": 1.0,  # multiplier on the shield passive's HP (Player.shield_max, Aigis)
+	"shield_wait": 1.0,  # multiplier on the time a broken shield takes to come back (Player.shield_time, Ananeosis)
 	"might": 1.0,  # multiplier on the secondary cast's damage (Player.cast, Vis Anuli)
 	"volley": 0.0,  # bodies added to each secondary cast (Player.emit, Plures Flammae)
-	"potions": 0.0,  # potions added to the potions passive's (Player, Ampullae)
-	"blaze": 1.0,  # multiplier on Blaze of glory's damage (Player._blaze, Gloria)
+	"potions": 0.0,  # potions added to the potions passive's (Player, Lekythoi)
+	"blaze": 1.0,  # multiplier on Blaze of glory's damage (Player._blaze, Kleos)
 }
 const BOUNDS := {
 	"hp": [1.0, 1000.0], "hp_regen": [0.0, 50.0], "mana": [10.0, 1000.0],
