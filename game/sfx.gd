@@ -131,8 +131,7 @@ func _enter_tree() -> void:
 		_recorded[n] = range(1, RECORDED[n][0] + 1).map(func(i): return load("res://assets/sfx/%s_%d.ogg" % [n, i]))
 	for i in 2:
 		var m := AudioStreamPlayer.new()
-		m.bus = "Music"
-		m.add_to_group("sfx")
+		m.bus = "Music"  # not in group "sfx": a kill's hit-stop re-pitched the track, heard as an echo
 		# The stream ran out before its clock (_process) faded it out: the next one.
 		m.finished.connect(func(): if m == _music and _track != "": music(_next_track()))
 		add_child(m)
@@ -147,7 +146,7 @@ func _enter_tree() -> void:
 			n.mouse_entered.connect(func(): if not n.disabled: play("hover")))
 
 
-## Every sound (group "sfx") slows down with the game time; world sounds
+## Every sound but the music (group "sfx") slows down with the game time; world sounds
 ## following a 2D node (group "sfx_follow", world_player) keep up with it; the
 ## music follows the fight.
 func _process(_delta: float) -> void:
