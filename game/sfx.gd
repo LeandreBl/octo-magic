@@ -21,9 +21,7 @@ const RATE := 22050
 const RECIPES := {
 	"hit": {"wave": "bell", "f": [880, 620], "len": 0.06, "noise": 0.3, "db": -22.0},
 	"die": {"wave": "bell", "f": [700, 180], "len": 0.25, "noise": 0.2, "sparkle": 30.0, "echo": 1, "db": -16.0},
-	# Deaths by family (DEATHS): a crack and rattling bones, a burst of flesh slapping down in chunks, a fading wail, a squeal.
-	"die_bones": {"wave": "noise", "f": [1], "len": 0.35, "lp": 0.8, "clicks": 40.0, "db": -14.0},
-	"die_flesh": {"wave": "saw", "f": [180, 55, 30], "len": 0.5, "noise": 0.7, "lp": 0.07, "wobble": 14.0, "chunks": 22.0, "db": -8.0},
+	# Deaths by family (DEATHS, with the recorded crack and gore): a fading wail, a squeal.
 	"die_ghost": {"wave": "sine", "f": [700, 1100, 250], "len": 0.7, "noise": 0.2, "lp": 0.6, "wobble": 7.0, "echo": 2, "db": -16.0},
 	"die_imp": {"wave": "saw", "f": [900, 1500, 300], "len": 0.22, "noise": 0.15, "db": -18.0},
 	"shot": {"wave": "bell", "f": [1100, 380], "len": 0.18, "noise": 0.2, "sparkle": 30.0, "db": -12.0},  # heard from afar (ranged enemies)
@@ -54,11 +52,12 @@ const RECIPES := {
 	"click": {"wave": "bell", "f": [1400, 1250], "len": 0.05, "echo": 1, "db": -18.0, "bus": "UI"},
 	"hover": {"wave": "sine", "f": [2400, 2600], "len": 0.03, "db": -28.0, "bus": "UI"},
 }
-## kind -> its death sound (the others, mages: "die").
+## kind -> its death sound (the others: "die"): every skeleton's bones crack, a zombie's flesh bursts.
 const DEATHS := {
-	"skeleton": "die_bones", "skeletal_warrior": "die_bones", "skeletal_knight": "die_bones", "burning_skeleton": "die_bones",
-	"archer": "die_bones", "marksman": "die_bones", "putrid_archer": "die_bones", "burning_archer": "die_bones",
-	"zombie": "die_flesh", "rotting_zombie": "die_flesh", "wraith": "die_ghost", "imp": "die_imp", "hell_imp": "die_imp",
+	"skeleton": "crack", "skeletal_warrior": "crack", "skeletal_knight": "crack", "burning_skeleton": "crack",
+	"archer": "crack", "marksman": "crack", "putrid_archer": "crack", "burning_archer": "crack",
+	"poison_mage": "crack", "frost_mage": "crack", "fire_mage": "crack", "lightning_mage": "crack",
+	"zombie": "gore", "rotting_zombie": "gore", "wraith": "die_ghost", "imp": "die_imp", "hell_imp": "die_imp",
 }
 const ECHO_DELAY := 0.11  # s between repeats of the tail
 const ECHO_FEEDBACK := 0.4
@@ -88,6 +87,7 @@ const FALL := 0.06
 const RECORDED := {
 	"crow": [3, -14.0], "creak": [2, -18.0],
 	"zombie": [4, -14.0], "ghost": [5, -16.0], "bones": [2, -12.0], "roar": [2, -4.0],
+	"crack": [3, -10.0], "gore": [3, -6.0],
 }
 ## kind -> the voice it groans now and then (Horde, voice); bosses roar.
 const VOICES := {

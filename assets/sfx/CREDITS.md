@@ -52,3 +52,15 @@ fire) have their tail crossfaded into their head.
 - Author: congusbongus
 - Source: https://opengameart.org/content/bones-rattle
 - License: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+
+## crack_1.ogg .. crack_3.ogg
+- Title: Deep Bone Crack/Break SFX (Deep Break 1, 4, 6)
+- Author: Zane Little Music
+- Source: https://opengameart.org/content/deep-bone-crackbreak-sfx
+- License: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+
+## gore_1.ogg .. gore_3.ogg
+- Title: Fleshy Bone Break/Snap SFX (Wet Break 3, 6, 9), mixed with Squish Sounds Effects (squishsplat_impact, squishpop, squish_06), pitched down
+- Authors: Zane Little Music; ezduzziteh
+- Sources: https://opengameart.org/content/fleshy-bone-breaksnap-sfx, https://opengameart.org/content/squish-sounds-effects
+- License: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/

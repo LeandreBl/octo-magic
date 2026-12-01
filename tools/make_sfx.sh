@@ -8,11 +8,14 @@ TMP="${TMP:-/tmp/make_sfx}"
 SRC=https://opengameart.org/sites/default/files
 mkdir -p "$OUT" "$TMP"
 for f in crow_caw.wav tree_creak.flac undead-1.ogg undead-2.ogg undead-3.ogg undead-4.ogg \
-		monster_roar.wav fire-1.wav storm_arwen_2022.flac qubodup-GhostMoans.zip bones_rattle.zip; do
+		monster_roar.wav fire-1.wav storm_arwen_2022.flac qubodup-GhostMoans.zip bones_rattle.zip \
+		deep_breaks.zip wet_breaks.zip squishsplat_impact.mp3 squishpop.mp3 squish_06.mp3; do
 	[ -s "$TMP/$f" ] || curl -sfL -m 300 -o "$TMP/$f" "$SRC/$f"
 done
 unzip -oq "$TMP/qubodup-GhostMoans.zip" -d "$TMP/ghost"
 unzip -oq "$TMP/bones_rattle.zip" -d "$TMP/bones"
+unzip -oq "$TMP/deep_breaks.zip" -d "$TMP/deep"
+unzip -oq "$TMP/wet_breaks.zip" -d "$TMP/wet"
 
 # enc <in> <out name> <ffmpeg filter>: filtered, mono 44.1 kHz, peak at -1 dB.
 enc() {
@@ -59,4 +62,16 @@ ffmpeg -v error -y -i "$TMP/bones/0.ogg" -i "$TMP/bones/3.ogg" -i "$TMP/bones/5.
 	"[1]adelay=45|45[b];[2]adelay=110|110[c];[3]adelay=200|200[d];[4]adelay=260|260[e];[0][b][c][d][e]amix=inputs=5:normalize=0" "$TMP/b2.wav"
 enc "$TMP/b1.wav" bones_1 "anull"
 enc "$TMP/b2.wav" bones_2 "anull"
+# Cracks (a skeleton's death): dry bone breaks, their lead-in silence cut.
+n=0
+for i in 1 4 6; do
+	n=$((n + 1))
+	enc "$TMP/deep/Deep Break $i.wav" "crack_$n" "silenceremove=start_periods=1:start_threshold=-40dB,afade=t=out:st=0.5:d=0.1"
+done
+# Gore (a zombie's death): a wet break under a splat and a pop, a little lower, the flesh bursting.
+for i in 1 2 3; do
+	ffmpeg -v error -y -i "$TMP/wet/Wet Break $((i * 3)).wav" -i "$TMP/squishsplat_impact.mp3" -i "$TMP/$([ $i = 2 ] && echo squish_06 || echo squishpop).mp3" -filter_complex \
+		"[0]silenceremove=start_periods=1:start_threshold=-40dB[a];[2]adelay=$((40 + 30 * i))|$((40 + 30 * i))[c];[a][1][c]amix=inputs=3:normalize=0,asetrate=44100*0.85,aresample=44100" "$TMP/g$i.wav"
+	enc "$TMP/g$i.wav" "gore_$i" "afade=t=out:st=0.6:d=0.15"
+done
 ls -la "$OUT"
