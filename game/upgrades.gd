@@ -12,11 +12,13 @@ class_name Upgrades
 ## "augment": a skill of that Profile.AUGMENTS id, offered only when it is
 ## slotted (Run.augments): the shield, the ring of fire... (task #585).
 ## "icon": its icon when it has none of its own ("up_" + id).
+## "chance": a rare skill, in a grimoire's draw only this often (Inspiratio:
+## ~5 % of the red grimoires instead of ~30 %, task #614).
 
 const LIST := {
 	"toughness": {"name": "Robur", "desc": "+%d max HP", "step": 25, "max": 4, "kind": "hero", "stat": "hp"},
 	"thrift": {"name": "Parsimonia", "desc": "-%d%% mana cost", "step": -15, "max": 11, "kind": "spell", "stat": "mana_cost%", "pct": true},
-	"inspiration": {"name": "Inspiratio", "desc": "+%d choice per grimoire", "step": 1, "max": 1, "kind": "hero", "stat": "choices"},
+	"inspiration": {"name": "Inspiratio", "desc": "+%d choice per grimoire", "step": 1, "max": 1, "kind": "hero", "stat": "choices", "chance": 0.15},
 	"haste": {"name": "Celeritas", "desc": "+%d%% cast rate", "step": 10, "max": 9, "kind": "hero", "stat": "cast_rate%", "pct": true},
 	"fireproof": {"name": "Tutela Ignis", "desc": "+%d%% fire resistance", "step": -10, "max": 9, "kind": "hero", "stat": "fire%", "pct": true},
 	"flow": {"name": "Fluxus", "desc": "+%d%% mana regeneration", "step": 35, "max": 9, "kind": "hero", "stat": "mana_regen%", "pct": true},
@@ -110,10 +112,11 @@ static func _surcharge(u: Dictionary) -> String:
 ## Up to `n` distinct {id, level} offers (level: the one it would reach) among
 ## the skills of `list` of `kind` (KINDS, "" for both) below their max at
 ## `levels` (id -> level taken); a sub-skill only for its `base` spell, an
-## augment's skill only with that augment among `augments`.
+## augment's skill only with that augment among `augments`, a rare one only at its "chance".
 static func offers(levels: Dictionary, rng: RandomNumberGenerator, kind := "", n := 3, list := LIST, base := "", augments := []) -> Array:
 	var pool := list.keys().filter(func(id): return kind in ["", list[id].kind] and levels.get(id, 0) < list[id].max \
-		and list[id].get("spell", base) == base and list[id].get("augment", "") in [""] + augments)
+		and list[id].get("spell", base) == base and list[id].get("augment", "") in [""] + augments \
+		and (not list[id].has("chance") or rng.randf() < list[id].chance))
 	for i in range(pool.size() - 1, 0, -1):  # Fisher-Yates with the run's rng
 		var j := rng.randi_range(0, i)
 		var t = pool[i]

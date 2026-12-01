@@ -451,6 +451,13 @@ func _test_inspiration(run: Object) -> void:
 	run.pending = []
 	run.offers = []
 	run._restat()
+	# Rare: in a grimoire's draw at its chance only (task #614).
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 614
+	var seen := 0
+	for i in 1000:
+		seen += Upgrades.offers({}, rng, "hero", 99).filter(func(o): return o.id == "inspiration").size()
+	check(seen > 100 and seen < 200, "inspiration rare: %d draws in 1000" % seen)
 
 
 ## Perks: passive augments with Stats bonuses, run rules, extra slots.
