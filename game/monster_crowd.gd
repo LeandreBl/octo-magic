@@ -12,7 +12,15 @@ const FPS := 30.0  # baked frames per second of a move (the shader blends two)
 ## (their height, their shadows). ponytail: a flat margin, not the light's
 ## own frustum: a long shadow from farther off is lost at the screen's edge.
 const MARGIN := 4.0
+## Bodies drawn (every crowd) above which none casts the moon's shadow: each
+## shadow cascade skins every body once more (docs/perf.md: at 1000, 16 of the
+## GPU's 27 ms). Back under SHADOWS_ON, they cast again (no flicker between).
+const SHADOWS_OFF := 300
+const SHADOWS_ON := 250
 static var _all := {}  # look -> MonsterCrowd
+static var _frame := -1
+static var _drawn := 0  # bodies drawn this frame, every crowd
+static var _shadows := true
 static var _bakes := {}  # model and its moves -> [poses texture, clips]
 
 var clips := {}  # animation -> [first row, frames, length s, loops]
@@ -65,6 +73,11 @@ func leave(m: Monster3D) -> void:
 
 ## The bodies seen (and their margin) on the instances, packed from the first.
 func _process(_delta: float) -> void:
+	var f := Engine.get_process_frames()
+	if f != _frame:  # the first crowd this frame: last frame's count decides
+		_frame = f
+		_shadows = _drawn < (SHADOWS_ON if not _shadows else SHADOWS_OFF + 1)
+		_drawn = 0
 	var vp := get_viewport()
 	var seen := _seen(vp.get_camera_3d() if vp else null)
 	var k := 0
@@ -77,6 +90,8 @@ func _process(_delta: float) -> void:
 		multimesh.set_instance_custom_data(k, m.pose())
 		k += 1
 	multimesh.visible_instance_count = k
+	_drawn += k
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## The ground (x, z) `cam` sees, MARGIN around; everything when it sees the horizon.

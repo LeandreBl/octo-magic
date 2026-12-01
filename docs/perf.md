@@ -152,3 +152,18 @@ where the skinned bodies were skinned once, one frame in three. On the web
 (WebGL 2) the renderer's CPU was the heavier side (68 ms at 3000): not
 measured here, `tools/bench_web.mjs` stalled before the run on this box (the
 build of before too).
+
+# No shadows in a big crowd; no impostors (task #595)
+
+Impostors (sprites for the far bodies) were the next step if drawing still
+held back thousands. It does not: the physics does (above, 160 ms a tick at
+3000, x8). And what drawing costs is mostly the shadow cascades re-skinning
+every body. So above 300 bodies drawn (every crowd), the crowds cast no
+moon shadow, again under 250 (`MonsterCrowd.SHADOWS_OFF/ON`). Bodies alone:
+```
+mobs   fps (before)   rgpu (before)
+ 200   98.9 (96.1)     6.3 (6.3)    shadows still on
+1000   49.9 (28.7)    12.7 (26.9)
+3000   19.8 (10.1)    32.3 (77.0)
+```
+Impostors: only once the physics holds thousands and the GPU is the wall again.

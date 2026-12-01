@@ -468,6 +468,14 @@ func _test_boss_death() -> void:
 	var pose := m.pose()
 	check(pose.r == crowd.clips[Monster3D.move_anim(m.look, "walk")][0] and pose.g > 0.0 and pose.a > 0.0, "it walks, blending from its idle")
 	check(crowd.members.has(m), "one of its look's crowd")
+	MonsterCrowd._frame = -1
+	MonsterCrowd._drawn = MonsterCrowd.SHADOWS_OFF + 1
+	crowd._process(0.0)
+	check(crowd.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "a big crowd casts no shadow")
+	MonsterCrowd._frame = -1
+	MonsterCrowd._drawn = MonsterCrowd.SHADOWS_ON - 1
+	crowd._process(0.0)
+	check(crowd.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "a small one casts again")
 	m.free()
 	check(not crowd.members.has(m), "out of it once gone")
 	var boss := Monster3D.make("boss", 58.0)
