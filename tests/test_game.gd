@@ -357,7 +357,7 @@ func _test_augments(run: Object, p: Object) -> void:
 	me.hurt(30.0)
 	check(me.hp == me.stats.hp and me.shield == Player.SHIELD_HP - 30.0, "shield absorbs")
 	me.hurt(30.0)
-	check(me.hp == me.stats.hp - 20.0 and me.shield == 0.0 and me.shield_wait == Player.SHIELD_WAIT, "shield breaks")
+	check(me.hp == me.stats.hp and me.shield == 0.0 and me.shield_wait == Player.SHIELD_WAIT, "shield takes the whole hit, then breaks")
 	# Its skills (Upgrades "augment"): offered only with it slotted; Aegis tops up a shield that is up.
 	var rng := RandomNumberGenerator.new()
 	var mine := func(ids: Array) -> Array:

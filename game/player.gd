@@ -3,7 +3,7 @@ extends Node2D
 ## screen moves, right half aims and fires the main spell).
 ## Main spell: left click / right stick or RT / touch aim; secondary (an active
 ## augment): right click / Space / RB. `held` lets a touch UI fire them.
-## Passive augments (PASSIVES): "shield" absorbs shield_max() damage, comes back
+## Passive augments (PASSIVES): "shield" absorbs shield_max() damage (a hit it is up for, whole), comes back
 ## shield_time() seconds after it breaks; "potions": POTIONS (+ the "potions" stat) heals of POTION_HEAL,
 ## drunk below POTION_AT of the max HP; "blaze_of_glory": BLAZE bursts out of
 ## the mage as it dies (its kills count); "weird_eye": arrows to the grimoires
@@ -186,10 +186,9 @@ func hurt(amount: float, fire := false, poison := false, pierce := false) -> voi
 	if hp <= 0.0:
 		return
 	amount *= (1.0 if pierce else 1.0 - stats.armor) * (stats.fire if fire else 1.0)
-	var absorbed := 0.0 if pierce else minf(shield, amount)
-	if absorbed > 0.0:
-		shield -= absorbed
-		amount -= absorbed
+	if shield > 0.0 and not pierce:  # a shield up takes the whole hit, whatever is left of it
+		shield = maxf(0.0, shield - amount)
+		amount = 0.0
 		if shield <= 0.0:
 			shield_wait = shield_time()
 	if fire and amount > 0.0:  # burnt: only a filter (STATUS_FILTERS), fire hurts no longer
