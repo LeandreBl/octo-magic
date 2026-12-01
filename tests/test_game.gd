@@ -55,6 +55,25 @@ func _initialize() -> void:
 	horde.remove(a)
 	check(not is_instance_valid(a) and horde.foes.size() == 1 and horde.foes[0] == b and b.i == 0 and horde.pos[0] == Vector2(510, 500) and horde.hp.size() == 1
 		and horde.left.size() == Horde.NS, "a gone enemy's place is taken by the last one, its handle freed")
+	var c := horde.spawn("skeleton", small, Vector2(900, 700))
+	var peer := Horde.new()
+	root.add_child(peer)
+	for f in horde.foes:
+		peer._add(f.id, f.kind, f.data, f.position, f.hp, false)
+	c.position += Vector2(100.03, 0)
+	horde.st[c.i] = 1
+	for p in horde._pack():
+		peer._snap(p)
+	var pc: Horde.Foe = peer._by_id[c.id]
+	check(peer.hp[peer._by_id[b.id].i] == 0.0 and peer.pos[pc.i].distance_to(c.position) < 0.04 and peer.st[pc.i] == 1,
+		"a snapshot brings its hp, position (to 1/16 px; jumped there, far) and statuses to a peer")
+	check(horde._pack().is_empty(), "nothing changed, nothing sent")
+	c.position += Vector2(10, 0)
+	for p in horde._pack():
+		peer._snap(p)
+	check(peer.goal[pc.i].distance_to(c.position) < 0.04 and peer.pos[pc.i] != peer.goal[pc.i] and peer.glide[pc.i] > 0.0,
+		"a short move: the peer glides there")
+	peer.free()
 	horde.free()
 	_test_boss_death()  # in the tree, once it runs
 	await _test_intro()

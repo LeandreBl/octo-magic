@@ -23,6 +23,7 @@ var times := PackedFloat32Array()
 var o := {"wave": "8", "seconds": "30", "seed": "1", "kind": "skeleton", "port": "9400"}
 var sums := {}  # stress: ms summed over the measured frames
 var net_ms := 0.0  # multiplayer.poll this frame
+var snap := [0, 0]  # Horde.sent_bytes and _snaps at the last BENCH line
 
 
 func _initialize() -> void:
@@ -116,6 +117,11 @@ func _initialize() -> void:
 				Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 				Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000,
 				Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+			var h := Horde.current
+			if h and h.sent_bytes:  # the snapshots alone (Horde._send), whatever the host's frame rate
+				print("BENCH snap %dB/s in %d snapshots: %.1fB an enemy a snapshot" % [h.sent_bytes - snap[0], h._snaps - snap[1],
+					float(h.sent_bytes - snap[0]) / maxi(h._snaps - snap[1], 1) / maxi(h.foes.size(), 1)])
+				snap = [h.sent_bytes, h._snaps]
 		if Time.get_ticks_msec() - t0 > 3000:
 			add({"frame": dt * 1000.0, "process": Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 				"physics": Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, "net": net_ms,

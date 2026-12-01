@@ -218,3 +218,49 @@ horde     0.06ms     125 KB/s    35-37      6.9ms         0.07ms
 ```
 About 17 bytes per enemy per host frame (id, position, hp, status bits);
 the node count of the scene falls by ~600 at 200 enemies (1930 -> 1320).
+
+# Thousands of enemies in coop (task #596)
+
+The snapshots of #592 sent every enemy's id, position and hp as 32-bit
+values (plus its status byte) every host frame: ~19 bytes an enemy a frame,
+so the bandwidth followed the host's frame rate (1000 enemies at 60 fps:
+~1.2 MB/s to each peer).
+
+Lockstep (Age of Empires, "1500 Archers on a 28.8": only the players'
+commands sent, every peer simulating everything) is out: the simulation is
+floats, and the web build (WASM) and native ones do not round alike, the
+AIs draw random numbers, and every peer would pay the host's physics (the
+wall already, 84 ms a tick at 3000). Snapshot compression instead (Gaffer on
+Games, "Snapshot Compression"), in `Horde._pack` / `Horde._snap`:
+- **20 Hz** (`SEND_DT`), whatever the host's frame rate; peers glide each
+  enemy to its last position over a bit more than that (`goal`, `glide`), at
+  once past `JUMP` (a teleport); the host sends whether it walks (`moving`),
+  so its body's walk does not flicker between two snapshots.
+- **Only what changed** since it was last sent: a position moved more than
+  `STILL` (0.5 px), an hp, its status bits; each enemy anyway once a
+  second (`REFRESH`, staggered by id), which mends a lost packet.
+- **Quantized**: position in 1/16 px on a u16 each (the map is 2304 px),
+  ids sorted and sent as gaps (a varint: one byte), one byte of status
+  bits and flags; hp a f32 only when it changed.
+
+A moving enemy costs 6 bytes, a still one nothing but its refresh.
+
+## Measured (native, ENet on localhost, headless, mobs=N: half still, half walking)
+```
+mobs  before                         after
+ 200  533 KB/s at 145 host fps       43 KB/s total; snapshots 20 KB/s (4.9 B an enemy a snapshot)
+1000   89 KB/s at 4.5 host fps       32 KB/s total; snapshots 6.1 B an enemy a snapshot
+3000   -                             snapshots 6.1 B an enemy a snapshot
+```
+Per peer at a 60 fps host: before ~19 B x 60 = ~1.1 KB an enemy a second;
+after ~6 B x 20 = ~120 B: **~9x less** (1000 enemies: ~120 KB/s, 3000:
+~370 KB/s). The client's `multiplayer.poll` stays ~0.05 ms. `BENCH snap`
+lines (tests/bench_web.gd, net=enet) print the snapshot bytes alone.
+
+Not done (in order of gain, if the bandwidth bites again):
+- per peer, the enemies far from its mage at a lower rate (Gaffer's
+  priority accumulator): needs a packet per peer;
+- positions as 8-bit deltas against the last snapshot the peer acked:
+  6 -> 4 bytes a moving enemy, needs acks;
+- spawns carry their whole stats dictionary (~300 B, a boss ~560 B, by
+  reliable RPC): a wave of 1000 is ~300 KB, spread over the wave.

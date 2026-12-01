@@ -11,8 +11,9 @@ extends Node
 ## each of its spells is cast on its own timer (Foe.cast).
 ## Coop: simulated on the host, chasing the nearest mage standing. Spawns and
 ## deaths reach the peers reliably (_add, _gone; a newcomer gets the roster),
-## positions, hp and statuses in snapshots (_snap, a few packets a frame);
-## each peer draws the shots and zones.
+## positions, hp and statuses in snapshots (_send/_snap: SEND_DT apart, only
+## what changed, quantized; Gaffer on Games, "Snapshot Compression"), which the
+## peers glide toward; each peer draws the shots and zones.
 ## Look: a body turned toward where it goes (or its mage when still), playing
 ## its moves; a boss keeps a skeleton (Monster3D, a child of the horde); its
 ## attacks' effects (Shot, Zone, Beam) in MonsterFx.
@@ -52,7 +53,20 @@ const SEPARATE := 0.5
 ## Statuses (Spell.STATUSES), a slot each per enemy in power and left; bit s of Foe.bits.
 const STATUSES := ["burn", "poison", "slow", "freeze", "stun"]
 const NS := 5
-const SNAP := 64  # enemies a snapshot packet (~1.2 KB: under one MTU)
+## Snapshots: a record per enemy changed since it was last sent, the records
+## by id, a packet each PACKET bytes: id gap from the record before (varint),
+## a byte (status bits, moving, which fields follow), x and y in 1/Q px (u16),
+## hp (f32). Not lockstep: the simulation is floats, the web's and native's
+## differ, every peer would have to run every enemy.
+const SEND_DT := 0.05  # s between two snapshots (20 Hz), whatever the host's frame rate
+const PACKET := 1200  # bytes a snapshot packet, about (under one MTU)
+const Q := 16.0  # a position's steps a px (u16: the map's 2304 px fit)
+const STILL := 0.5  # px: moved less since it was last sent, its position is not sent again
+const REFRESH := 20  # snapshots: an enemy unchanged is still sent this often (a lost packet mended within 1 s)
+const JUMP := 64.0  # px: a peer puts it there at once (a teleport), not gliding
+const MOVING := 32  # bits of a record's byte: STATUSES in the 5 low ones
+const HAS_POS := 64
+const HAS_HP := 128
 
 static var current: Horde  # the one in the tree (spells and the HUD read its enemies)
 
@@ -73,6 +87,11 @@ var age := PackedFloat32Array()
 var power := PackedFloat32Array()  # NS a enemy: each status's power
 var left := PackedFloat32Array()  # NS a enemy: s left of each status (0: none)
 var st := PackedByteArray()  # its statuses on, a bit each (STATUSES; peers: from the snapshots)
+var sent_pos := PackedVector2Array()  # as last sent to the peers (host)
+var sent_hp := PackedFloat32Array()
+var sent_bits := PackedByteArray()
+var goal := PackedVector2Array()  # where the last snapshot put it (peers): it glides there
+var glide := PackedFloat32Array()  # px/s
 # --- its look (every peer) ---
 var angle := PackedFloat32Array()  # its heading: from its moves (or the nearest mage), the same on every peer
 var last := PackedVector2Array()  # where it stood at the last tick
@@ -100,10 +119,13 @@ var _rows_n := 0
 var _near_r := 0.0  # the biggest radius among them
 var _stale := true  # moved, added or dropped since: rebuilt at the next near()
 var _spread := Vector2.ZERO  # _apart's separation steer, in walk speeds
+var _send_t := 0.0  # s since the last snapshot
+var _snaps := 0  # snapshots sent
+var sent_bytes := 0  # snapshot bytes sent (the bench's)
 
 
 func _init() -> void:
-	for c in [pos, hp, radius, speed, knock, cooldown, windup, way, age, st, angle, last, moving, act_t,
+	for c in [pos, hp, radius, speed, knock, cooldown, windup, way, age, st, sent_pos, sent_hp, sent_bits, goal, glide, angle, last, moving, act_t,
 			b_age, b_t, b_rate, b_pace, b_from, b_blend, b_flash, b_squash, b_kick, b_hp]:
 		_cols.append([c, 1])
 	_cols.append([power, NS])
@@ -194,7 +216,10 @@ func _add(id: int, kind: String, stats: Dictionary, at: Vector2, life: float, fr
 	_next_id = maxi(_next_id, id)
 	pos[i] = at
 	last[i] = at
+	sent_pos[i] = at
+	goal[i] = at
 	hp[i] = life
+	sent_hp[i] = life
 	b_hp[i] = life
 	f.heard = life
 	f.shown = life
@@ -299,9 +324,12 @@ func _physics_process(delta: float) -> void:
 		_bucket()
 	for i in foes.size():
 		var f := foes[i]
+		if not host:
+			pos[i] = pos[i].move_toward(goal[i], glide[i] * delta)
 		var step := pos[i] - last[i]
 		last[i] = pos[i]
-		moving[i] = 1 if step.length() > 0.2 else 0
+		if host:
+			moving[i] = 1 if step.length() > 0.2 else 0
 		var mage := nearest_player(players, pos[i])
 		var heading := step if moving[i] or not mage else mage.position - pos[i]
 		if heading.length() > 0.2:
@@ -488,36 +516,97 @@ func bits(i: int) -> int:
 
 # --- snapshots (host -> peers) -------------------------------------------------
 
-## Every enemy's position, hp and statuses to the peers, a packet per SNAP of them.
+## The enemies changed since they were last sent (and the REFRESH share of
+## the others) to the peers, in packets (host).
 func _send() -> void:
 	if multiplayer.get_peers().is_empty():
 		return
-	for s in range(0, foes.size(), SNAP):
-		var n := mini(SNAP, foes.size() - s)
-		var ids := PackedInt32Array()
-		var at := PackedVector2Array()
-		var life := PackedFloat32Array()
-		ids.resize(n)
-		at.resize(n)
-		life.resize(n)
-		for k in n:
-			ids[k] = foes[s + k].id
-			at[k] = pos[s + k]
-			life[k] = hp[s + k]
-		_snap.rpc(ids, at, life, st.slice(s, s + n))
+	for p in _pack():
+		sent_bytes += p.size()
+		_snap.rpc(p)
+
+
+func _pack() -> Array[PackedByteArray]:
+	_snaps += 1
+	var keys := PackedInt64Array()  # id << 16 | index: sorted, by id
+	for i in foes.size():
+		var id := foes[i].id
+		var bits_on := st[i] | moving[i] * MOVING
+		var all := (id + _snaps) % REFRESH == 0
+		var moved := all or pos[i].distance_squared_to(sent_pos[i]) > STILL * STILL
+		if moved or all or hp[i] != sent_hp[i] or bits_on != sent_bits[i]:
+			keys.append(id << 16 | i)
+	keys.sort()
+	var out: Array[PackedByteArray] = []
+	var b := StreamPeerBuffer.new()
+	var prev := 0
+	for key in keys:
+		var i := key & 0xFFFF
+		var id := key >> 16
+		var all := (id + _snaps) % REFRESH == 0
+		var flags := st[i] | moving[i] * MOVING
+		sent_bits[i] = flags
+		if all or pos[i].distance_squared_to(sent_pos[i]) > STILL * STILL:
+			flags |= HAS_POS
+			sent_pos[i] = pos[i]
+		if all or hp[i] != sent_hp[i]:
+			flags |= HAS_HP
+			sent_hp[i] = hp[i]
+		var gap := id - prev
+		prev = id
+		while gap >= 128:
+			b.put_u8(gap & 127 | 128)
+			gap >>= 7
+		b.put_u8(gap)
+		b.put_u8(flags)
+		if flags & HAS_POS:
+			b.put_u16(clampi(roundi(pos[i].x * Q), 0, 65535))
+			b.put_u16(clampi(roundi(pos[i].y * Q), 0, 65535))
+		if flags & HAS_HP:
+			b.put_float(hp[i])
+		if b.get_position() >= PACKET:
+			out.append(b.data_array)
+			b = StreamPeerBuffer.new()
+			prev = 0
+	if b.get_position() > 0:
+		out.append(b.data_array)
+	return out
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _snap(ids: PackedInt32Array, at: PackedVector2Array, life: PackedFloat32Array, bits_on: PackedByteArray) -> void:
-	for k in ids.size():
-		var f: Foe = _by_id.get(ids[k])
+func _snap(data: PackedByteArray) -> void:
+	var b := StreamPeerBuffer.new()
+	b.data_array = data
+	var id := 0
+	while b.get_position() < data.size():
+		var gap := 0
+		var shift := 0
+		var c := 128
+		while c & 128:
+			c = b.get_u8()
+			gap |= (c & 127) << shift
+			shift += 7
+		id += gap
+		var flags := b.get_u8()
+		var at := Vector2.INF
+		if flags & HAS_POS:
+			at.x = b.get_u16() / Q
+			at.y = b.get_u16() / Q
+		var life := b.get_float() if flags & HAS_HP else NAN
+		var f: Foe = _by_id.get(id)
 		if not f:
 			continue  # not told of it yet, or gone
 		var i := f.i
-		pos[i] = at[k]
-		_stale = true
-		hp[i] = life[k]
-		st[i] = bits_on[k]
+		st[i] = flags & 31
+		moving[i] = 1 if flags & MOVING else 0
+		if flags & HAS_POS:
+			goal[i] = at
+			if pos[i].distance_to(at) > JUMP:
+				pos[i] = at
+				_stale = true
+			glide[i] = pos[i].distance_to(at) / (SEND_DT * 1.25)  # a bit slower: still gliding when the next comes
+		if flags & HAS_HP:
+			hp[i] = life
 
 
 # --- the look (every peer) ---------------------------------------------------------
@@ -564,7 +653,9 @@ func _struck(f: Foe, drop: float, mage: Node2D = null) -> void:
 ## The bodies, once a frame: a boss's skeleton follows it; the others are
 ## posed and written into their crowd (seen ones only, MonsterCrowd.seen).
 func _process(delta: float) -> void:
-	if multiplayer.is_server():
+	_send_t += delta
+	if multiplayer.is_server() and _send_t >= SEND_DT:
+		_send_t = fmod(_send_t, SEND_DT)
 		_send()
 	var vp := get_viewport()
 	var seen := MonsterCrowd.seen(vp.get_camera_3d() if vp else null)
