@@ -13,7 +13,8 @@ class_name Upgrades
 ## slotted (Run.augments): the shield, the ring of fire... (task #585).
 ## "icon": its icon when it has none of its own ("up_" + id).
 ## "chance": a rare skill, in a grimoire's draw only this often (Inspiratio:
-## ~5 % of the red grimoires instead of ~30 %, task #614).
+## ~5 % of the red grimoires instead of ~30 %, task #614; Meditatio the same,
+## task #620).
 
 const LIST := {
 	"toughness": {"name": "Robur", "desc": "+%d max HP", "step": 25, "max": 4, "kind": "hero", "stat": "hp"},
@@ -24,7 +25,7 @@ const LIST := {
 	"flow": {"name": "Fluxus", "desc": "+%d%% mana regeneration", "step": 35, "max": 9, "kind": "hero", "stat": "mana_regen%", "pct": true},
 	"precision": {"name": "Praecisio", "desc": "+%d%% critical chance", "step": 20, "max": 5, "kind": "hero", "stat": "crit", "pct": true},
 	"reservoir": {"name": "Receptaculum", "desc": "+%d max mana", "step": 50, "max": 4, "kind": "hero", "stat": "mana"},
-	"channeling": {"name": "Meditatio", "desc": "+%d%% mana regen standing still", "step": 300, "max": 1, "kind": "spell", "stat": "still_regen%", "pct": true},
+	"channeling": {"name": "Meditatio", "desc": "+%d%% mana regen standing still", "step": 300, "max": 1, "kind": "spell", "stat": "still_regen%", "pct": true, "chance": 0.15},
 	"antidote": {"name": "Antidotum", "desc": "+%d%% poison resistance", "step": -10, "max": 9, "kind": "hero", "stat": "poison%", "pct": true},
 	"fleetness": {"name": "Pernicitas", "desc": "+%d%% move speed", "step": 10, "max": 8, "kind": "hero", "stat": "speed%", "pct": true},
 	"magnetism": {"name": "Magnes", "desc": "+%d%% pickup radius", "step": 30, "max": 5, "kind": "hero", "stat": "pickup%", "pct": true},
