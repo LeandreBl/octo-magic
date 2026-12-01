@@ -175,7 +175,7 @@ static func _build(k: String, v: int) -> Node3D:
 	match k:
 		"gold":
 			var tier := gold_tier(v)
-			item.add_child(_model("gold", tier[2] * View.PX * 0.75))
+			item.add_child(_model("gold", tier[2] * View.PX * 0.75, 0.0))  # lit by the scene, no glow of its own
 		"mana", "life":
 			item.add_child(_inst(_cached("orb", func(): return _sphere(0.2)), "orb_" + k))
 		"scroll":
@@ -209,11 +209,11 @@ static func _build(k: String, v: int) -> Node3D:
 	return root
 
 
-## An Argile model of assets/models/argile/items/, `size` m long, glowing a
-## little (drops must catch the eye at night).
-static func _model(id: String, size: float) -> MeshInstance3D:
+## An Argile model of assets/models/argile/items/, `size` m long, glowing
+## `emit` (drops must catch the eye at night).
+static func _model(id: String, size: float, emit := 0.12) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = ArgileModel.mesh("res://assets/models/argile/items/%s.glb" % id, size, 0.12)
+	mi.mesh = ArgileModel.mesh("res://assets/models/argile/items/%s.glb" % id, size, emit)
 	return mi
 
 
@@ -239,6 +239,8 @@ static func _mat(key: String) -> Material:
 		if key.begins_with("halo_"):
 			var h := View.glow(GLOW[kind], 0.9, 0.5 if kind == "gold" else 0.8)
 			h.albedo_texture = Mage3D.dot_tex()
+			if kind == "gold":  # gold's aura only shows where the scene is lit
+				h.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 			return h
 		if key.begins_with("orb_"):
 			var o := ShaderMaterial.new()
