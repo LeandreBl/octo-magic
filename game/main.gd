@@ -26,6 +26,7 @@ const BOSS_COINS := 30  # gold pieces a boss scatters
 const GRIMOIRES_PER_WAVE := 1.0  # grimoires (red or blue) the kills of a wave drop, however many they are (x luck, bosses apart)
 const BOSS_GRIMOIRES := 2  # a boss rolls that many times (so at most that many grimoires)
 const BOSS_GRIMOIRE_CHANCE := 0.4  # chance per roll: 36% none, 48% one, 16% two
+const SCROLL_BY := 10  # a player who never found a blank scroll gets one by this wave
 const QUAD_CHANCE := 0.03  # an Archfiend's imp drops Quad Damage
 const DYING := 3.5  # s (real) the horde keeps flocking onto the last mage down before the run ends
 const DYING_SLOW := 0.4  # the world's speed while it does
@@ -49,6 +50,7 @@ var to_spawn := []  # the current wave's kinds not out yet (host)
 var _spawn_in := 0.0  # s until the next one comes out
 var _spawn_every := SPAWN_EVERY  # this wave's pace
 var _grimoires := 0  # host: grimoires the wave's kills still have to drop (_next_wave)
+var _scroll_due := false  # host: this wave's kills owe a first-ever blank scroll (_next_wave)
 var map_name := "crypt"  # the run's first music track (Sfx.TRACKS), for players dropping in
 ## Scrolls being written, in parallel: {id, words (scrolls used), slot (of the
 ## improved spell, the forged one goes there), spell (the improved one), text
@@ -166,6 +168,7 @@ func start_tutorial(t: Node) -> void:
 @rpc("authority", "call_local", "reliable")
 func _run_started(map: String, saved := {}) -> void:
 	map_name = map
+	_scroll_due = false  # a run lost before its wave dropped it
 	Sfx.music(map)
 	horde.clear()
 	for n in get_children():
@@ -291,6 +294,15 @@ func _next_wave() -> void:
 	_spawn_in = 0.0
 	var luck: float = get_tree().get_nodes_in_group("players").reduce(func(m, p): return maxf(m, p.stats.luck), 1.0)
 	_grimoires = 0 if Run.wave_type(Run.wave) == "boss" else floori(GRIMOIRES_PER_WAVE * luck + randf())  # a boss drops its own
+	if Run.wave <= SCROLL_BY and randf() * (SCROLL_BY + 1 - Run.wave) < 1.0 and _never_scrolled():
+		_scroll_due = true  # its wave drawn evenly among the ones left: one by wave SCROLL_BY at the latest
+
+
+## Host: no blank scroll ever found (the host's profile), nor one dropped in
+## this run (taken or still on the floor).
+func _never_scrolled() -> bool:
+	return Profile.stats.scrolls == 0 and Profile.blank_scrolls == 0 and Run.scrolls == 0 \
+		and not get_children().any(func(n): return n is Pickup and n.kind == "scroll")
 
 
 ## One monster of the wave, at a random spot off every mage's screen. A
@@ -354,7 +366,9 @@ func _on_killed(e: Horde.Foe) -> void:
 		_grimoires -= n
 		for i in n:
 			drop("grimoire_" + Upgrades.KINDS.pick_random(), 1, e.position + Vector2(randf_range(-12, 12), -16 + 14 * i))
-	if randf() < (0.05 / 3 if Run.is_boss(e.kind) else 0.0025 / 3) * luck:  # rare: ~1 boss in 60
+	var due := grimoires_now(int(_scroll_due), to_spawn.size() + horde.foes.size() - horde._dead.size())
+	if due or randf() < (0.005 / 3 if Run.is_boss(e.kind) else 0.00025 / 3) * luck:  # very rare: ~1 boss in 600
+		_scroll_due = false
 		drop("scroll", 1, e.position + Vector2(0, 14))
 
 
