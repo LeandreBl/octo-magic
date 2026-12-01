@@ -13,7 +13,15 @@ const FPS := 30.0  # baked frames per second of a move (the shader blends two)
 ## own frustum: a long shadow from farther off is lost at the screen's edge.
 const MARGIN := 4.0
 const STRIDE := 20  # floats an instance: its 3x4 transform, COLOR, INSTANCE_CUSTOM
+## Bodies drawn (every crowd) above which none casts the moon's shadow: each
+## shadow cascade skins every body once more (docs/perf.md: at 1000, 16 of the
+## GPU's 27 ms). Back under SHADOWS_ON, they cast again (no flicker between).
+const SHADOWS_OFF := 300
+const SHADOWS_ON := 250
 static var _all := {}  # look -> MonsterCrowd
+static var _frame := -1
+static var _drawn := 0  # bodies drawn this frame, every crowd
+static var _shadows := true
 static var _bakes := {}  # model and its moves -> [poses texture, clips]
 
 var clips := {}  # animation -> [first row, frames, length s, loops]
@@ -92,12 +100,19 @@ func put(xf: Transform3D, color: Color, custom: Color) -> void:
 func _process(_delta: float) -> void:
 	if _k == 0 and (Engine.get_main_loop() as SceneTree).paused:
 		return
+	var f := Engine.get_process_frames()
+	if f != _frame:  # the first crowd this frame: last frame's count decides
+		_frame = f
+		_shadows = _drawn < (SHADOWS_ON if not _shadows else SHADOWS_OFF + 1)
+		_drawn = 0
 	if _k > 0:
 		if multimesh.instance_count * STRIDE != _buf.size():
 			multimesh.instance_count = _buf.size() / STRIDE
 		RenderingServer.multimesh_set_buffer(multimesh.get_rid(), _buf)
 	multimesh.visible_instance_count = _k
+	_drawn += _k
 	_k = 0
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## The frame clip `clip` (a clips entry) is at `t` s in (0 .. its frames, a

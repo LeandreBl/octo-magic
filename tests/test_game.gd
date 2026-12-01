@@ -479,6 +479,14 @@ func _test_boss_death() -> void:
 	crowd._process(0.0)
 	check(crowd.multimesh.visible_instance_count == 1, "paused, the bodies stay drawn, frozen")
 	paused = false
+	MonsterCrowd._frame = -1
+	MonsterCrowd._drawn = MonsterCrowd.SHADOWS_OFF + 1
+	crowd._process(0.0)
+	check(crowd.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "a big crowd casts no shadow")
+	MonsterCrowd._frame = -1
+	MonsterCrowd._drawn = MonsterCrowd.SHADOWS_ON - 1
+	crowd._process(0.0)
+	check(crowd.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "a small one casts again")
 	m.add_status("freeze", 1.0, 1.0)
 	horde._pose(m, m.i, 0.05, MonsterCrowd.seen(null))
 	check(m.effects.has("status_freeze") and is_equal_approx(crowd._buf[15], Monster3D.tint(Monster3D.FREEZE, false).a), "a frozen one wears its ice, tinted")
