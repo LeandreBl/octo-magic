@@ -189,9 +189,18 @@ func report() -> void:
 	var calls := 0.0
 	for e in enemies:  # as often as _steer does: every other frame near its mage, every WAY_EVERY far
 		var to: Vector2 = e.target.position - e.position if is_instance_valid(e.target) else Vector2.ZERO
-		Arena.way(e.position, e.position + to, e.radius)
+		if e.boss:
+			Arena.way(e.position, e.position + to, e.radius)
+		else:  # down the crowd's flow field (Horde._flow)
+			Arena.down(horde._flow(e.radius), e.position, e.position + to, e.radius)
 		calls += 1.0 / (2.0 if to.length() < Horde.WAY_NEAR else Horde.WAY_EVERY)
 	var way := (Time.get_ticks_usec() - t) / 1000.0 * calls / maxf(enemies.size(), 1.0)
+	t = Time.get_ticks_usec()
+	var mages: Array = get_nodes_in_group("players").map(func(p): return p.position)
+	for s in horde._flows:  # each field walked once every FLOW_EVERY ticks
+		Arena.flow(mages, s)
+	var flow := (Time.get_ticks_usec() - t) / 1000.0
+	way += flow / Horde.FLOW_EVERY
 	t = Time.get_ticks_usec()
 	horde._bucket()  # as each physics tick does
 	for i in enemies.size():
@@ -225,6 +234,7 @@ func report() -> void:
 	for c in MonsterCrowd._all.values():  # the crowds' instances to the GPU
 		c._process(1.0 / 60.0)
 	var crowd := (Time.get_ticks_usec() - t) / 1000.0
+	print("BENCH flow fields=%d walked in %.2fms (once every %d ticks, in way)" % [horde._flows.size(), flow, Horde.FLOW_EVERY])
 	print("BENCH physics enemies=%.2fms: way=%.2fms apart=%.2fms slide=%.2fms rest=%.2fms (a physics frame)" % [whole, way, apart, slide, whole - way - apart - slide])
 	print("BENCH anim bosses=%.2fms bones=%.2fms on_screen=%d, the bodies' _process %.2fms, crowds' upload %.2fms" % [anim, bones, shown, bodies, crowd])
 

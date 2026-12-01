@@ -72,6 +72,19 @@ func _initialize() -> void:
 			failures += 1
 			printerr("FAIL: a boss walking to %s is stuck at %s" % [to, b])
 			break
+	# On the graveyard: the crowd's flow field (one Dijkstra for all, Horde._flow) leads from anywhere to the start.
+	for r in [16.0, 22.0]:
+		t = Time.get_ticks_usec()
+		Arena.flow([Arena.START, Arena.START + Vector2(600, 0)], r)
+		print("flow field of size %d in %.1f ms" % [r, (Time.get_ticks_usec() - t) / 1000.0])
+		var ground: Array = Arena.walkable(r)
+		for i in 60:
+			var from: Vector2 = ground[i * 101 % ground.size()]
+			var left := _walk(from, Arena.START, r)
+			if left > 40.0:
+				failures += 1
+				printerr("FAIL: a monster of radius %d from %s down the flow field stops %d px from the start" % [r, from, left])
+				break
 	# On the graveyard: from every grave, a monster reaches the start.
 	for g in Arena.spawns:
 		var left := _walk(Vector2(g[0], g[1]), Arena.START)
@@ -105,11 +118,14 @@ func _initialize() -> void:
 	quit(1 if failures else 0)
 
 
-## How far from `to` a monster (radius r, 80 px/s) walking from `from` ends after 90 s.
+## How far from `to` a monster (radius r, 80 px/s) walking from `from` ends
+## after 90 s: down a flow field to `to` (the crowd's, Horde._flow) up to 24
+## px, a boss down Arena.way.
 func _walk(from: Vector2, to: Vector2, r := 12.0) -> float:
 	var p := from
+	var field := Arena.flow([to], r)
 	for i in 5400:
 		if p.distance_to(to) < 12.0 + r:
 			break
-		p = Arena.slide(p, Arena.way(p, to, r) * 80.0 / 60.0, r)
+		p = Arena.slide(p, (Arena.down(field, p, to, r) if r <= 24.0 else Arena.way(p, to, r)) * 80.0 / 60.0, r)
 	return p.distance_to(to)

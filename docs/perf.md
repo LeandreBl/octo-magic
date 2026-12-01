@@ -288,3 +288,29 @@ frame; 96 at 1.25x) and on screen (`tests/shot.gd ... enemies=skeleton:80
 walk=1`) the crowd round the mage looked the same: the push apart already
 keeps them from piling up, and all of them heading for one point pack them
 anyway.
+
+# One flow field for the crowd (task #594)
+
+Every enemy used to walk its own `Arena.way`: a line-of-sight check to its
+mage, then down a BFS field to its mage's cell, cutting diagonals with more
+line-of-sight checks (~15 µs a call, every 2-6 ticks an enemy). Now
+(Emerson, "Crowd Pathfinding and Steering Using Flow Field Tiles", Game AI
+Pro; Treuille et al., "Continuum Crowds", 2006) `Horde._flow` walks one
+field per size class to every mage standing (`Arena.flow`: a Dijkstra on
+Dial's buckets over the 24 px grid, 8 ways at costs 5/7, no corner cut,
+flat arrays), once every `FLOW_EVERY` (6) ticks, each size on its own tick:
+~3.7 ms a field natively, whatever the crowd. Each enemy reads it
+(`Arena.down`, ~2.8 µs): straight at its mage when the field's way is about
+the straight line's length and the next cell that way is nearer by the
+field, else to the centre of its cheapest neighbouring cell. Bosses keep
+their own `Arena.way` (one at their size), pickups too.
+
+## Headless, native, base rerun the same session (`tests/bench_web.gd mobs=N`)
+```
+mobs  physics/tick (base)   enemies (base)   way (base)
+1000  26.6 (26.9)ms         21.8 (23.8)      1.67 (2.91)
+3000  75.8 (80.8)ms         70.7 (75.6)      3.61 (8.09)
+```
+`way` was already a small piece (6-10 % of a tick): the tick gains 1-6 %.
+The field is ~4 ms a walk in one tick out of 6 (a spike, not spread):
+if it shows on the web, walk it a slice of the grid a tick.

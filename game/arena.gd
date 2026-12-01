@@ -161,8 +161,118 @@ static func _grid(r: float) -> Dictionary:
 				todo.append(n)
 			links[c].append(n)
 			links[n].append(c)
-	_grids[R] = {"ground": ground, "links": links, "fields": {}, "near": {}}
+	var bits := PackedByteArray()  # Arena.flow's grid: a cell's links as bits, flat (FLOW_DIRS' first four)
+	bits.resize(size.x * size.y)
+	for c: Vector2i in links:
+		for n: Vector2i in links[c]:
+			bits[c.y * size.x + c.x] |= 1 << FLOW_DIRS.find(n - c)
+	_grids[R] = {"ground": ground, "links": links, "fields": {}, "near": {}, "bits": bits, "cols": size.x}
 	return _grids[R]
+
+
+## The ways a flow field steps: 4 straight (a link bit each), then 4 diagonal
+## (both straight steps around it linked: no corner cut).
+const FLOW_DIRS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN,
+	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
+const STRAIGHT := 5  # a flow field's step costs: 7/5 for a diagonal's sqrt(2)
+const DIAGONAL := 7
+const FAR := 1 << 30  # a flow field's cell no target is reached from
+
+
+## A flow field for the whole crowd (Emerson, "Crowd Pathfinding and Steering
+## Using Flow Field Tiles", Game AI Pro): the cost (STRAIGHT a step) from every
+## cell of radius r's grid to the nearest of the points `to`, over 8 ways.
+## One Dijkstra on Dial's buckets (the costs are small integers): its price is
+## the map's, not the crowd's. Read by Arena.down.
+static func flow(to: Array, r := 16.0) -> PackedInt32Array:
+	var grid: Dictionary = _grid(r)
+	var bits: PackedByteArray = grid.bits
+	var cols: int = grid.cols
+	var cost := PackedInt32Array()
+	cost.resize(bits.size())
+	cost.fill(FAR)
+	var steps := PackedInt32Array()
+	for d in FLOW_DIRS:
+		steps.append(d.y * cols + d.x)
+	var q := [[], [], [], [], [], [], [], []]  # cells by cost, modulo 8 (more than DIAGONAL)
+	var left := 0
+	for v: Vector2 in to:
+		var g: Variant = _nearest(v, r)
+		if g != null and cost[g.y * cols + g.x] != 0:
+			cost[g.y * cols + g.x] = 0
+			q[0].append(g.y * cols + g.x)
+			left += 1
+	var d := 0
+	while left > 0:
+		var b: Array = q[d & 7]
+		q[d & 7] = []
+		left -= b.size()
+		for c: int in b:
+			if cost[c] != d:  # reached cheaper since
+				continue
+			var m := _ways(bits, c, cols)
+			for k in 8:
+				if not m & (1 << k):
+					continue
+				var n := c + steps[k]
+				var nd := d + (STRAIGHT if k < 4 else DIAGONAL)
+				if nd < cost[n]:
+					cost[n] = nd
+					q[nd & 7].append(n)
+					left += 1
+		d += 1
+	return cost
+
+
+## The FLOW_DIRS a flow field steps from cell c (index), as bits: its links,
+## and the diagonals with both straight steps around them linked.
+static func _ways(bits: PackedByteArray, c: int, cols: int) -> int:
+	var m := bits[c]
+	if m & 5 == 5 and bits[c - 1] & 4 and bits[c - cols] & 1:
+		m |= 16
+	if m & 6 == 6 and bits[c + 1] & 4 and bits[c - cols] & 2:
+		m |= 32
+	if m & 9 == 9 and bits[c - 1] & 8 and bits[c + cols] & 1:
+		m |= 64
+	if m & 10 == 10 and bits[c + 1] & 8 and bits[c + cols] & 2:
+		m |= 128
+	return m
+
+
+## Which way a mover of radius r at `from` walks down a flow field (Arena.flow)
+## to its target `to` (one of the field's): straight at it when the field's
+## way from its cell is about as long as the straight line (nothing in
+## between) and that line steps into a cell nearer by the field (no wall
+## right there), else to the centre of its cheapest neighbouring cell. A few
+## reads, whatever the crowd.
+static func down(field: PackedInt32Array, from: Vector2, to: Vector2, r := 16.0) -> Vector2:
+	var grid: Dictionary = _grid(r)
+	var bits: PackedByteArray = grid.bits
+	var cols: int = grid.cols
+	var rows := bits.size() / cols
+	var at := Vector2i((from / CELL).floor()).clamp(Vector2i.ZERO, Vector2i(cols - 1, rows - 1))
+	var c := at.y * cols + at.x
+	var best := field[c]
+	var m := _ways(bits, c, cols) if bits[c] else 255  # off the grid (against a wall): any neighbour back onto it
+	var straight := (to - from).normalized()
+	if best == 0:
+		return straight
+	if best < FAR and best * CELL / STRAIGHT <= from.distance_to(to) * 1.08 + CELL:  # octile <= 1.08 x straight in the open
+		var k := FLOW_DIRS.find(Vector2i(Vector2.from_angle(snappedf(straight.angle(), PI / 4.0)).round()))
+		var n := at + FLOW_DIRS[k]
+		if m & (1 << k) and n.x >= 0 and n.y >= 0 and n.x < cols and n.y < rows and field[n.y * cols + n.x] < best:
+			return straight
+	var aim := at
+	for k in 8:
+		var n := at + FLOW_DIRS[k]
+		if not m & (1 << k) or n.x < 0 or n.y < 0 or n.x >= cols or n.y >= rows:
+			continue
+		if field[n.y * cols + n.x] < best:
+			best = field[n.y * cols + n.x]
+			aim = n
+	if aim == at:
+		return straight
+	return ((Vector2(aim) + Vector2(0.5, 0.5)) * CELL - from).normalized()
 
 
 ## Which way a mover of radius r at `from` walks to reach `to` around the

@@ -39,8 +39,9 @@ const DOOM_WARN := 0.6  # s: its doom flies onto the mage this long, then strike
 const BOSS_CATCH_UP := 1.2  # out of cast range, a boss walks this much faster than its mage
 const PREDICT_SHARE := 0.2  # of the enemies lead their mage: walk to cut it off, shoot where it will be
 const PREDICT_MAX := 1.5  # s: the farthest ahead they guess
-const WAY_EVERY := 6  # physics frames between two Arena.way of an enemy away from its mage (staggered)
+const WAY_EVERY := 6  # physics frames between two ways of an enemy away from its mage (staggered, _steer)
 const WAY_NEAR := 120.0  # px: closer to its mage, every other frame
+const FLOW_EVERY := 6  # physics frames between two flow fields to the mages (_flow)
 const DOT_EVERY := 0.5  # s between two numbers of its burns and poisons
 const CRIT_WINDOW := 0.25  # s a critical hit marks its hp drop (crit_at)
 const BIG_HIT := 0.3  # of its max hp in one hit: a big one (hit-stop, camera)
@@ -77,7 +78,7 @@ var speed := PackedFloat32Array()
 var knock := PackedVector2Array()
 var cooldown := PackedFloat32Array()  # s until its touch hurts again
 var windup := PackedFloat32Array()  # laser, teleport: standing still until it ends
-var way := PackedVector2Array()  # its last Arena.way (_steer)
+var way := PackedVector2Array()  # its last way (_steer)
 var age := PackedFloat32Array()
 var power := PackedFloat32Array()  # NS a enemy: each status's power
 var left := PackedFloat32Array()  # NS a enemy: s left of each status (0: none)
@@ -113,6 +114,7 @@ var _cols_n := 0  # cells across the map
 var _rows_n := 0
 var _near_r := 0.0  # the biggest radius among them
 var _stale := true  # moved, added or dropped since: rebuilt at the next near()
+var _flows := {}  # Arena size -> [physics frame walked, its Arena.flow to the mages]
 var _send_t := 0.0  # s since the last snapshot
 var _snaps := 0  # snapshots sent
 var sent_bytes := 0  # snapshot bytes sent (the bench's)
@@ -473,14 +475,14 @@ func _out_of(a: Vector2, ra: float, b: Vector2, rb: float, i: int) -> Vector2:
 
 
 ## The direction enemy f (index i) walks, `to`: from it to its mage. It goes
-## toward the mage around the walls (Arena.way: every WAY_EVERY frames when
-## far, every other one when near; a crowd's worth of them is the host's
-## heaviest work).
+## toward the mages around the walls down the crowd's flow field of its size
+## (_flow); a boss, alone at its size, down its own way to its mage
+## (Arena.way). Every WAY_EVERY frames when far, every other one when near.
 ## `seen`: whether its mage sees it (Foe.in_view).
 func _steer(f: Foe, i: int, to: Vector2, seen: bool) -> Vector2:
 	var ai := f.ai
 	if not way[i] or (Engine.get_physics_frames() + f.id) % (2 if to.length() < WAY_NEAR else WAY_EVERY) == 0:
-		way[i] = Arena.way(pos[i], pos[i] + to, radius[i])
+		way[i] = Arena.way(pos[i], pos[i] + to, radius[i]) if f.boss else Arena.down(_flow(radius[i]), pos[i], pos[i] + to, radius[i])
 	var w := way[i]
 	if f.predicts and w.dot(to.normalized()) > 0.9:  # in the open: cuts it off (around walls it follows the path)
 		w = f.lead(to, speed[i]).normalized()
@@ -492,6 +494,19 @@ func _steer(f: Foe, i: int, to: Vector2, seen: bool) -> Vector2:
 		"weave":
 			return w.rotated(sin(age[i] * 5.0) * 0.8) if w.dot(to.normalized()) > 0.9 else w  # weaves only in the open
 	return w
+
+
+## The flow field to the mages standing (to their bodies when all are down)
+## for the enemies of radius r's size: one for the whole crowd, walked again
+## every FLOW_EVERY physics frames (Arena.flow: a few ms).
+func _flow(r: float) -> PackedInt32Array:
+	var s := Arena._size(r)
+	var now := Engine.get_physics_frames()
+	if not _flows.has(s) or now - _flows[s][0] > FLOW_EVERY or (now % FLOW_EVERY == Arena.SIZES.find(s) and now != _flows[s][0]):  # each size on its own tick
+		var players := get_tree().get_nodes_in_group("players")
+		var up := players.filter(func(p): return p.hp > 0.0)
+		_flows[s] = [now, Arena.flow((up if up else players).map(func(p): return p.position), s)]
+	return _flows[s][1]
 
 
 ## Its statuses on, a bit each (STATUSES).
