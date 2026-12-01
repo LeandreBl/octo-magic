@@ -21,6 +21,7 @@ const FLASH := 0.12  # s of white when hit
 const RECOIL := 0.28  # m a hit throws the body back (look only: Horde.knock moves it)
 const LEAN := 1.1  # rad it leans back, per m of recoil
 const SQUASH := 0.2  # of its size a hit squashes it (wider, lower)
+const HEAD := 0.75  # the KayKit skeletons' heads (and helmets, hoods), x their own size
 ## Meters of footprint radius of each model at scale 1: a monster is scaled so
 ## that its body covers its hit circle (radius, in px).
 const FOOT := {"Skeleton_Minion": 0.5, "Skeleton_Warrior": 0.55, "Skeleton_Rogue": 0.5, "Skeleton_Mage": 0.6,
@@ -407,6 +408,9 @@ static func _template(look_name: String) -> Node3D:
 	skel.owner = null
 	skel.get_parent().remove_child(skel)
 	rig.add_child(skel)
+	var head := skel.find_bone("head")  # its rest scale: the moves (and MonsterCrowd's bake) keep it
+	skel.set_bone_rest(head, skel.get_bone_rest(head).scaled_local(Vector3.ONE * HEAD))
+	skel.set_bone_pose_scale(head, Vector3.ONE * HEAD)
 	var skin: Skin
 	var rigid := {}  # bone-attached meshes (hats, hoods, capes): bone -> [MeshInstance3D]
 	var parts := []  # [mesh, transform in its bone's space, bone] (-1: skinned)
