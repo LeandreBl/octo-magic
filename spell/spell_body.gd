@@ -243,7 +243,7 @@ func _channel() -> void:
 			from = e.position
 	else:
 		var gust := _stat("gust")  # Procella (Upgrades "hurricane"): an engine stat, not spell data
-		for e in Horde.all().duplicate():
+		for e in Horde.near(global_position, body.speed * _cone_scale()):
 			if _in_reach(e):
 				apply_effects(body.on_hit, global_position, e)
 				if gust > 0.0 and multiplayer.is_server():
@@ -281,7 +281,7 @@ func _beam_target() -> Horde.Foe:
 	var best: Horde.Foe = null
 	var best_score := INF
 	var half := maxf(deg_to_rad(body.angle) / 2.0, 0.001)
-	for e in Horde.all():
+	for e in Horde.near(global_position, body.speed * _cone_scale()):
 		var to: Vector2 = e.position - global_position
 		var score: float = to.length() * (1.0 + absf(angle_difference(dir.angle(), to.angle())) / half)
 		if score < best_score and _in_reach(e):
@@ -419,7 +419,7 @@ func _check_hits() -> void:
 		from_caster = false
 		to = from + dir * from.distance_to(to)
 	swept_from = global_position
-	for e in Horde.all().duplicate():
+	for e in Horde.near((from + to) / 2.0, from.distance_to(to) / 2.0 + body.size + HIT_MARGIN):
 		if hit_ids.has(e.get_instance_id()):
 			continue
 		if Geometry2D.get_closest_point_to_segment(e.position, from, to).distance_to(e.position) > body.size + e.radius + HIT_MARGIN:
@@ -506,11 +506,7 @@ func _targets(radius: float, pos: Vector2, target: Horde.Foe) -> Array:
 			radius = body.size  # a zone's own area
 		else:
 			return [target] if is_instance_valid(target) else []
-	var out := []
-	for e in Horde.all():
-		if pos.distance_to(e.position) <= radius + e.radius:
-			out.append(e)
-	return out
+	return Horde.near(pos, radius)
 
 
 ## The beam's arcs (paths) and the ground they light (lit): one leaving

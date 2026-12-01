@@ -272,7 +272,7 @@ func _physics_process(delta: float) -> void:
 	_angle = lerp_angle(_angle, heading.angle(), minf(1.0, 12.0 * delta))
 	var t := Arena.clock
 	var near := []  # the enemies within a tentacle's reach: its obstacles
-	for e in Horde.all():
+	for e in Horde.near(global_position, (Tentacle.ROOT + Tentacle.LENGTH) * SIZE):
 		if e.position.distance_to(global_position) < (Tentacle.ROOT + Tentacle.LENGTH) * SIZE + e.radius:
 			near.append([e.position, e.radius])
 	_show()
