@@ -569,6 +569,8 @@ func _test_waves() -> void:
 		var plan := RunState.wave_plan(w)
 		check(RunState.is_boss(plan[0]) and plan.count(plan[0]) == 1, "boss wave")
 		check(plan[0] == RunState.BOSSES[mini(w, RunState.BOSSES.keys().max())], "the boss of wave %d" % w)
+	var w50 := RunState.wave_plan(50)
+	check(w50.size() == 1001 and w50.count("skeleton") == 1000 and RunState.is_boss(w50[0]), "wave 50: its boss and 1000 skeletons")
 	var attacks := []
 	for k in ["bone_herald", "pyre_lord", "blight_eye"]:  # each one adds an attack
 		var types: Array = RunState.ENEMIES[k].spells.map(func(sp): return sp.type)

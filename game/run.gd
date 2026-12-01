@@ -321,6 +321,9 @@ const ZOMBIES := ["zombie", "rotting_zombie"]
 ## The special waves, in turn: zombies only, lots of one kind (swarm), few
 ## tanky kinds (elite), hundreds of skeletons (horde).
 const WAVE_TYPES := ["zombies", "swarm", "elite", "horde"]
+## Fixed waves: wave -> kind -> how many, always (no MORE, no mix); a boss
+## wave keeps its boss, these replace its escort.
+const SPECIAL_WAVES := {50: {"skeleton": 1000}}
 
 
 ## The type of wave `w`: "boss", "mix" or one of WAVE_TYPES, in turn: the
@@ -358,6 +361,11 @@ static func wave_plan(w: int) -> Array:
 		"swarm":
 			pool = [pool[rng.randi() % pool.size()]]
 			n = 10 + w * 3
+	if SPECIAL_WAVES.has(w):
+		for k in SPECIAL_WAVES[w]:
+			for i in SPECIAL_WAVES[w][k]:
+				out.append(k)
+		return out
 	if wave_type(w) == "mix":
 		n *= rng.randf_range(0.5, 1.8)  # a big wave or a small one
 	var weights := PackedFloat32Array(pool.map(func(k): return ENEMIES[k].weight * minf(1.0, (w - ENEMIES[k].from + 1) / RAMP)))
