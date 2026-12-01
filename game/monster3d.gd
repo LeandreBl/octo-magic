@@ -205,16 +205,24 @@ static func rate(st: int) -> float:
 	return 0.0 if st & (FREEZE | STUN) else 0.5 if st & SLOW else 1.0
 
 
-## The move (MOVES) a body of `look` plays: its act (Horde SPELL_ANIM) while
-## `act_t` s of it are left, else walking (running when fast) or idle:
-## [move, s it lasts (0: its own pace), its pace (a walk's stride)].
-static func want(look_name: String, act: String, act_t: float, act_len: float, moving: bool, speed: float, s: float) -> Array:
-	if act_t > 0.0 and act != "":
-		return [act_move(look_name, act), act_len, 1.0]
+## The move (MOVES) a body of `look` plays: its act (Horde SPELL_ANIM, ""
+## when none), else walking (running: `runs`) or idle.
+static func want(look_name: String, act: String, moving: bool, runs: bool) -> String:
+	if act != "":
+		return act_move(look_name, act)
 	if moving:
-		var run := speed >= RUN_FROM and move_anim(look_name, "run") != ""
-		return ["run" if run else "walk", 0.0, speed * View.PX / ((STRIDE_RUN if run else STRIDE) * s)]
-	return ["idle", 0.0, 1.0]
+		return "run" if runs else "walk"
+	return "idle"
+
+
+## Whether a body of `look` walking at `speed` px/s runs.
+static func runs(look_name: String, speed: float) -> bool:
+	return speed >= RUN_FROM and move_anim(look_name, "run") != ""
+
+
+## A walk's (a run's) pace at `speed` px/s for a body of scale `s`: its feet do not slide.
+static func pace(speed: float, run: bool, s: float) -> float:
+	return speed * View.PX / ((STRIDE_RUN if run else STRIDE) * s)
 
 
 ## Its basis (scale `s`) leaning away from its hit's throw `kick` (m) and
@@ -278,11 +286,13 @@ func follow(f: Object, delta: float) -> void:
 	if age < rise:  # climbs out of the ground
 		position.y -= (1.0 - ease(age / rise, 0.4)) * height()
 	var st: int = f.bits()
-	var want := want(look, f.act, f.act_time, f.act_len, f.moving, f.speed, _scale)
-	if want[0] != move or want[0] == "idle" and _ended():
-		play(want[0], want[1])
+	var acting: bool = f.act_time > 0.0 and f.act != ""
+	var run := runs(look, f.speed)
+	var m := want(look, f.act if acting else "", f.moving, run)
+	if m != move or m == "idle" and _ended():
+		play(m, f.act_len if acting else 0.0)
 	if move in ["idle", "walk", "run"] and anim:
-		anim.speed_scale = clampf(want[2], 0.5, 2.5)
+		anim.speed_scale = clampf(1.0 if acting or not f.moving else pace(f.speed, run, _scale), 0.5, 2.5)
 	hurt_flash(f.hp, delta)
 	_kick *= exp(-10.0 * delta)
 	position += _kick

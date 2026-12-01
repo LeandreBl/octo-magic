@@ -66,7 +66,8 @@ var windup := PackedFloat32Array()  # laser, teleport: standing still until it e
 var way := PackedVector2Array()  # its last Arena.way (_steer)
 var age := PackedFloat32Array()
 var power := PackedFloat32Array()  # NS a enemy: each status's power
-var left := PackedFloat32Array()  # NS a enemy: s left of each status (0: none; peers: 1 while on)
+var left := PackedFloat32Array()  # NS a enemy: s left of each status (0: none)
+var st := PackedByteArray()  # its statuses on, a bit each (STATUSES; peers: from the snapshots)
 # --- its look (every peer) ---
 var angle := PackedFloat32Array()  # its heading: from its moves (or the nearest mage), the same on every peer
 var last := PackedVector2Array()  # where it stood at the last tick
@@ -84,12 +85,18 @@ var b_squash := PackedFloat32Array()  # how hard its last hit squashes it, 0 .. 
 var b_kick := PackedVector3Array()  # m its last hit threw it back, easing back
 var b_hp := PackedFloat32Array()  # hp at the last frame: a drop flashes it
 var _cols := []  # [array, slots an enemy]: every array above
-var _near := {}  # cell -> PackedInt32Array of indices, for one physics tick (_bucket)
+# The enemies sorted by NEAR cell of the map, once a tick (_bucket): a cell's
+# are _items[_start[c] .. _start[c + 1]].
+var _cell := PackedInt32Array()  # each one's cell
+var _start := PackedInt32Array()
+var _items := PackedInt32Array()
+var _cols_n := 0  # cells across the map
+var _rows_n := 0
 var _near_r := 0.0  # the biggest radius among them
 
 
 func _init() -> void:
-	for c in [pos, hp, radius, speed, knock, cooldown, windup, way, age, angle, last, moving, act_t,
+	for c in [pos, hp, radius, speed, knock, cooldown, windup, way, age, st, angle, last, moving, act_t,
 			b_age, b_t, b_rate, b_pace, b_from, b_blend, b_flash, b_squash, b_kick, b_hp]:
 		_cols.append([c, 1])
 	_cols.append([power, NS])
@@ -166,6 +173,7 @@ func _add(id: int, kind: String, stats: Dictionary, at: Vector2, life: float, fr
 	f.look = stats.get("look", kind) if Monster3D.LOOKS.has(stats.get("look", kind)) else "skeleton"
 	f.lift = Monster3D.LOOKS[f.look].get("float", 0.0)
 	f.scale = Monster3D.scale_for(f.look, stats.radius)
+	f.runs = Monster3D.runs(f.look, stats.speed)
 	if Monster3D.crowded(f.look):
 		f.crowd = MonsterCrowd.of(f.look)
 		_play_clip(f, i, "idle", 0.0)
@@ -284,29 +292,37 @@ func _think(f: Foe, i: int, delta: float, players: Array, mage: Node2D) -> void:
 			if not f.target or pos[i].distance_squared_to(p.position) < pos[i].distance_squared_to(f.target.position):
 				f.target = p
 	var slow := 1.0
-	for s in NS:
-		var k := i * NS + s
-		if left[k] <= 0.0:
-			continue
-		left[k] -= delta
-		match s:
-			0, 1: f.take_damage(power[k] * delta)  # burn, poison
-			2: slow *= 1.0 / (1.0 + power[k] * 0.5)
-			_: slow = 0.0  # frozen, stunned
-		if left[k] <= 0.0:
-			left[k] = 0.0
-			power[k] = 0.0
+	if st[i]:
+		for s in NS:
+			var k := i * NS + s
+			if left[k] <= 0.0:
+				continue
+			left[k] -= delta
+			match s:
+				0, 1: f.take_damage(power[k] * delta)  # burn, poison
+				2: slow *= 1.0 / (1.0 + power[k] * 0.5)
+				_: slow = 0.0  # frozen, stunned
+			if left[k] <= 0.0:
+				left[k] = 0.0
+				power[k] = 0.0
+				st[i] &= ~(1 << s)
 	if hp[i] <= 0.0 or not is_instance_valid(f.target):
 		return
 	var target := f.target
 	var fallen: bool = target.hp <= 0.0  # every mage down: the horde still flocks onto its body (main.gd DYING)
-	for l in [] if fallen else f.later.duplicate():
-		l[0] -= delta
-		if l[0] <= 0.0:
-			f.later.erase(l)
-			l[1].call()
+	if f.later and not fallen:
+		for l in f.later.duplicate():
+			l[0] -= delta
+			if l[0] <= 0.0:
+				f.later.erase(l)
+				l[1].call()
 	var to := target.position - pos[i]
-	var motion := _steer(f, i, to) * f.walk_speed(to) * slow
+	var r := radius[i]
+	var seen := absf(to.x) <= VIEW.x - r and absf(to.y) <= VIEW.y - r  # Foe.in_view
+	var walk := speed[i]
+	if f.boss and not seen:  # Foe.walk_speed
+		walk = maxf(walk, target.stats.speed * BOSS_CATCH_UP)
+	var motion := _steer(f, i, to, seen) * walk * slow
 	windup[i] -= delta
 	if windup[i] > 0.0:
 		motion = Vector2.ZERO
@@ -326,11 +342,11 @@ func _think(f: Foe, i: int, delta: float, players: Array, mage: Node2D) -> void:
 		return
 	if to.length() < radius[i] + target.radius + TOUCH_REACH and cooldown[i] <= 0.0:
 		cooldown[i] = 0.6
-		target.hurt(f.damage, f.data.get("fire", false))
+		target.hurt(f.damage, f.fire)
 		f._afflict(target)
 		if act_t[i] <= 0.0:
 			f.play("attack", 0.4)
-	var spells: Array = f.data.get("spells", [])
+	var spells := f.spells
 	for k in spells.size():
 		f.timers[k] -= delta * slow
 		if f.timers[k] <= 0.0 and windup[i] <= 0.0 and f.cast(spells[k], to):
@@ -339,17 +355,29 @@ func _think(f: Foe, i: int, delta: float, players: Array, mage: Node2D) -> void:
 				f.play(SPELL_ANIM[spells[k].type][0], SPELL_ANIM[spells[k].type][1])
 
 
-## The enemies bucketed by NEAR cell, once a tick: each looks for the ones it
-## overlaps around it, not through the whole crowd.
+## The enemies sorted by NEAR cell of the map, once a tick (a counting
+## sort): each looks for the ones it overlaps in the cells around it, not
+## through the whole crowd.
 func _bucket() -> void:
-	_near = {}
+	var n := foes.size()
+	_cols_n = ceili(Arena.RECT.end.x / NEAR)
+	_rows_n = ceili(Arena.RECT.end.y / NEAR)
+	_start.resize(_cols_n * _rows_n + 1)
+	_start.fill(0)
+	_cell.resize(n)
+	_items.resize(n)
 	_near_r = 0.0
-	for i in foes.size():
+	for i in n:
 		_near_r = maxf(_near_r, radius[i])
-		var c := Vector2i((pos[i] / NEAR).floor())
-		if not _near.has(c):
-			_near[c] = PackedInt32Array()
-		_near[c].append(i)
+		var c := clampi(int(pos[i].y / NEAR), 0, _rows_n - 1) * _cols_n + clampi(int(pos[i].x / NEAR), 0, _cols_n - 1)
+		_cell[i] = c
+		_start[c + 1] += 1
+	for c in _cols_n * _rows_n:
+		_start[c + 1] += _start[c]
+	var fill := _start.duplicate()
+	for i in n:
+		_items[fill[_cell[i]]] = i
+		fill[_cell[i]] += 1
 
 
 ## How far enemy i moves to get out of the living ones it overlaps: half of
@@ -357,14 +385,21 @@ func _bucket() -> void:
 func _apart(i: int) -> Vector2:
 	var out := Vector2.ZERO
 	var me := pos[i]
-	var reach := Vector2.ONE * (radius[i] + _near_r)
-	var lo := Vector2i(((me - reach) / NEAR).floor())
-	var hi := Vector2i(((me + reach) / NEAR).floor())
-	for x in range(lo.x, hi.x + 1):  # as far as the biggest of them touches it
-		for y in range(lo.y, hi.y + 1):
-			for j in _near.get(Vector2i(x, y), PackedInt32Array()):
+	var r := radius[i]
+	var reach := r + _near_r
+	var x0 := clampi(int((me.x - reach) / NEAR), 0, _cols_n - 1)  # as far as the biggest of them touches it
+	var x1 := clampi(int((me.x + reach) / NEAR), 0, _cols_n - 1)
+	var y0 := clampi(int((me.y - reach) / NEAR), 0, _rows_n - 1)
+	var y1 := clampi(int((me.y + reach) / NEAR), 0, _rows_n - 1)
+	for y in range(y0, y1 + 1):
+		for c in range(y * _cols_n + x0, y * _cols_n + x1 + 1):
+			for k in range(_start[c], _start[c + 1]):
+				var j := _items[k]
 				if j != i and hp[j] > 0.0:
-					out += _out_of(me, radius[i], pos[j], radius[j], i)
+					var d := me - pos[j]
+					var min_d := r + radius[j]
+					if d.length_squared() < min_d * min_d:
+						out += (d.normalized() if d else Vector2.from_angle(foes[i].id)) * (min_d - d.length()) * 0.5
 	return out
 
 
@@ -382,14 +417,15 @@ func _out_of(a: Vector2, ra: float, b: Vector2, rb: float, i: int) -> Vector2:
 ## toward the mage around the walls (Arena.way: every WAY_EVERY frames when
 ## far, every other one when near; a crowd's worth of them is the host's
 ## heaviest work).
-func _steer(f: Foe, i: int, to: Vector2) -> Vector2:
-	var ai: String = f.data.get("ai", "chase")
+## `seen`: whether its mage sees it (Foe.in_view).
+func _steer(f: Foe, i: int, to: Vector2, seen: bool) -> Vector2:
+	var ai := f.ai
 	if not way[i] or (Engine.get_physics_frames() + f.id) % (2 if to.length() < WAY_NEAR else WAY_EVERY) == 0:
 		way[i] = Arena.way(pos[i], pos[i] + to, radius[i])
 	var w := way[i]
 	if f.predicts and w.dot(to.normalized()) > 0.9:  # in the open: cuts it off (around walls it follows the path)
 		w = f.lead(to, speed[i]).normalized()
-	if ai != "chase" and not f.in_view(to) and not f.snipes():  # too far to cast: walks in
+	if ai != "chase" and not seen and not f.snipes():  # too far to cast: walks in
 		return w
 	match ai:
 		"still":
@@ -401,11 +437,7 @@ func _steer(f: Foe, i: int, to: Vector2) -> Vector2:
 
 ## Its statuses on, a bit each (STATUSES).
 func bits(i: int) -> int:
-	var b := 0
-	for s in NS:
-		if left[i * NS + s] > 0.0:
-			b |= 1 << s
-	return b
+	return st[i]
 
 
 # --- snapshots (host -> peers) -------------------------------------------------
@@ -419,21 +451,18 @@ func _send() -> void:
 		var ids := PackedInt32Array()
 		var at := PackedVector2Array()
 		var life := PackedFloat32Array()
-		var st := PackedByteArray()
 		ids.resize(n)
 		at.resize(n)
 		life.resize(n)
-		st.resize(n)
 		for k in n:
 			ids[k] = foes[s + k].id
 			at[k] = pos[s + k]
 			life[k] = hp[s + k]
-			st[k] = bits(s + k)
-		_snap.rpc(ids, at, life, st)
+		_snap.rpc(ids, at, life, st.slice(s, s + n))
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _snap(ids: PackedInt32Array, at: PackedVector2Array, life: PackedFloat32Array, st: PackedByteArray) -> void:
+func _snap(ids: PackedInt32Array, at: PackedVector2Array, life: PackedFloat32Array, bits_on: PackedByteArray) -> void:
 	for k in ids.size():
 		var f: Foe = _by_id.get(ids[k])
 		if not f:
@@ -441,8 +470,7 @@ func _snap(ids: PackedInt32Array, at: PackedVector2Array, life: PackedFloat32Arr
 		var i := f.i
 		pos[i] = at[k]
 		hp[i] = life[k]
-		for s in NS:
-			left[i * NS + s] = 1.0 if st[k] & (1 << s) else 0.0
+		st[i] = bits_on[k]
 
 
 # --- the look (every peer) ---------------------------------------------------------
@@ -513,13 +541,13 @@ func _pose(f: Foe, i: int, delta: float, seen: Rect2) -> void:
 	var yaw := View.yaw(angle[i]) + PI  # the models face +z
 	if b_age[i] < Monster3D.RISE:  # climbs out of the ground
 		at.y -= (1.0 - ease(b_age[i] / Monster3D.RISE, 0.4)) * f.height()
-	var st := bits(i)
-	var rate := Monster3D.rate(st)
-	var want := Monster3D.want(f.look, f.act, act_t[i], f.act_len, moving[i] == 1, speed[i], f.scale)
-	if want[0] != f.move or want[0] == "idle" and MonsterCrowd.ended(f.clip, b_t[i]):
-		_play_clip(f, i, want[0], want[1])
-	if f.move in ["idle", "walk", "run"]:
-		b_pace[i] = clampf(want[2], 0.5, 2.5)
+	var bits_on := st[i]
+	var acting := act_t[i] > 0.0 and f.act != ""
+	var m := Monster3D.want(f.look, f.act if acting else "", moving[i] == 1, f.runs)
+	if m != f.move or m == "idle" and MonsterCrowd.ended(f.clip, b_t[i]):
+		_play_clip(f, i, m, f.act_len if acting else 0.0)
+	if f.move == "idle" or f.move == "walk" or f.move == "run":
+		b_pace[i] = clampf(1.0 if acting or not moving[i] else Monster3D.pace(speed[i], f.runs, f.scale), 0.5, 2.5)
 	if b_hp[i] >= 0.0 and hp[i] < b_hp[i] - 0.5:  # its hp dropped: a white flash and a jolt
 		b_flash[i] = Monster3D.FLASH
 		b_squash[i] = maxf(b_squash[i], 0.3)
@@ -530,20 +558,20 @@ func _pose(f: Foe, i: int, delta: float, seen: Rect2) -> void:
 		basis = Monster3D.lean(b_kick[i], yaw, b_squash[i] * maxf(b_flash[i], 0.0) / Monster3D.FLASH, f.scale)
 	b_kick[i] *= exp(-10.0 * delta)
 	at += b_kick[i]
-	if st != f.worn:
+	if bits_on != f.worn:
 		if not f.fx:
 			f.fx = Node3D.new()
 			add_child(f.fx)
-		Monster3D.wear(f.effects, f.fx, f.look, radius[i] * View.PX, f.height(), st)
-		f.worn = st
+		Monster3D.wear(f.effects, f.fx, f.look, radius[i] * View.PX, f.height(), bits_on)
+		f.worn = bits_on
 	if f.fx:
 		f.fx.position = at
 		f.fx.rotation.y = yaw
-	var dt := delta * rate
+	var dt := delta * Monster3D.rate(bits_on)
 	b_t[i] += dt * b_rate[i] * b_pace[i]
 	b_blend[i] = maxf(b_blend[i] - dt / Monster3D.BLEND, 0.0)
 	if seen.has_point(Vector2(at.x, at.z)):
-		f.crowd.put(Transform3D(Basis(Vector3.UP, yaw) * basis, at), Monster3D.tint(st, b_flash[i] > 0.0),
+		f.crowd.put(Transform3D(Basis(Vector3.UP, yaw) * basis, at), Monster3D.tint(bits_on, b_flash[i] > 0.0),
 			MonsterCrowd.pose(f.clip, b_t[i], b_from[i], b_blend[i], 0.0))
 
 
@@ -624,6 +652,10 @@ class Foe extends Object:
 	var id := 0  # the same on every peer
 	var kind := "skeleton"
 	var data := {}  # its Run.ENEMIES entry, scaled to the wave
+	var ai := "chase"  # data's, read every tick
+	var spells := []
+	var boss := false
+	var fire := false
 	var max_hp := 20.0
 	var damage := 10.0  # of its touch
 	var xp := 1
@@ -650,6 +682,7 @@ class Foe extends Object:
 	var lift := 0.0  # m it floats
 	var clip := []  # MonsterCrowd.clips entry playing
 	var move := ""  # the move it plays (Monster3D.MOVES)
+	var runs := false  # runs rather than walks (Monster3D.runs)
 	var fx: Node3D  # its effects' node (auras, statuses), once it wears some
 	var effects := {}  # fx name -> its node
 	var worn := 0  # the statuses its effects show (bits)
@@ -677,12 +710,12 @@ class Foe extends Object:
 		get: return h.moving[i] == 1
 	var act_time: float:
 		get: return h.act_t[i]
-	## Its statuses: name -> [power, s left] (a copy; peers know only which are on).
+	## Its statuses: name -> [power, s left] (a copy, host).
 	var statuses: Dictionary:
 		get:
 			var out := {}
 			for s in NS:
-				if h.left[i * NS + s] > 0.0:
+				if h.st[i] & (1 << s):
 					out[STATUSES[s]] = [h.power[i * NS + s], h.left[i * NS + s]]
 			return out
 
@@ -696,8 +729,12 @@ class Foe extends Object:
 		damage = s.damage
 		xp = s.xp
 		gold = s.gold
+		ai = s.get("ai", "chase")
+		spells = s.get("spells", [])
+		boss = s.get("boss", false)
+		fire = s.get("fire", false)
 		predicts = randf() < PREDICT_SHARE
-		timers = s.get("spells", []).map(func(sp): return sp.every * randf_range(0.5, 1.0))
+		timers = spells.map(func(sp): return sp.every * randf_range(0.5, 1.0))
 
 	func bits() -> int:
 		return h.bits(i)
@@ -718,16 +755,19 @@ class Foe extends Object:
 			h._die(self)
 
 	func add_status(status: String, p: float, duration: float) -> void:
-		var k := i * NS + STATUSES.find(status)
-		if k < i * NS:
+		var s := STATUSES.find(status)
+		if s < 0 or duration <= 0.0:
 			return
+		var k := i * NS + s
 		h.power[k] = maxf(h.power[k], p)
 		h.left[k] = maxf(h.left[k], duration)
+		h.st[i] |= 1 << s
 
 	func clear_status(status: String) -> void:
-		var k := i * NS + STATUSES.find(status)
-		h.power[k] = 0.0
-		h.left[k] = 0.0
+		var s := STATUSES.find(status)
+		h.power[i * NS + s] = 0.0
+		h.left[i * NS + s] = 0.0
+		h.st[i] &= ~(1 << s)
 
 	func push(velocity: Vector2) -> void:
 		knock += velocity * data.get("heavy", 1.0)
@@ -761,7 +801,7 @@ class Foe extends Object:
 	## Its walking speed toward its mage (`to`): a boss out of cast range
 	## (in_view) outruns the mage, so kiting never keeps it from casting.
 	func walk_speed(to: Vector2) -> float:
-		if data.get("boss", false) and not in_view(to):
+		if boss and not in_view(to):
 			return maxf(speed, target.stats.speed * BOSS_CATCH_UP)
 		return speed
 
@@ -777,7 +817,7 @@ class Foe extends Object:
 
 	## The direction its AI walks toward its mage (`to`: from it to the mage).
 	func steer(to: Vector2) -> Vector2:
-		return h._steer(self, i, to)
+		return h._steer(self, i, to, in_view(to))
 
 	## Casts spell `sp` at its mage (`to`: from it to the mage). False when it
 	## does not fit now (out of reach, too many enemies...): tried again next frame.
