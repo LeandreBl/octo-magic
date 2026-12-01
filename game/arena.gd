@@ -302,7 +302,7 @@ static func _buckets(bs: Array) -> Dictionary:
 ## How far `me` moves to get out of the living `others` (nodes with position,
 ## radius and hp) it overlaps: half of each overlap, the other one moving the
 ## other half on its own turn. Feed it to slide, to stay off the walls.
-## Enemies: feed it neighbours, not the whole crowd (O(n²) a frame).
+## (The enemies push apart in the Horde, bucketed: not the whole crowd, O(n²) a frame.)
 static func apart(me: Node2D, others: Array) -> Vector2:
 	var out := Vector2.ZERO
 	for o in others:
@@ -312,34 +312,6 @@ static func apart(me: Node2D, others: Array) -> Vector2:
 		var min_d: float = me.radius + o.radius
 		if d.length_squared() < min_d * min_d:
 			out += (d.normalized() if d else Vector2.from_angle(me.get_instance_id())) * (min_d - d.length()) * 0.5
-	return out
-
-
-const NEAR := 32.0  # px: neighbours' cell
-static var _near := {}  # cell -> its nodes, for one physics frame (neighbours)
-static var _near_frame := -1
-static var _near_r := 0.0  # the biggest radius among them
-
-
-## The enemies that may overlap `me` (in its cell or around it), for apart:
-## they are bucketed once per physics frame, not all scanned per mover.
-static func neighbours(me: Node2D) -> Array:
-	if _near_frame != Engine.get_physics_frames():
-		_near_frame = Engine.get_physics_frames()
-		_near = {}
-		_near_r = 0.0
-		for n in me.get_tree().get_nodes_in_group("enemies"):
-			_near_r = maxf(_near_r, n.radius)
-			var c := Vector2i((n.position / NEAR).floor())
-			if not _near.has(c):
-				_near[c] = []
-			_near[c].append(n)
-	var lo := Vector2i(((me.position - Vector2.ONE * (me.radius + _near_r)) / NEAR).floor())
-	var hi := Vector2i(((me.position + Vector2.ONE * (me.radius + _near_r)) / NEAR).floor())
-	var out := []
-	for x in range(lo.x, hi.x + 1):  # as far as the biggest of them touches it
-		for y in range(lo.y, hi.y + 1):
-			out.append_array(_near.get(Vector2i(x, y), []))
 	return out
 
 

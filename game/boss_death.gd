@@ -16,7 +16,7 @@ const SHAKE := 0.6  # m of camera shake at the big blast (calibration knob)
 
 var look := "boss"
 var radius := 58.0
-var angle := PI / 2.0  # its heading, as enemy.gd turns it
+var angle := PI / 2.0  # its heading, as the Horde turns it
 var age := 0.0
 var body: Monster3D
 var _blasts := []  # [time s, offset px, size px]

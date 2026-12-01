@@ -1,8 +1,8 @@
 class_name SpellBody
 extends Node2D
 ## Runtime of one emitted body (bolt or zone). Reads a sanitized body dict.
-## Targets are nodes in the "enemies" group exposing: radius,
-## take_damage(amount), add_status(name, power, duration), push(velocity).
+## Targets are the Horde's enemies (Horde.Foe: position, radius,
+## take_damage(amount), add_status(name, power, duration), push(velocity)).
 ## The caster exposes heal(amount).
 ## It plays on the 2D plane; its look is a SpellVfx (3D), built from its data.
 
@@ -23,7 +23,7 @@ var homing := false  # auto-aim: no lifetime, see _physics_process
 var depth := 0  # 0 = cast by the player, n = sub-cast n levels deep
 var anchor := Vector2.ZERO  # beam / cone: offset from the caster, kept while it moves
 var struck := false  # beam / cone: strike once, when cast
-var target: Node2D  # beam: the enemy the arc grips
+var target: Horde.Foe  # beam: the enemy the arc grips
 var links: Array = []  # beam: the enemies the arc jumps on to from its target (the caster's "chain" stat)
 var paths: Array = []  # beam: its arcs as world polylines (PackedVector2Array), the gripped one first, then each Catena link
 var lit: PackedVector2Array = []  # beam: world points along its arcs lighting the ground (Arena)
@@ -99,7 +99,7 @@ static func _directions(emit: Dictionary, pos: Vector2, aim: Vector2, world: Nod
 	if emit.pattern == "nearest":
 		var e := nearest_enemy(world, pos, {})
 		if e:
-			base = (e.global_position - pos).normalized()
+			base = (e.position - pos).normalized()
 	var out := []
 	for i in n:
 		var a := 0.0
@@ -114,13 +114,13 @@ static func _directions(emit: Dictionary, pos: Vector2, aim: Vector2, world: Nod
 	return out
 
 
-static func nearest_enemy(world: Node, pos: Vector2, exclude: Dictionary) -> Node2D:
-	var best: Node2D = null
+static func nearest_enemy(_world: Node, pos: Vector2, exclude: Dictionary) -> Horde.Foe:
+	var best: Horde.Foe = null
 	var best_d := INF
-	for e in world.get_tree().get_nodes_in_group("enemies"):
+	for e in Horde.all():
 		if exclude.has(e.get_instance_id()):
 			continue
-		var d := pos.distance_squared_to(e.global_position)
+		var d := pos.distance_squared_to(e.position)
 		if d < best_d:
 			best_d = d
 			best = e
@@ -178,7 +178,7 @@ func _move(delta: float) -> void:
 			"homing":
 				var e := nearest_enemy(get_parent(), global_position, hit_ids)
 				if e:
-					var diff := angle_difference(dir.angle(), (e.global_position - global_position).angle())
+					var diff := angle_difference(dir.angle(), (e.position - global_position).angle())
 					# Turn rate grows with speed (turning radius about 50 px /
 					# strength), so fast bolts don't circle a target inside it.
 					var rate: float = m.strength * maxf(3.0, speed / 50.0)
@@ -200,7 +200,7 @@ func _move(delta: float) -> void:
 	position += dir * speed * delta + offset
 	if homing:
 		if global_position.distance_to(origin) > 1500.0 \
-				and get_tree().get_nodes_in_group("enemies").is_empty():
+				and Horde.all().is_empty():
 			queue_free()
 	elif global_position.distance_to(origin) > 1500.0:  # about off-screen
 		queue_free()
@@ -237,17 +237,17 @@ func _channel() -> void:
 		for e in ([target] if target else []) + links:
 			if e != target:  # each Catena jump deals CHAIN_SHARE of the one before
 				hits = hits.map(func(f): return f.merged({"amount": f.amount * CHAIN_SHARE}, true) if f.type == "damage" else f)
-			apply_effects(hits, e.global_position if e != target else global_position, e)
+			apply_effects(hits, e.position if e != target else global_position, e)
 			_stun(e)
 			_bleed(e, from)
-			from = e.global_position
+			from = e.position
 	else:
 		var gust := _stat("gust")  # Procella (Upgrades "hurricane"): an engine stat, not spell data
-		for e in get_tree().get_nodes_in_group("enemies"):
+		for e in Horde.all().duplicate():
 			if _in_reach(e):
 				apply_effects(body.on_hit, global_position, e)
 				if gust > 0.0 and multiplayer.is_server():
-					e.push((e.global_position - global_position).normalized() * gust)
+					e.push((e.position - global_position).normalized() * gust)
 				_chill(e)
 				_harden(e)
 				_bleed(e, global_position)
@@ -262,8 +262,8 @@ func _channel() -> void:
 
 ## Within `speed` px and `angle` degrees (full width) around the aim; a cone
 ## scaled by its caster's "cone" stat.
-func _in_reach(e: Node2D) -> bool:
-	var to := e.global_position - global_position
+func _in_reach(e: Horde.Foe) -> bool:
+	var to := e.position - global_position
 	var k := _cone_scale()
 	return to.length() <= body.speed * k + e.radius \
 		and absf(angle_difference(dir.angle(), to.angle())) <= deg_to_rad(body.angle) * k / 2.0
@@ -277,12 +277,12 @@ func _cone_scale() -> float:
 
 ## Each cast (tick) the arc grips the enemy in reach that is both nearest and
 ## closest to the aim: no lock. At the angle's edge an enemy counts as twice as far.
-func _beam_target() -> Node2D:
-	var best: Node2D = null
+func _beam_target() -> Horde.Foe:
+	var best: Horde.Foe = null
 	var best_score := INF
 	var half := maxf(deg_to_rad(body.angle) / 2.0, 0.001)
-	for e in get_tree().get_nodes_in_group("enemies"):
-		var to: Vector2 = e.global_position - global_position
+	for e in Horde.all():
+		var to: Vector2 = e.position - global_position
 		var score: float = to.length() * (1.0 + absf(angle_difference(dir.angle(), to.angle())) / half)
 		if score < best_score and _in_reach(e):
 			best_score = score
@@ -300,8 +300,8 @@ func _chain() -> Array:
 	var from := target
 	while from and out.size() < n:
 		hit[from.get_instance_id()] = true
-		var next := nearest_enemy(get_parent(), from.global_position, hit)
-		if not next or from.global_position.distance_to(next.global_position) > CHAIN_REACH + next.radius:
+		var next := nearest_enemy(get_parent(), from.position, hit)
+		if not next or from.position.distance_to(next.position) > CHAIN_REACH + next.radius:
 			break
 		out.append(next)
 		from = next
@@ -318,16 +318,16 @@ func _stat(key: String) -> float:
 ## The Ventus Algidus skill (Upgrades "chill_wind"): a cone slows what it
 ## strikes by its caster's "chill" stat (a speed fraction) for CHILL_TIME.
 ## An engine stat, not spell data: no forged spell has it.
-func _chill(e: Node2D) -> void:
+func _chill(e: Horde.Foe) -> void:
 	var c := _stat("chill")
 	if c > 0.0 and multiplayer.is_server():
-		e.add_status("slow", 2.0 * c / (1.0 - c), CHILL_TIME)  # Enemy: speed / (1 + power / 2) = speed * (1 - c)
+		e.add_status("slow", 2.0 * c / (1.0 - c), CHILL_TIME)  # Horde: speed / (1 + power / 2) = speed * (1 - c)
 
 
 ## The Rigor skill (Upgrades "harden"): each cone strike freezes its target
 ## for FREEZE_TIME with its caster's "harden" stat as chance. An engine stat,
 ## not spell data: no forged spell has it.
-func _harden(e: Node2D) -> void:
+func _harden(e: Horde.Foe) -> void:
 	var c := _stat("harden")
 	if c > 0.0 and multiplayer.is_server() and randf() < c:
 		e.add_status("freeze", 1.0, FREEZE_TIME)
@@ -370,7 +370,7 @@ func _drop_embers(delta: float) -> void:
 ## strikes on fire, its caster's "immolate" stat (a share of the bolt's
 ## damage) a second for BURN_TIME. An engine stat, not spell data: no forged spell has it; none
 ## from a weakened cast (short of mana).
-func _immolate(e: Node2D) -> void:
+func _immolate(e: Horde.Foe) -> void:
 	var b := _stat("immolate") * _hit_damage()
 	if b > 0.0 and depth == 0 and multiplayer.is_server():
 		e.add_status("burn", b, BURN_TIME)
@@ -379,7 +379,7 @@ func _immolate(e: Node2D) -> void:
 ## The Stupor skill (Upgrades "stun"): each arc strike (target and chained
 ## links) stuns its enemy for STUN_TIME with its caster's "stun" stat as
 ## chance. An engine stat, not spell data: no forged spell has it.
-func _stun(e: Node2D) -> void:
+func _stun(e: Horde.Foe) -> void:
 	var c := _stat("stun")
 	if c > 0.0 and multiplayer.is_server() and randf() < c:
 		e.add_status("stun", 1.0, STUN_TIME)
@@ -389,7 +389,7 @@ func _stun(e: Node2D) -> void:
 ## BLAST_SHARE of its damage to the other enemies within the caster's "explode" px, with a
 ## fireball blast that wide (SpellVfx.blast). Run on every peer for the
 ## blast, damage host-side. An engine stat, not spell data: no forged spell has it.
-func _explode(hit: Node2D) -> void:
+func _explode(hit: Horde.Foe) -> void:
 	var r := _stat("explode")
 	if r <= 0.0 or depth > 0:  # offered only with Pila Ignea (Run.base): its bolts
 		return
@@ -403,8 +403,8 @@ func _explode(hit: Node2D) -> void:
 
 ## Hit sparks and bone chips on the enemy's edge facing `from` (where the
 ## spell came from). Every peer: hits are detected on each, effects host-side.
-func _bleed(e: Node2D, from: Vector2) -> void:
-	SpellVfx.hit(get_parent(), e.global_position + (from - e.global_position).limit_length(e.radius * 0.7), from, color, spell.get("element", ""))
+func _bleed(e: Horde.Foe, from: Vector2) -> void:
+	SpellVfx.hit(get_parent(), e.position + (from - e.position).limit_length(e.radius * 0.7), from, color, spell.get("element", ""))
 
 
 ## Hits along its path since the last check (swept_from), not only where it
@@ -419,10 +419,10 @@ func _check_hits() -> void:
 		from_caster = false
 		to = from + dir * from.distance_to(to)
 	swept_from = global_position
-	for e in get_tree().get_nodes_in_group("enemies"):
+	for e in Horde.all().duplicate():
 		if hit_ids.has(e.get_instance_id()):
 			continue
-		if Geometry2D.get_closest_point_to_segment(e.global_position, from, to).distance_to(e.global_position) > body.size + e.radius + HIT_MARGIN:
+		if Geometry2D.get_closest_point_to_segment(e.position, from, to).distance_to(e.position) > body.size + e.radius + HIT_MARGIN:
 			continue
 		hit_ids[e.get_instance_id()] = true
 		_crit(e)  # every peer: peers see the hit, not its damage
@@ -437,7 +437,7 @@ func _check_hits() -> void:
 			bounce_left -= 1
 			var next := nearest_enemy(get_parent(), global_position, hit_ids)
 			if next:
-				dir = (next.global_position - global_position).normalized()
+				dir = (next.position - global_position).normalized()
 		else:
 			_expire()
 		return
@@ -453,7 +453,7 @@ func _expire() -> void:
 	queue_free()
 
 
-func apply_effects(list: Array, pos: Vector2, target: Node2D) -> void:
+func apply_effects(list: Array, pos: Vector2, target: Horde.Foe) -> void:
 	for f in list:
 		if f.type == "knockback" and f.force > 0.0:
 			_repel_shots(f.get("radius", 0.0), pos, f.force)
@@ -472,10 +472,10 @@ func apply_effects(list: Array, pos: Vector2, target: Node2D) -> void:
 							_crit(e)
 							e.take_damage(f.amount * _quad())
 						"status": e.add_status(f.status, f.power, f.duration)
-						"knockback": e.push((e.global_position - pos).normalized() * f.force)
+						"knockback": e.push((e.position - pos).normalized() * f.force)
 
 
-## A repelling knockback also turns enemy shots (Enemy.Shot) in reach away from
+## A repelling knockback also turns enemy shots (Horde.Shot) in reach away from
 ## `pos`, same speed. Run on every peer: shots are local, their hits host-side.
 func _repel_shots(radius: float, pos: Vector2, force: float) -> void:
 	if radius <= 0.0:
@@ -488,9 +488,9 @@ func _repel_shots(radius: float, pos: Vector2, force: float) -> void:
 			s.velocity = away.normalized() * maxf(s.velocity.length(), force)
 
 
-## A critical cast marks what it strikes: its number shows it (Enemy.crit_at).
-func _crit(e: Node2D) -> void:
-	if spell.get("crit", false) and "crit_at" in e:
+## A critical cast marks what it strikes: its number shows it (Foe.crit_at).
+func _crit(e: Horde.Foe) -> void:
+	if spell.get("crit", false):
 		e.crit_at = Arena.clock
 
 
@@ -500,15 +500,15 @@ func _quad() -> float:
 	return st.quad[0] if st is Dictionary and st.has("quad") else 1.0
 
 
-func _targets(radius: float, pos: Vector2, target: Node2D) -> Array:
+func _targets(radius: float, pos: Vector2, target: Horde.Foe) -> Array:
 	if radius <= 0.0:
 		if body.shape == "zone":
 			radius = body.size  # a zone's own area
 		else:
 			return [target] if is_instance_valid(target) else []
 	var out := []
-	for e in get_tree().get_nodes_in_group("enemies"):
-		if pos.distance_to(e.global_position) <= radius + e.radius:
+	for e in Horde.all():
+		if pos.distance_to(e.position) <= radius + e.radius:
 			out.append(e)
 	return out
 
@@ -518,7 +518,7 @@ func _targets(radius: float, pos: Vector2, target: Node2D) -> Array:
 ## straight into the void at full reach; Catena links straight from enemy to
 ## enemy. SpellVfx jags them.
 func _arc() -> void:
-	var end: Vector2 = target.global_position - global_position if is_instance_valid(target) else dir * body.speed
+	var end: Vector2 = target.position - global_position if is_instance_valid(target) else dir * body.speed
 	# Quadratic Bezier whose control point sits where the aim meets the end
 	# tangent of a circle arc: tangent to the aim at the staff.
 	var cos_a := maxf(0.3, cos(angle_difference(dir.angle(), end.angle())))
@@ -536,7 +536,7 @@ func _arc() -> void:
 	var from := pts[-1]
 	for e in links:  # along each link too, not just at its ends
 		if is_instance_valid(e):
-			var to: Vector2 = e.global_position
+			var to: Vector2 = e.position
 			paths.append(PackedVector2Array([from, to]))
 			var k := maxi(1, int(from.distance_to(to) / 24.0))
 			for j in k:

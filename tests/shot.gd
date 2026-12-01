@@ -63,9 +63,7 @@ func _initialize() -> void:
 	for kv in (o.stats.split(",") if o.has("stats") else []):
 		stats[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
 	main.to_spawn = []  # no wave: only what is asked
-	for n in main.get_children():
-		if n.is_in_group("enemies"):
-			n.free()
+	main.horde.clear()
 	var aim := Vector2(float(o.aim.get_slice(",", 0)), float(o.aim.get_slice(",", 1)))
 	var k := 0
 	var asked := []  # the enemies asked for: the waves' are cleared every frame
@@ -73,22 +71,19 @@ func _initialize() -> void:
 		for i in (int(spec.get_slice(":", 1)) if ":" in spec else 1):
 			var at := p.position + aim.normalized().rotated(k * 0.5 - 0.6) * (140.0 + 30.0 * (k % 3))
 			k += 1
-			main.spawned += 1
-			asked.append("E%d" % main.spawned)
 			var look: String = spec.get_slice(":", 0)  # a kind, or a kind_variant look
 			var kind: String = look
 			while kind != "" and not RunState.ENEMIES.has(kind):
 				kind = kind.substr(0, maxi(kind.rfind("_"), 0))
 			var es: Dictionary = RunState.enemy_stats(kind, 1)
 			es.look = look
-			main.spawner.spawn({"kind": "enemy", "name": "E%d" % main.spawned, "type": kind, "stats": es, "pos": at})
+			asked.append(main.horde.spawn(kind, es, at))
 	var d := 0
 	for kind in (o.drops.split(",") if o.has("drops") else []):
 		main.drop(kind, 5, p.position + Vector2.from_angle(d * 0.9) * float(o.get("far", "60")))
 		d += 1
-	for e in main.get_children():
-		if e.is_in_group("enemies"):
-			e.speed = 0.0  # hold still in shot
+	for e in main.horde.foes:
+		e.speed = 0.0  # hold still in shot
 	Settings.pad = true  # aim stays where it is set, not at the mouse
 	if o.get("fire") == "1":
 		p.held = {"primary": true}
@@ -109,12 +104,11 @@ func _initialize() -> void:
 		if o.get("god") == "1":
 			p.stats.armor = 1.0  # every hit absorbed
 		if o.has("estatus"):
-			for e in main.get_children():
-				if e.is_in_group("enemies"):
-					e.statuses[o.estatus] = [1.0, 1.0]
-		for e in main.get_children():
-			if e.is_in_group("enemies") and not str(e.name) in asked:
-				e.free()
+			for e in main.horde.foes:
+				e.add_status(o.estatus, 1.0, 1.0)
+		for e in main.horde.foes.duplicate():
+			if not e in asked:
+				main.horde.remove(e)
 		if o.has("fov") and View.world:
 			View.world.camera.fov = float(o.fov)
 		if o.has("drops"):
@@ -146,9 +140,8 @@ func _initialize() -> void:
 		if i == frames - 1 and o.has("hurt"):
 			p.hurt(p.stats.hp * float(o.hurt) / (1.0 - p.stats.armor))
 		if i == frames - 15 and o.get("kill") == "1":
-			for e in main.get_children():
-				if e.is_in_group("enemies"):
-					e.take_damage(1e6)
+			for e in main.horde.foes.duplicate():
+				e.take_damage(1e6)
 		if i >= frames and (i - frames) % int(o.every) == 0:
 			var n := (i - frames) / int(o.every)
 			root.get_texture().get_image().save_png(out if shots == 1 else out.get_basename() + "_%d.png" % (n + 1))

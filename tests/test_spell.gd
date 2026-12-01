@@ -1,8 +1,8 @@
 extends SceneTree
 ## Run: godot --headless --script tests/test_spell.gd  (see tests/run.sh)
 
-const Enemy := preload("res://game/enemy.gd")
 const Player := preload("res://game/player.gd")
+const RunState := preload("res://game/run.gd")
 
 var failures := 0
 
@@ -11,6 +11,11 @@ func check(cond: bool, what: String) -> void:
 	if not cond:
 		failures += 1
 		printerr("FAIL: ", what)
+
+
+## A skeleton of the horde at `at` (an enemy of the old defaults: 12 px, `hp`), standing still.
+func _foe(horde: Horde, at: Vector2, hp := 20.0) -> Horde.Foe:
+	return horde.spawn("skeleton", RunState.enemy_stats("skeleton", 1).merged({"hp": hp, "radius": 12.0, "speed": 0.0}, true), at)
 
 
 func _initialize() -> void:
@@ -110,11 +115,11 @@ func _check_repel_shots() -> void:
 		"on_tick": [{"type": "knockback", "force": 200}]}}})
 	SpellBody.cast(spell.emit, Vector2(100, 100), Vector2.RIGHT, null, spell, world)
 	var zone: SpellBody = world.get_child(0)
-	var shot := Enemy.Shot.new()
+	var shot := Horde.Shot.new()
 	shot.position = Vector2(140, 100)
 	shot.velocity = Vector2(-300, 0)  # flying into the zone
 	world.add_child(shot)
-	var far := Enemy.Shot.new()
+	var far := Horde.Shot.new()
 	far.position = Vector2(400, 100)
 	far.velocity = Vector2(-300, 0)
 	world.add_child(far)
@@ -159,14 +164,14 @@ func _check_homing_lifetime() -> void:
 		await physics_frame
 	var bolt: SpellBody = world.get_child(0)
 	check(is_instance_valid(bolt), "homing bolt outlives its lifetime")
-	var e := Enemy.new()
-	e.position = Vector2(-500, -500)
-	world.add_child(e)
+	var horde := Horde.new()
+	world.add_child(horde)
+	var e := _foe(horde, Vector2(-500, -500))
 	bolt.position = Vector2(-3000, 100)  # far off-screen, an enemy still there
 	await physics_frame
 	await physics_frame
 	check(is_instance_valid(bolt), "far homing bolt kept while enemies remain")
-	e.free()
+	horde.remove(e)
 	await physics_frame
 	await physics_frame
 	check(not is_instance_valid(bolt), "far homing bolt freed once no enemy is left")
@@ -177,13 +182,12 @@ func _check_homing_lifetime() -> void:
 	SpellBody.cast(fast.emit, Vector2(0, 0), Vector2.RIGHT, null, fast, world)
 	var fb: SpellBody = world.get_children().filter(func(c): return c is SpellBody)[-1]
 	fb.set_physics_process(false)
-	var target := Enemy.new()
-	target.position = Vector2(0, 120)
-	world.add_child(target)
+	var target := _foe(horde, Vector2(0, 120))
+	horde.set_physics_process(false)
 	var closest := INF
 	for i in 120:
 		fb._move(1.0 / 60.0)
-		closest = minf(closest, fb.global_position.distance_to(target.global_position))
+		closest = minf(closest, fb.global_position.distance_to(target.position))
 	check(closest < 20.0, "fast homing bolt reaches a target beside it (closest %.0f)" % closest)
 	world.free()
 
@@ -196,12 +200,10 @@ func _check_pressed_hit() -> void:
 	var mage := Node2D.new()
 	mage.position = Vector2(100, 100)
 	world.add_child(mage)
-	var e := Enemy.new()
-	e.max_hp = 1000.0
-	e.hp = 1000.0
-	e.position = Vector2(128, 100)  # touching the mage, ahead
-	world.add_child(e)
-	e.set_physics_process(false)
+	var horde := Horde.new()
+	world.add_child(horde)
+	horde.set_physics_process(false)  # held there
+	var e := _foe(horde, Vector2(128, 100), 1000.0)  # touching the mage, ahead
 	var spell := Spell.sanitize({"emit": {"body": {"speed": 300, "on_hit": [{"type": "damage", "amount": 10}]}}})
 	SpellBody.cast(spell.emit, Vector2(100, 73), Vector2.RIGHT, mage, spell, world)  # the crystal, 27 px aside
 	for i in 3:
@@ -218,19 +220,15 @@ func _check_channel() -> void:
 	var spells := {}
 	for d in JSON.parse_string(FileAccess.get_file_as_string("res://game/spells.json")):
 		spells[d.id] = Spell.sanitize(d)
-	var at := func(pos: Vector2) -> Node2D:
-		var e := Enemy.new()
-		e.speed = 0.0
-		e.max_hp = 1000.0
-		e.hp = 1000.0
-		e.position = pos
-		world.add_child(e)
-		e.set_physics_process(false)  # held there, not slid off the map's obstacles
-		return e
-	var near_behind: Node2D = at.call(Vector2(60, 100))  # nearest, but behind the aim
-	var wide: Node2D = at.call(Vector2(150, 120))  # 22 degrees off the aim (within its 30), nearest ahead
-	var aimed: Node2D = at.call(Vector2(300, 100))
-	var far: Node2D = at.call(Vector2(380, 110))
+	var horde := Horde.new()
+	world.add_child(horde)
+	horde.set_physics_process(false)  # held there, not slid off the map's obstacles; statuses not ticking down
+	var at := func(pos: Vector2) -> Horde.Foe:
+		return _foe(horde, pos, 1000.0)
+	var near_behind: Horde.Foe = at.call(Vector2(60, 100))  # nearest, but behind the aim
+	var wide: Horde.Foe = at.call(Vector2(150, 120))  # 22 degrees off the aim (within its 30), nearest ahead
+	var aimed: Horde.Foe = at.call(Vector2(300, 100))
+	var far: Horde.Foe = at.call(Vector2(380, 110))
 	SpellBody.cast(spells.lightning.emit, Vector2(100, 100), Vector2.RIGHT, null, spells.lightning, world)
 	for i in 3:
 		await physics_frame
@@ -307,7 +305,7 @@ func _check_channel() -> void:
 	for n in world.get_children():
 		if n is SpellBody:
 			n.free()
-	aimed.statuses.erase("stun")
+	aimed.clear_status("stun")
 	mage.stats = Stats.total([])
 	SpellBody.cast(spells.lightning.emit, Vector2(100, 100), Vector2.RIGHT, mage, spells.lightning, world)
 	for i in 3:
@@ -322,16 +320,15 @@ func _check_channel() -> void:
 	for i in 3:
 		await physics_frame
 	check(aimed.statuses.has("stun") and aimed.statuses.stun[1] > 0.0, "Stupor: the arc stuns its target")
-	aimed.statuses.erase("stun")
+	aimed.clear_status("stun")
 	mage.stats = Stats.total([])
 	for e in hops:
-		e.free()
+		horde.remove(e)
 	for n in world.get_children():
 		if n is SpellBody:
 			n.free()
 	# Procella: the cone pushes the enemies it strikes away from the caster.
 	aimed.position = mage.gem() + Vector2(80, 0)
-	aimed.set_physics_process(false)  # held there, off the map's obstacles
 	SpellBody.cast(spells.frost_jet.emit, Vector2(100, 100), Vector2.RIGHT, mage, spells.frost_jet, world)
 	for i in 3:
 		await physics_frame
@@ -340,7 +337,7 @@ func _check_channel() -> void:
 		if n is SpellBody:
 			n.free()
 	mage.stats = Stats.total([Upgrades.bonus(Upgrades.LIST.hurricane, 5)])
-	var arrow := Enemy.Shot.new()
+	var arrow := Horde.Shot.new()
 	arrow.position = mage.gem() + Vector2(60, 0)
 	arrow.velocity = Vector2(-300, 0)  # flying at the mage
 	world.add_child(arrow)
@@ -355,11 +352,9 @@ func _check_channel() -> void:
 		if n is SpellBody:
 			n.free()
 	aimed.knock = Vector2.ZERO
-	aimed.set_physics_process(true)
 	# Ventus Algidus III: the cone slows what it strikes by 30 %, none without it.
 	aimed.position = Vector2(-900, -900)
-	var chilled: Node2D = at.call(Vector2(220, 110))
-	chilled.set_physics_process(false)  # held in place: nothing pushes it out of the cone
+	var chilled: Horde.Foe = at.call(Vector2(220, 110))
 	SpellBody.cast(spells.frost_jet.emit, Vector2(100, 100), Vector2.RIGHT, mage, spells.frost_jet, world)
 	for i in 3:
 		await physics_frame
@@ -373,10 +368,9 @@ func _check_channel() -> void:
 		await physics_frame
 	var slow: Array = chilled.statuses.get("slow", [0.0, 0.0])
 	check(is_equal_approx(1.0 / (1.0 + slow[0] * 0.5), 0.7) and slow[1] > 0.0, "Ventus Algidus III: the cone slows its targets by 30 %")
-	chilled.free()
+	horde.remove(chilled)
 	# Rigor: a cone strike freezes its target with the caster's "harden" chance.
-	var cold: Node2D = at.call(Vector2(200, 100))
-	cold.set_physics_process(false)  # stays put, its freeze does not tick down
+	var cold: Horde.Foe = at.call(Vector2(200, 100))
 	mage.aim = Vector2.RIGHT
 	mage.stats = Stats.total([])
 	SpellBody.cast(spells.frost_jet.emit, Vector2(110, 100), Vector2.RIGHT, mage, spells.frost_jet, world)
@@ -389,7 +383,7 @@ func _check_channel() -> void:
 	for i in 3:
 		await physics_frame
 	check(cold.statuses.has("freeze") and is_equal_approx(cold.statuses.freeze[1], SpellBody.FREEZE_TIME), "Rigor: the cone freezes its target")
-	cold.free()
+	horde.remove(cold)
 	# Favillae: a cast fireball leaves burning embers (fire zones) on its path; none without the skill.
 	var embers := func() -> Array:
 		return world.get_children().filter(func(n): return n is SpellBody and n.body.shape == "zone")
@@ -405,12 +399,12 @@ func _check_channel() -> void:
 	check(trail.size() >= 2 and trail.all(func(z): return is_equal_approx(z.body.on_tick[0].amount, 40.0 * 0.3 * 0.5) and z.spell.element == "fire" and z.position.y == 600.0),
 		"Favillae III: the fireball leaves a trail of embers, 30 % of its damage a second, drawn as fire")
 	var ember_at: Vector2 = trail[0].position
-	var burnt: Node2D = at.call(ember_at)
+	var burnt: Horde.Foe = at.call(ember_at)
 	for i in 40:
 		await physics_frame
 	check(burnt.hp < 1000.0, "an ember burns the enemy standing on it")
 	check(not is_instance_valid(trail[0]) or trail[0].position == ember_at, "an ember stays where it fell")
-	burnt.free()
+	horde.remove(burnt)
 	for n in world.get_children():
 		if n is SpellBody:
 			n.free()
@@ -433,8 +427,7 @@ func _check_channel() -> void:
 		await physics_frame
 	check(conus.max == 5 and is_equal_approx(mage.stats.cone, 1.75) and aimed.hp < hp, "Conus Glaciei V: the cone 75 % longer reaches it")
 	# Immolatio II: the fireball sets what it strikes on fire, 40 % of its damage a second; none without it.
-	var aflame: Node2D = at.call(Vector2(130, 100))
-	aflame.set_physics_process(false)
+	var aflame: Horde.Foe = at.call(Vector2(130, 100))
 	mage.stats = Stats.total([])
 	SpellBody.cast(spells.fireball.emit, Vector2(100, 100), Vector2.RIGHT, mage, spells.fireball, world)
 	for i in 6:
@@ -446,11 +439,12 @@ func _check_channel() -> void:
 		await physics_frame
 	var burn: Array = aflame.statuses.get("burn", [0.0, 0.0])
 	check(is_equal_approx(burn[0], 40.0 * 0.4) and burn[1] > 0.0, "Immolatio II: the fireball burns its targets 40 % of its damage a second")
-	aflame.free()
+	horde.remove(aflame)
 	for n in world.get_children():
 		if n is SpellBody:
 			n.free()
 	# Displosio II: a fireball hit also burns the enemies 100 px around, not farther.
+	aimed.position = Vector2(-900, -900)  # off the cast's first sweep, from the mage along the aim
 	var blast: Array = [at.call(Vector2(600, 600)), at.call(Vector2(640, 600)), at.call(Vector2(800, 600))]
 	var blast_hp: Array = blast.map(func(e): return e.hp)
 	SpellBody.cast(spells.fireball.emit, Vector2(560, 600), Vector2.RIGHT, mage, spells.fireball, world)
@@ -465,7 +459,7 @@ func _check_channel() -> void:
 	check(blast[0].hp < blast_hp[0] and is_equal_approx(blast[1].hp, blast_hp[1] - 40.0 * SpellBody.BLAST_SHARE) and blast[2].hp == blast_hp[2],
 		"Displosio II: the fireball's hit blasts the enemies around, within reach, 30 % of its damage")
 	for e in blast:
-		e.free()
+		horde.remove(e)
 	mage.stats = Stats.total([])
 	mage.aim = Vector2.RIGHT
 	mage.firing = {"primary": true}
@@ -520,27 +514,24 @@ func _run_examples(examples: Array) -> void:
 	world.add_child(p)
 	p.set_process(false)
 	p.set_physics_process(false)
+	var horde := Horde.new()
+	world.add_child(horde)
 	for ex in examples:
 		var spell := Spell.sanitize(ex)
 		check(Spell.sanitize(ex).hash() == Spell.sanitize(spell).hash(), "%s stable" % spell.name)
 		var hp_before := 0.0
 		for i in 8:
-			var e := Enemy.new()
+			var e := _foe(horde, p.position + Vector2.from_angle(TAU * i / 8) * 120.0, 1e6)
 			e.target = p
-			e.speed = 0.0
-			e.max_hp = 1e6
-			e.hp = 1e6
-			e.position = p.position + Vector2.from_angle(TAU * i / 8) * 120.0
-			world.add_child(e)
 			hp_before += e.hp
 		for frame in 180:
 			if frame % 20 == 0:
 				SpellBody.cast(spell.emit, p.position, Vector2.RIGHT, p, spell, world)
 			await physics_frame
 		var hp_after := 0.0
-		for e in get_nodes_in_group("enemies"):
+		for e in horde.foes:
 			hp_after += e.hp
-			e.free()
+		horde.clear()
 		check(hp_after < hp_before, "%s damages enemies" % spell.name)
 		for c in world.get_children():
 			if c is SpellBody:

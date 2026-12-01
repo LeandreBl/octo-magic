@@ -312,7 +312,7 @@ func _process(_delta: float) -> void:
 	_set_bar(_mana, p.mana, p.stats.mana)
 	_set_bar(_xp, Run.xp, Run.xp_to_next(Run.level))
 	_size_gauges(p.stats.hp, p.stats.mana)
-	var bosses := get_tree().get_nodes_in_group("enemies").filter(func(e): return e.data.get("boss", false) and e.hp > 0.0)
+	var bosses := Horde.all().filter(func(e): return e.data.get("boss", false) and e.hp > 0.0)
 	_boss.visible = not bosses.is_empty()
 	if _boss.visible:  # several at once: one bar for all of them
 		_boss.get_child(0).text = " · ".join(bosses.map(func(e): return tr(e.data.name)))

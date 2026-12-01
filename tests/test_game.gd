@@ -4,7 +4,6 @@ extends SceneTree
 
 const RunState := preload("res://game/run.gd")
 const ProfileState := preload("res://game/profile.gd")
-const Enemy := preload("res://game/enemy.gd")
 const Player := preload("res://game/player.gd")
 const Tentacle := preload("res://game/tentacle.gd")
 const SPELL_TYPES := ["bolt", "ring", "puddle", "summon", "burst", "laser", "teleport", "doom"]
@@ -32,15 +31,20 @@ func _initialize() -> void:
 		and Forge._progress({"started": now, "lead_in": 5.0}) < 0.01
 		and is_equal_approx(Forge._progress({"started": now - 10000, "lead_in": 2.0, "progress": 1.0}), 1.0),
 		"forge glyphs: a fake 10% lead-in, then the forge's real progress over 90%")
-	var a := Enemy.new()
-	var b := Enemy.new()
-	b.position = Vector2(10, 0)  # radius 12 each: 14 too close
-	check(Arena.apart(a, [a, b]) == Vector2(-7, 0) and Arena.apart(b, [a, b]) == Vector2(7, 0), "overlapping enemies push apart")
-	b.hp = 0.0
-	check(Arena.apart(a, [a, b]) == Vector2.ZERO, "the dead push nothing")
-	a.free()
-	b.free()
 	await _test_play()
+	var horde := Horde.new()
+	root.add_child(horde)
+	var small := RunState.enemy_stats("skeleton", 1).merged({"radius": 12.0}, true)
+	var a := horde.spawn("skeleton", small, Vector2(500, 500))
+	var b := horde.spawn("skeleton", small, Vector2(510, 500))  # radius 12 each: 14 too close
+	horde._bucket()
+	check(horde._apart(a.i) == Vector2(-7, 0) and horde._apart(b.i) == Vector2(7, 0), "overlapping enemies push apart")
+	b.hp = 0.0
+	check(horde._apart(a.i) == Vector2.ZERO, "the dead push nothing")
+	horde.remove(a)
+	check(not is_instance_valid(a) and horde.foes.size() == 1 and horde.foes[0] == b and b.i == 0 and horde.pos[0] == Vector2(510, 500) and horde.hp.size() == 1
+		and horde.left.size() == Horde.NS, "a gone enemy's place is taken by the last one, its handle freed")
+	horde.free()
 	_test_boss_death()  # in the tree, once it runs
 	await _test_intro()
 	print("game tests: %s" % ("OK" if failures == 0 else "%d failure(s)" % failures))
@@ -450,7 +454,7 @@ func _test_boss_death() -> void:
 	for k in RunState.ENEMIES:
 		var e: Dictionary = RunState.ENEMIES[k]
 		var looks := [k] + ([k + "_" + e.variant[0]] if e.has("variant") else [])
-		var anims: Array = e.get("spells", []).filter(func(sp): return Enemy.SPELL_ANIM.has(sp.type)).map(func(sp): return Enemy.SPELL_ANIM[sp.type][0])
+		var anims: Array = e.get("spells", []).filter(func(sp): return Horde.SPELL_ANIM.has(sp.type)).map(func(sp): return Horde.SPELL_ANIM[sp.type][0])
 		anims.append("attack")
 		for look in looks:
 			check(Monster3D.LOOKS.has(look), "%s has a 3D look" % look)
@@ -458,30 +462,25 @@ func _test_boss_death() -> void:
 			for a in anims + ["walk", "death"]:
 				var anim := Monster3D.move_anim(look, Monster3D.act_move(look, a) if a in anims else a)
 				check(still or anim != "", "%s moves for %s" % [look, a])
-	var m := Monster3D.make("skeletal_warrior_helmet", 19.0)
-	root.add_child(m)
-	var crowd: MonsterCrowd = m._crowd
-	check(crowd != null and crowd.clips.has(Monster3D.move_anim(m.look, "walk")), "a monster's body has its moves, baked")
+	var horde := Horde.new()
+	root.add_child(horde)
+	var m := horde.spawn("skeleton", RunState.enemy_stats("skeleton", 1).merged({"look": "skeletal_warrior_helmet"}, true), Vector2(300, 300))
+	var crowd: MonsterCrowd = m.crowd
+	check(crowd != null and m.body == null and crowd.clips.has(Monster3D.move_anim(m.look, "walk")), "a monster's body has its moves, baked in its look's crowd")
 	check(crowd.multimesh.mesh.get_surface_count() == 2, "its parts and weapons merged in one mesh, its eyes apart")
-	m.play("walk")
-	m.advance(0.05)
-	var pose := m.pose()
-	check(pose.r == crowd.clips[Monster3D.move_anim(m.look, "walk")][0] and pose.g > 0.0 and pose.a > 0.0, "it walks, blending from its idle")
-	check(crowd.members.has(m), "one of its look's crowd")
-	MonsterCrowd._frame = -1
-	MonsterCrowd._drawn = MonsterCrowd.SHADOWS_OFF + 1
+	horde.moving[m.i] = 1
+	horde._pose(m, m.i, 0.05, MonsterCrowd.seen(null))
+	var pose := MonsterCrowd.pose(m.clip, horde.b_t[m.i], horde.b_from[m.i], horde.b_blend[m.i], 0.0)
+	check(m.move == "walk" and pose.r == crowd.clips[Monster3D.move_anim(m.look, "walk")][0] and pose.g > 0.0 and pose.a > 0.0, "it walks, blending from its idle")
+	check(crowd._k == 1 and is_equal_approx(crowd._buf[16], pose.r) and is_equal_approx(crowd._buf[3], View.at(m.position).x), "drawn by its look's crowd, where it stands")
 	crowd._process(0.0)
-	check(crowd.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "a big crowd casts no shadow")
-	MonsterCrowd._frame = -1
-	MonsterCrowd._drawn = MonsterCrowd.SHADOWS_ON - 1
-	crowd._process(0.0)
-	check(crowd.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "a small one casts again")
-	m.free()
-	check(not crowd.members.has(m), "out of it once gone")
-	var boss := Monster3D.make("boss", 58.0)
-	root.add_child(boss)
-	check(boss._crowd == null and boss.anim != null and boss.anim.has_animation(Monster3D.move_anim("boss", "walk")), "a boss keeps its skeleton and its moves")
-	boss.free()
+	check(crowd.multimesh.visible_instance_count == 1 and crowd._k == 0, "its crowd draws what was put this frame")
+	m.add_status("freeze", 1.0, 1.0)
+	horde._pose(m, m.i, 0.05, MonsterCrowd.seen(null))
+	check(m.effects.has("status_freeze") and is_equal_approx(crowd._buf[15], Monster3D.tint(Monster3D.FREEZE, false).a), "a frozen one wears its ice, tinted")
+	var boss := horde.spawn("boss", RunState.enemy_stats("boss", 1), Vector2(600, 300))
+	check(boss.crowd == null and boss.body.anim != null and boss.body.anim.has_animation(Monster3D.move_anim("boss", "walk")), "a boss keeps its skeleton and its moves")
+	horde.free()
 	var fx := BossDeath.new()
 	root.add_child(fx)
 	check(fx._blasts.size() == BossDeath.BLASTS + BossDeath.RING, "blasts planned")
@@ -491,7 +490,7 @@ func _test_boss_death() -> void:
 	check(fx.is_queued_for_deletion(), "gone once it blew up")
 	fx.free()
 	# every other monster falls in its death move, then burns away
-	var c := Enemy.Corpse.new()
+	var c := Horde.Corpse.new()
 	root.add_child(c)
 	check(not c.is_queued_for_deletion(), "a corpse plays its death")
 	c._process(10.0)
@@ -743,8 +742,8 @@ func _test_sfx() -> void:
 		check(Sfx.loop(n).loop and ("%s_1.ogg" % n) in sfx_credits, "looping recording: " + n)
 	for k in Sfx.VOICES:
 		check(k in Run.ENEMIES and (Sfx.VOICES[k] in Sfx.RECORDED or Sfx.VOICES[k] in Sfx.RECIPES), "voice of " + k)
-	for fx in Enemy.Zone.SOUNDS:
-		check(Enemy.Zone.SOUNDS[fx] in Sfx.RECIPES, "sound of a zone: " + fx)
+	for fx in Horde.Zone.SOUNDS:
+		check(Horde.Zone.SOUNDS[fx] in Sfx.RECIPES, "sound of a zone: " + fx)
 	Sfx.voice("zombie", Vector2.ZERO)
 	Sfx.play("hit")  # no autoload in tests: a no-op, not a crash
 	var credits := FileAccess.get_file_as_string("res://assets/music/CREDITS.md")
@@ -766,22 +765,22 @@ func _test_play() -> void:
 	player.position = Vector2(640, 360)
 	world.add_child(player)
 	player.set_physics_process(false)
+	var horde := Horde.new()
+	world.add_child(horde)
+	await process_frame  # the tree runs: the horde's RPCs reach it
 	var summons := []
+	horde.summoned.connect(func(k, _pos, _hp): summons.append(k))
 	for kind in RunState.ENEMIES:
-		var e := Enemy.new()
-		e.summoned.connect(func(k, _pos, _hp): summons.append(k))
-		e.setup(kind, RunState.enemy_stats(kind, 1))
+		var e := horde.spawn(kind, RunState.enemy_stats(kind, 1), player.position + Vector2(150, 0).rotated(randf() * TAU))
 		e.hp = 1e6
 		e.max_hp = 1e6
 		e.target = player
-		e.position = player.position + Vector2(150, 0).rotated(randf() * TAU)
-		world.add_child(e)
 	await physics_frame
 	var hp_before := 0.0
-	for e in get_nodes_in_group("enemies"):
+	for e in horde.foes:
 		hp_before += e.hp
 	var cast := {}
-	for e in get_nodes_in_group("enemies"):  # every spell, where it fits
+	for e in horde.foes:  # every spell, where it fits
 		for sp in e.data.get("spells", []):
 			e.hp = e.max_hp * 0.5
 			if e.cast(sp, Vector2(40.0, 0.0)):
@@ -789,35 +788,35 @@ func _test_play() -> void:
 			e.hp = e.max_hp
 		e.windup = 0.0
 	check(cast.size() == SPELL_TYPES.size(), "every enemy spell casts: %s" % str(cast.keys()))
-	var archer: Enemy = get_nodes_in_group("enemies").filter(func(e): return e.kind == "archer")[0]
-	var far := Vector2(Enemy.VIEW.x + 100.0, 0.0)
+	var archer: Horde.Foe = horde.foes.filter(func(e): return e.kind == "archer")[0]
+	var far := Vector2(Horde.VIEW.x + 100.0, 0.0)
 	var spot := archer.position
 	archer.position = Vector2(-500, -500)
 	check(not archer.cast(archer.data.spells[0], far), "no enemy spell from off screen, off the map")
-	check(archer._steer(far) != Vector2.ZERO and archer._steer(Vector2(100, 0)) == Vector2.ZERO, "a still one off the map walks in until on screen")
+	check(archer.steer(far) != Vector2.ZERO and archer.steer(Vector2(100, 0)) == Vector2.ZERO, "a still one off the map walks in until on screen")
 	archer.position = Arena.START
-	check(archer.cast(archer.data.spells[0], Vector2(5000, 0)) and archer._steer(far) == Vector2.ZERO, "on the map, a shooter shoots from anywhere")
+	check(archer.cast(archer.data.spells[0], Vector2(5000, 0)) and archer.steer(far) == Vector2.ZERO, "on the map, a shooter shoots from anywhere")
 	archer.position = spot
 	player.velocity = Vector2(0, 100)
 	archer.predicts = false
 	check(archer.lead(Vector2(260, 0), 260.0) == Vector2(260, 0), "a non-predicting one aims at the mage")
-	var straight := archer._steer(far)
+	var straight := archer.steer(far)
 	archer.predicts = true
 	var led := archer.lead(Vector2(260, 0), 260.0)
 	check(led.y > 90.0 and led.y < 110.0 and led.x == 260.0, "a predicting one aims where the mage will be: %s" % led)
-	check(archer._steer(far).y > straight.y or straight.dot(far.normalized()) <= 0.9, "a predicting one walks to cut the mage off (in the open)")
+	check(archer.steer(far).y > straight.y or straight.dot(far.normalized()) <= 0.9, "a predicting one walks to cut the mage off (in the open)")
 	check(archer.ahead(0.5) == player.position + Vector2(0, 50), "a predicting one drops its ground attacks ahead of the mage")
 	archer.predicts = false
 	check(archer.ahead(0.5) == player.position, "a non-predicting one drops them on the mage")
 	player.velocity = Vector2.ZERO
-	var lich: Enemy = get_nodes_in_group("enemies").filter(func(e): return e.kind == "boss")[0]
+	var lich: Horde.Foe = horde.foes.filter(func(e): return e.kind == "boss")[0]
 	check(lich.body.rise == Staging.RISE, "a boss climbs out slowly, on stage")
 	check(lich.walk_speed(far) > player.stats.speed and lich.walk_speed(Vector2(100, 0)) == lich.speed, "a boss outruns the mage until in cast range")
 	for i in 90:  # the delayed parts: missile volleys, bites, imps hatching (the mage kept standing)
 		player.hp = player.stats.hp
 		await physics_frame
 	check("skeleton" in summons and "hell_imp" in summons, "summons asked from main")
-	var maw: Enemy = get_nodes_in_group("enemies").filter(func(e): return e.kind == "grave_maw")[0]
+	var maw: Horde.Foe = horde.foes.filter(func(e): return e.kind == "grave_maw")[0]
 	maw.position = player.position + Vector2(300, 0)
 	maw.windup = 0.0
 	player.hp = player.stats.hp
@@ -825,13 +824,13 @@ func _test_play() -> void:
 	for i in 45:  # the mage kept standing
 		player.hp = player.stats.hp
 		await physics_frame
-	check(maw.position.distance_to(player.position) < maw.radius + player.radius + 20.0 and maw._lunge <= 0.0, "the doom flies onto the mage")
-	check(root.find_children("*", "Node2D", true, false).any(func(n): return n is Enemy.Beam), "the laser fires")
-	var zones := root.find_children("*", "Node2D", true, false).filter(func(n): return n is Enemy.Zone)
+	check(maw.position.distance_to(player.position) < maw.radius + player.radius + 20.0 and maw.lunge <= 0.0, "the doom flies onto the mage")
+	check(root.find_children("*", "Node2D", true, false).any(func(n): return n is Horde.Beam), "the laser fires")
+	var zones := root.find_children("*", "Node2D", true, false).filter(func(n): return n is Horde.Zone)
 	check(zones.size() >= 4, "spells leave zones")
 	await physics_frame
 	hp_before = 0.0
-	for e in get_nodes_in_group("enemies"):
+	for e in horde.foes:
 		hp_before += e.hp
 	for id in spells:
 		player.mana = 1000.0
@@ -856,16 +855,15 @@ func _test_play() -> void:
 	for i in 120:
 		await physics_frame
 	var hp_after := 0.0
-	for e in get_nodes_in_group("enemies"):
+	for e in horde.foes:
 		hp_after += e.hp
 	check(hp_after < hp_before, "base spells damage enemies")
-	for e in get_nodes_in_group("enemies") + get_nodes_in_group("shots"):  # shots fly until they leave the map
-		e.queue_free()
-	await process_frame  # gone before the mage stands up again: they stand on its body (enemy.gd fallen)
-	var zombie := Enemy.new()  # walks up, poisons the mage, leaves gunk when it dies
-	zombie.setup("rotting_zombie", RunState.enemy_stats("rotting_zombie", 1))
-	zombie.position = player.position + Vector2(20, 0)
-	world.add_child(zombie)
+	horde.clear()
+	for s in get_nodes_in_group("shots"):  # shots fly until they leave the map
+		s.queue_free()
+	await process_frame  # gone before the mage stands up again: they stand on its body (horde.gd fallen)
+	# walks up, poisons the mage, leaves gunk when it dies
+	var zombie := horde.spawn("rotting_zombie", RunState.enemy_stats("rotting_zombie", 1), player.position + Vector2(20, 0))
 	player.hp = player.stats.hp
 	player.shield = 0.0
 	for i in 30:
@@ -900,19 +898,16 @@ func _test_play() -> void:
 		and player.mage.fx.burn.emitting, "fire damage burns the mage: its skin takes the burn tint, flames rise")
 	player.statuses = {}
 	zombie.take_damage(1e9)
-	check(root.find_children("*", "Node2D", true, false).any(func(n): return n is Enemy.Zone and n.fx == "poison" and n.dps > 0.0),
+	check(root.find_children("*", "Node2D", true, false).any(func(n): return n is Horde.Zone and n.fx == "poison" and n.dps > 0.0),
 		"rotting zombie leaves gunk")
 	check(player.hp < player.stats.hp, "enemies hurt the player")
-	var mob := Enemy.new()  # the mage down: the horde still flocks onto its body
-	mob.setup("skeleton", RunState.enemy_stats("skeleton", 1))
-	mob.position = player.position + Vector2(200, 0)
-	world.add_child(mob)
+	var mob := horde.spawn("skeleton", RunState.enemy_stats("skeleton", 1), player.position + Vector2(200, 0))  # the mage down: the horde still flocks onto its body
 	player.hp = 0.0
 	for i in 20:
 		await physics_frame
 	check(mob.position.distance_to(player.position + Vector2(200, 0)) > 20.0 and player.hp == 0.0, "monsters keep walking onto a fallen mage (around the walls), unhurt")
-	mob.free()
-	await _test_feel(world)
+	horde.remove(mob)
+	await _test_feel(world, horde)
 	_test_gamepad(player)
 	world.free()
 	run.free()
@@ -921,13 +916,10 @@ func _test_play() -> void:
 
 ## Damage numbers float over the hits (a critical one marked), the killing
 ## blow's too, none once turned off in the options.
-func _test_feel(world: Node2D) -> void:
+func _test_feel(world: Node2D, horde: Horde) -> void:
 	var view := View.new()
 	world.add_child(view)
-	var e := Enemy.new()
-	e.setup("skeleton", RunState.enemy_stats("skeleton", 1))
-	e.position = Vector2(300, 300)
-	world.add_child(e)
+	var e := horde.spawn("skeleton", RunState.enemy_stats("skeleton", 1), Vector2(300, 300))
 	await physics_frame
 	var shown := func(text: String) -> bool:
 		return view.find_children("*", "Label3D", false, false).any(func(l): return l.text == text)

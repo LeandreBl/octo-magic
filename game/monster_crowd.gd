@@ -1,31 +1,25 @@
 class_name MonsterCrowd
 extends MultiMeshInstance3D
-## Every body of a look (Monster3D, but the bosses') drawn at once: one
-## MultiMesh, a draw per surface, skinned on the GPU. The look's moves are
-## baked once into a texture of bone matrices, a row per frame (GPU Gems 3
-## ch. 2, "Animated Crowd Rendering"; game/crowd.gdshaderinc reads it). Its
-## bodies move, play and flash on their own (Monster3D); once a frame, after
-## them all, their instances take where they stand and what they play.
+## Every body of a look (but the bosses') drawn at once: one MultiMesh, a draw
+## per surface, skinned on the GPU. The look's moves are baked once into a
+## texture of bone matrices, a row per frame (GPU Gems 3 ch. 2, "Animated
+## Crowd Rendering"; game/crowd.gdshaderinc reads it). Whoever draws a body
+## (the Horde's enemies, a Corpse) puts its instance each frame (put); once a
+## frame, after them all, the instances go to the GPU in one buffer.
 
 const FPS := 30.0  # baked frames per second of a move (the shader blends two)
 ## m around what the camera sees on the ground where bodies are still drawn
 ## (their height, their shadows). ponytail: a flat margin, not the light's
 ## own frustum: a long shadow from farther off is lost at the screen's edge.
 const MARGIN := 4.0
-## Bodies drawn (every crowd) above which none casts the moon's shadow: each
-## shadow cascade skins every body once more (docs/perf.md: at 1000, 16 of the
-## GPU's 27 ms). Back under SHADOWS_ON, they cast again (no flicker between).
-const SHADOWS_OFF := 300
-const SHADOWS_ON := 250
+const STRIDE := 20  # floats an instance: its 3x4 transform, COLOR, INSTANCE_CUSTOM
 static var _all := {}  # look -> MonsterCrowd
-static var _frame := -1
-static var _drawn := 0  # bodies drawn this frame, every crowd
-static var _shadows := true
 static var _bakes := {}  # model and its moves -> [poses texture, clips]
 
 var clips := {}  # animation -> [first row, frames, length s, loops]
 var top := 1.0  # m: the mesh's height (rest), at scale 1
-var members: Array[Monster3D] = []
+var _buf := PackedFloat32Array()  # the instances put this frame, from the first (multimesh.instance_count of room)
+var _k := 0  # instances put this frame
 
 
 ## The crowd of `look`, built at its first body.
@@ -50,52 +44,74 @@ static func free_all() -> void:
 
 
 func _ready() -> void:
-	process_priority = 1000  # after the bodies moved
+	process_priority = 1000  # after the bodies were put
 	top_level = true  # its instances are where the bodies are
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
-func join(m: Monster3D) -> void:
-	m._slot = members.size()
-	members.append(m)
-	if members.size() > multimesh.instance_count:
-		multimesh.instance_count = members.size() * 2  # cleared: set again now, in case this frame's were
-		_process(0.0)
+## A body this frame: `xf` where it stands (scaled, turned, leaning), `color`
+## its flash or tint, `custom` its pose (pose()).
+func put(xf: Transform3D, color: Color, custom: Color) -> void:
+	var o := _k * STRIDE
+	if o + STRIDE > _buf.size():
+		_buf.resize(maxi(_buf.size() * 2, 64 * STRIDE))
+	var b := xf.basis
+	_buf[o] = b.x.x
+	_buf[o + 1] = b.y.x
+	_buf[o + 2] = b.z.x
+	_buf[o + 3] = xf.origin.x
+	_buf[o + 4] = b.x.y
+	_buf[o + 5] = b.y.y
+	_buf[o + 6] = b.z.y
+	_buf[o + 7] = xf.origin.y
+	_buf[o + 8] = b.x.z
+	_buf[o + 9] = b.y.z
+	_buf[o + 10] = b.z.z
+	_buf[o + 11] = xf.origin.z
+	_buf[o + 12] = color.r
+	_buf[o + 13] = color.g
+	_buf[o + 14] = color.b
+	_buf[o + 15] = color.a
+	_buf[o + 16] = custom.r
+	_buf[o + 17] = custom.g
+	_buf[o + 18] = custom.b
+	_buf[o + 19] = custom.a
+	_k += 1
 
 
-## `m` gone: the last body takes its place.
-func leave(m: Monster3D) -> void:
-	var last: Monster3D = members.pop_back()
-	if last != m:
-		members[m._slot] = last
-		last._slot = m._slot
-
-
-## The bodies seen (and their margin) on the instances, packed from the first.
+## This frame's bodies to the GPU, in one buffer.
 func _process(_delta: float) -> void:
-	var f := Engine.get_process_frames()
-	if f != _frame:  # the first crowd this frame: last frame's count decides
-		_frame = f
-		_shadows = _drawn < (SHADOWS_ON if not _shadows else SHADOWS_OFF + 1)
-		_drawn = 0
-	var vp := get_viewport()
-	var seen := _seen(vp.get_camera_3d() if vp else null)
-	var k := 0
-	for m in members:
-		var p := m.global_position
-		if not m.is_visible_in_tree() or m.get_viewport() == vp and not seen.has_point(Vector2(p.x, p.z)):
-			continue  # (another viewport's, View.warm's: drawn wherever)
-		multimesh.set_instance_transform(k, m.global_transform * Transform3D(m._basis, Vector3.ZERO))
-		multimesh.set_instance_color(k, m._tint)
-		multimesh.set_instance_custom_data(k, m.pose())
-		k += 1
-	multimesh.visible_instance_count = k
-	_drawn += k
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _k > 0:
+		if multimesh.instance_count * STRIDE != _buf.size():
+			multimesh.instance_count = _buf.size() / STRIDE
+		RenderingServer.multimesh_set_buffer(multimesh.get_rid(), _buf)
+	multimesh.visible_instance_count = _k
+	_k = 0
+
+
+## The frame clip `clip` (a clips entry) is at `t` s in (0 .. its frames, a
+## fraction between two).
+static func frame(clip: Array, t: float) -> float:
+	if clip[3]:
+		return fposmod(t, clip[2]) / clip[2] * clip[1]
+	return minf(t / clip[2], 1.0) * clip[1]
+
+
+## Whether `clip` (not a loop) played to its end at `t` s.
+static func ended(clip: Array, t: float) -> bool:
+	return not clip.is_empty() and not clip[3] and t >= clip[2]
+
+
+## An instance's custom data (game/crowd.gdshaderinc): its move's first row,
+## the frame in it, the row it blends from, the blend (or minus its dissolve).
+static func pose(clip: Array, t: float, from: float, blend: float, dissolve: float) -> Color:
+	if clip.is_empty():
+		return Color(0, 0, 0, -dissolve)
+	return Color(clip[0], frame(clip, t), from, blend if blend > 0.0 else -dissolve)
 
 
 ## The ground (x, z) `cam` sees, MARGIN around; everything when it sees the horizon.
-static func _seen(cam: Camera3D) -> Rect2:
+static func seen(cam: Camera3D) -> Rect2:
 	var all := Rect2(-1e9, -1e9, 2e9, 2e9)
 	if not cam:
 		return all
@@ -257,3 +273,24 @@ static func _put(row: PackedFloat32Array, m: Transform3D) -> void:
 		row.append(m.basis.y[i])
 		row.append(m.basis.z[i])
 		row.append(m.origin[i])
+
+
+## A body of `look` standing where this node is, playing `move` (View.warm
+## draws every look once; the benches, the screenshots).
+class Stand extends Node3D:
+	var look := "skeleton"
+	var radius := 16.0
+	var move := "idle"
+	var t := 0.0
+	var crowd: MonsterCrowd
+	var _clip := []
+	var _scale := 1.0
+
+	func _ready() -> void:
+		crowd = MonsterCrowd.of(look)
+		_clip = crowd.clips.get(Monster3D.move_anim(look, move), [])
+		_scale = Monster3D.scale_for(look, radius)
+
+	func _process(delta: float) -> void:
+		t += delta
+		crowd.put(global_transform.scaled_local(Vector3.ONE * _scale), Color(0, 0, 0, 0), MonsterCrowd.pose(_clip, t, 0.0, 0.0, 0.0))

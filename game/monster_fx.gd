@@ -143,11 +143,10 @@ static func ground_glow(radius: float, color: Color, energy := 1.5) -> MeshInsta
 	return mi
 
 
-## A lasting effect on monster `m` (Monster3D LOOKS fx, or "status_<name>"),
-## as a child of it; null when it has none.
-static func aura(fx: String, m: Monster3D) -> Node3D:
-	var h := m.height()
-	var w := m.radius * View.PX
+## A lasting effect on a monster of `look` (Monster3D LOOKS fx, or
+## "status_<name>"), as a child of `m` (its body, or the node following it);
+## `w` its footprint radius, `h` its height (m). Null when it has none.
+static func aura(fx: String, m: Node3D, look: String, w: float, h: float) -> Node3D:
 	var n: Node3D
 	match fx:
 		"fire", "status_burn":
@@ -179,7 +178,7 @@ static func aura(fx: String, m: Monster3D) -> Node3D:
 			n = particles(6, 1.0, w * 0.6, 0.8, [Color(0.6, 1, 0.3, 0.0), Color(0.5, 1, 0.2, 0.9), Color(0.2, 0.6, 0.1, 0.0)], w * 0.4)
 			n.position.y = h * 0.3
 		"poison_aura", "frost_aura", "fire_aura", "spark_aura", "lich_aura", "bone_aura", "shadow_aura":
-			n = _aura(fx, m, h, w)
+			n = _aura(fx, look, h, w)
 		"shield":
 			n = MeshInstance3D.new()
 			var s := SphereMesh.new()
@@ -230,14 +229,14 @@ const AURAS := {  # fx -> [color, motes rising, a light (bosses)]
 
 
 ## A glow at its feet and motes rising around it; bosses light the ground.
-static func _aura(fx: String, m: Monster3D, h: float, w: float) -> Node3D:
+static func _aura(fx: String, look: String, h: float, w: float) -> Node3D:
 	var c: Color = AURAS[fx][0]
 	var n := Node3D.new()
 	n.add_child(ground_glow(w * 1.6, c, 0.9))
 	var motes := particles(10 if w < 1.0 else 28, 1.4, w * 0.9, 0.9, [Color(c, 0.0), Color(c * 1.6, 0.9), Color(c, 0.0)], w * 0.25, -0.2, 30.0)
 	motes.position.y = h * 0.2
 	n.add_child(motes)
-	if AURAS[fx][2] or RunState.is_boss(m.look):  # bosses light the ground
+	if AURAS[fx][2] or RunState.is_boss(look):  # bosses light the ground
 		var l := OmniLight3D.new()
 		l.light_color = c
 		l.light_energy = 1.2
@@ -357,16 +356,16 @@ class _Writhe extends MeshInstance3D:
 
 # --- attacks: shots, zones, the laser, explosions ------------------------------
 
-## The light a burning monster `m` casts around it, a lamp's
+## The light a burning monster casts around it (under `m`, `h` m high), a lamp's
 ## (Map3D LAMP_*), flickering. Each one has its own: Godot culls those off screen,
 ## and the renderer lights a mesh with 12 at most (project.godot).
-static func torch(m: Monster3D, color: Color) -> void:
+static func torch(m: Node3D, color: Color, h: float) -> void:
 	var l := _Flicker.new()
 	l.light_color = color
 	l.light_energy = 6.5  # a little under Map3D LAMP_ENERGY
 	l.omni_range = 8.0
 	l.shadow_enabled = false
-	l.position.y = maxf(m.height() * 0.6, 2.0)  # high, like a lamp: its light spreads over the ground, not grazing it
+	l.position.y = maxf(h * 0.6, 2.0)  # high, like a lamp: its light spreads over the ground, not grazing it
 	m.add_child(l)
 
 

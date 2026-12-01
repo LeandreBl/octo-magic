@@ -89,7 +89,7 @@ const RECORDED := {
 	"crow": [3, -14.0], "creak": [2, -18.0],
 	"zombie": [4, -14.0], "ghost": [5, -16.0], "bones": [2, -12.0], "roar": [2, -4.0],
 }
-## kind -> the voice it groans now and then (Enemy, voice); bosses roar.
+## kind -> the voice it groans now and then (Horde, voice); bosses roar.
 const VOICES := {
 	"skeleton": "bones", "skeletal_warrior": "bones", "skeletal_knight": "bones", "burning_skeleton": "bones",
 	"archer": "bones", "marksman": "bones", "putrid_archer": "bones", "burning_archer": "bones",
@@ -195,9 +195,9 @@ func _feel_fight() -> void:
 	var ear := View.flat(View.world.ear.global_position) if View.world else Vector2.INF
 	var boss := false
 	_near = 0
-	for e in get_tree().get_nodes_in_group("enemies"):
+	for e in Horde.all():
 		boss = boss or RunState.is_boss(e.kind)
-		_near += int(e.global_position.distance_to(ear) < HEARING)
+		_near += int(e.position.distance_to(ear) < HEARING)
 	if boss == _boss:
 		return
 	_boss = boss

@@ -68,7 +68,7 @@ and the spells are words you write on scrolls, forged by an AI.
   that device (nor to a character that has played a run), and the first run
   starts.
 
-### Monsters (`Run.ENEMIES`, `game/enemy.gd`)
+### Monsters (`Run.ENEMIES`, `game/horde.gd`)
 - Undead only: skeletons, imps, archers and marksmen, zombies, skeletal
   warriors (helmet) and knights (gauntlets), wraiths, poison, frost, fire and
   lightning mages (some shielded), rotting zombies (leave poison pools),

@@ -203,12 +203,12 @@ func finish() -> Dictionary:
 ## Monster kinds: the undead and creatures of the graveyard. Stats at wave 1;
 ## "from": first wave it shows up in, with "weight" (0: only summoned, or a
 ## boss). Look: "color" (its zones), its 3D body in Monster3D.LOOKS.
-## "ai" moves it (game/enemy.gd): chase, weave (zigzags in), still (archers, mages: hold still once on screen,
-## see Enemy.VIEW, walk in when the mage is off it).
+## "ai" moves it (game/horde.gd): chase, weave (zigzags in), still (archers, mages: hold still once on screen,
+## see Horde.VIEW, walk in when the mage is off it).
 ## "xp": its worth at wave 1, by how hard it is to kill and how dangerous it is
 ## (enemy_stats grows it with its variant's hp).
 ## "heavy": share of knockback taken.
-## "spells": its own casts, each every "every" seconds (see Enemy.cast);
+## "spells": its own casts, each every "every" seconds (see Horde.Foe.cast);
 ## "dmg" scales its "damage". "shot": the effect its shots fly as
 ## (MonsterFx.SHOTS). "effect": [status, power, seconds] put on the mage
 ## by its touch and its shots (Player.afflict; poison: power x damage per s).
@@ -382,7 +382,7 @@ static func wave_power(w: int) -> float:
 ## Stats of an enemy of `kind` at wave `w`: health and damage x wave_power
 ## (bosses: to BOSS_HP_POW and BOSS_DMG_POW, faster and faster); its speed
 ## climbs to a mage's base speed at DOUBLE_AT, then on to SPEED_MAX of it
-## (bosses only a little faster: they catch up out of reach, Enemy.walk_speed).
+## (bosses only a little faster: they catch up out of reach, Horde.Foe.walk_speed).
 static func enemy_stats(kind: String, w: int) -> Dictionary:
 	var s: Dictionary = ENEMIES[kind].duplicate(true)
 	var p := wave_power(w)

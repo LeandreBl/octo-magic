@@ -19,7 +19,7 @@
 
 ## Monstres (tâches #140, #174)
 - DA : uniquement des morts-vivants et des créatures du cimetière (squelettes, archers, mages squelettes, zombies, diablotin, spectre ; boss : liche et boss monstres).
-- Table de données `Run.ENEMIES` (`game/run.gd`) : stats, vague d'apparition et poids, IA, forme, sorts, tir, effet, variante ; `game/enemy.gd` les joue.
+- Table de données `Run.ENEMIES` (`game/run.gd`) : stats, vague d'apparition et poids, IA, forme, sorts, tir, effet, variante ; `game/horde.gd` les joue (tous les ennemis dans un seul nœud, en tableaux).
 - IA de déplacement : `chase` (fonce), `weave` (zigzague), `still` (immobile : archers et mages).
 - Sorts de monstres : `bolt`, `ring` (360°), `puddle` (flaque de poison ou brasier), `summon`, et ceux des boss monstres : `burst` (salves), `laser`, `teleport` (disparaît puis mord).
 - Effets sur le mage (contact et tirs) : `poison` (dégâts par seconde), `freeze` (ralenti), `stun` (immobilisé). Le zombie putride laisse une flaque de poison à sa mort.

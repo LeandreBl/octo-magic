@@ -49,7 +49,7 @@ func _initialize() -> void:
 	online._expires = 1e12
 	if args[0] == "solo":
 		main.start_run()
-		await until("solo run", func(): return run.active and main.local_player().run and not get_nodes_in_group("enemies").is_empty())
+		await until("solo run", func(): return run.active and main.local_player().run and not main.horde.foes.is_empty())
 		main.local_player().hurt(1e6)
 		await until("death opens the end screen", func(): return not run.active and main.get_node("UI").current == "end" and paused)
 		main.start_run()
@@ -81,7 +81,11 @@ func _initialize() -> void:
 		await until("joined and players spawned", func():
 			return main.get_node_or_null("P1") and main.get_node_or_null("P2"))
 		await until("run started, enemies synced", func():
-			return run.active and run.wave == 1 and not get_nodes_in_group("enemies").is_empty())
+			return run.active and run.wave == 1 and not main.horde.foes.is_empty())
+		var foe: Object = main.horde.foes[0]
+		var was: Vector2 = foe.position
+		await until("enemies walk on the client (the host's snapshots)", func():
+			return is_instance_valid(foe) and foe.position.distance_to(was) > 5.0)
 		await until("loadouts synced back", func():
 			return main.get_node("P1").run and main.get_node("P2").run and main.get_node("P2").run.spells.has("primary"))
 		var click := InputEventMouseButton.new()

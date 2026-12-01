@@ -8,8 +8,9 @@ extends Node2D
 ## with them, cancelling meaningless words (their scrolls come back). If the
 ## forge does not answer, the scrolls stay for later.
 ##
-## Coop (game/net.gd: WebRTC, game/lobby.gd): the host runs the waves, enemies,
-## drops and damage, spawned through a MultiplayerSpawner; each peer steers
+## Coop (game/net.gd: WebRTC, game/lobby.gd): the host runs the waves, enemies
+## (game/horde.gd: all of them in one node), drops and damage, the drops and
+## mages spawned through a MultiplayerSpawner; each peer steers
 ## its mage and keeps its own Run (level-ups, spells), sent to the host as a
 ## loadout. Kills and drops are shared. Solo is a host alone
 ## (OfflineMultiplayerPeer): one code path.
@@ -28,7 +29,6 @@ const BOSS_GRIMOIRE_CHANCE := 0.4  # chance per roll: 36% none, 48% one, 16% two
 const QUAD_CHANCE := 0.03  # an Archfiend's imp drops Quad Damage
 const DYING := 3.5  # s (real) the horde keeps flocking onto the last mage down before the run ends
 const DYING_SLOW := 0.4  # the world's speed while it does
-const Enemy := preload("res://game/enemy.gd")
 const Pickup := preload("res://game/pickup.gd")
 const Player := preload("res://game/player.gd")
 const ALWAYS := SceneReplicationConfig.REPLICATION_MODE_ALWAYS
@@ -42,8 +42,9 @@ signal forged(job: Dictionary, ok: bool)  # a forge job ended: the spell came ba
 signal toast(text: String)  # news for the menus (ui/ui.gd shows it top right): the forge's errors and results
 
 var spawner: MultiplayerSpawner
+var horde: Horde  # every enemy
 var net: Node  # game/net.gd
-var spawned := 0  # names of spawned enemies and drops
+var spawned := 0  # names of spawned drops
 var to_spawn := []  # the current wave's kinds not out yet (host)
 var _spawn_in := 0.0  # s until the next one comes out
 var _spawn_every := SPAWN_EVERY  # this wave's pace
@@ -75,6 +76,11 @@ func _ready() -> void:
 	spawner.spawn_function = _spawn
 	add_child(spawner)
 	spawner.spawn_path = ^".."
+	horde = Horde.new()
+	horde.name = "Horde"  # one path on every peer: its RPCs
+	horde.killed.connect(_on_killed)
+	horde.summoned.connect(_on_summoned)
+	add_child(horde)
 	multiplayer.peer_connected.connect(_on_peer_joined)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 	multiplayer.server_disconnected.connect(_go_solo, CONNECT_DEFERRED)
@@ -111,10 +117,10 @@ func _process(delta: float) -> void:
 		return
 	if to_spawn:
 		_spawn_in = maxf(_spawn_in - delta, -0.1)  # held back by ALIVE_MAX: no burst after
-		while to_spawn and _spawn_in <= 0.0 and get_tree().get_nodes_in_group("enemies").size() < ALIVE_MAX:
+		while to_spawn and _spawn_in <= 0.0 and horde.foes.size() < ALIVE_MAX:
 			_spawn_in += _spawn_every
 			_spawn_enemy(to_spawn.pop_front())
-	elif get_tree().get_nodes_in_group("enemies").is_empty():
+	elif horde.foes.is_empty():
 		_next_wave()  # the drops stay on the floor: walk to them
 
 
@@ -160,6 +166,7 @@ func start_tutorial(t: Node) -> void:
 func _run_started(map: String, saved := {}) -> void:
 	map_name = map
 	Sfx.music(map)
+	horde.clear()
 	for n in get_children():
 		if n is Node2D and not n.is_in_group("players") and not (n is Arena):
 			n.free()
@@ -247,7 +254,7 @@ func _level_blast() -> void:
 
 ## The halo's front at `r` px from `at`: pushes the enemies it reaches (once, `hit`) and turns back the shots inside.
 func _halo_front(at: Vector2, r: float, hit: Dictionary) -> void:
-	for e in get_tree().get_nodes_in_group("enemies"):
+	for e in horde.foes:
 		var to: Vector2 = e.position - at
 		if not hit.has(e) and to.length() <= r:
 			hit[e] = true
@@ -286,7 +293,7 @@ func _next_wave() -> void:
 ## One monster of the wave, at a random spot off every mage's screen. A
 ## window wider or taller than this one shows more (stretch aspect
 ## "expand"): up to 21:9 and 4:3.
-func _spawn_enemy(kind: String) -> Node2D:
+func _spawn_enemy(kind: String) -> Horde.Foe:
 	var box: Rect2 = View.world.seen(Vector2.ZERO, get_viewport_rect().size) if View.world else Rect2(-get_viewport_rect().size / Player.ZOOM / 2.0, get_viewport_rect().size / Player.ZOOM)
 	var view := 2.0 * Vector2(maxf(-box.position.x, box.end.x), maxf(-box.position.y, box.end.y))  # the camera leans: as far as it sees on either side
 	view = Vector2(maxf(view.x, view.y * 21.0 / 9.0), maxf(view.y, view.x * 3.0 / 4.0))
@@ -296,9 +303,8 @@ func _spawn_enemy(kind: String) -> Node2D:
 
 
 ## An enemy of `kind` with `stats` (Run.enemy_stats) at `pos`, on every peer.
-func spawn_enemy_at(kind: String, stats: Dictionary, pos: Vector2) -> Node2D:
-	spawned += 1
-	return spawner.spawn({"kind": "enemy", "name": "E%d" % spawned, "type": kind, "stats": stats, "pos": pos})
+func spawn_enemy_at(kind: String, stats: Dictionary, pos: Vector2) -> Horde.Foe:
+	return horde.spawn(kind, stats, pos)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -312,18 +318,16 @@ func _wave_started(w: int) -> void:
 ## An enemy's summon: `kind` at `pos`, at the current wave's stats, but
 ## worth no XP (else a summoner farms levels).
 func _on_summoned(kind: String, pos: Vector2, hp: float) -> void:
-	if multiplayer.is_server() and get_tree().get_nodes_in_group("enemies").size() < Enemy.CROWD:
-		spawned += 1
+	if multiplayer.is_server() and horde.foes.size() < Horde.CROWD:
 		var stats := Run.enemy_stats(kind, Run.wave)
 		stats.xp = 0
 		stats.hp *= hp
-		spawner.spawn.call_deferred({"kind": "enemy", "name": "E%d" % spawned, "type": kind,
-			"stats": stats, "pos": pos.clamp(Arena.RECT.position, Arena.RECT.end)})
+		horde.spawn.call_deferred(kind, stats, pos.clamp(Arena.RECT.position, Arena.RECT.end))
 
 
-func _on_killed(e: Node2D) -> void:
+func _on_killed(e: Horde.Foe) -> void:
 	var luck: float = get_tree().get_nodes_in_group("players").reduce(func(m, p): return maxf(m, p.stats.luck), 1.0)
-	_killed.rpc(e.kind, e.xp, e.data.get("look", e.kind), e.position, e.radius, e._angle)
+	_killed.rpc(e.kind, e.xp, e.look, e.position, e.radius, e.angle)
 	var loot: bool = e.data.get("loot", false)  # the Archfiend's imps
 	if Run.is_boss(e.kind):  # a shower of coins around it, half its gold split among them
 		var g: int = maxi(e.gold / 2, 1)
@@ -355,7 +359,7 @@ func _killed(kind: String, xp: int, look: String, pos: Vector2, radius: float, a
 	Run.collect("xp", xp)  # XP comes from the kill itself, no crystal to pick up
 	if not Run.is_boss(kind):
 		Sfx.play(Sfx.DEATHS.get(kind, "die"), pos)
-		var c := Enemy.Corpse.new()
+		var c := Horde.Corpse.new()
 		c.look = look
 		c.position = pos
 		c.radius = radius
@@ -386,7 +390,7 @@ func drop(kind: String, value: int, pos: Vector2) -> void:
 
 ## Permadeath: the run ends when every mage is down; its gold and scrolls are
 ## kept. Hub. First DYING s of its death in slow motion, the monsters still
-## flocking onto its body (enemy.gd).
+## flocking onto its body (game/horde.gd).
 func _on_player_died() -> void:
 	var p := local_player()
 	if tutorial and p:  # the tutorial: back on its feet
@@ -458,12 +462,6 @@ func _spawn(d: Dictionary) -> Node:
 		own.set_multiplayer_authority(d.id)
 		own.name = "Own"  # fixed names: peers resolve sync paths by name, auto names differ per peer
 		n.add_child(own)
-	elif d.kind == "enemy":
-		n = Enemy.new()
-		n.setup(d.type, d.stats)
-		n.killed.connect(_on_killed)
-		n.summoned.connect(_on_summoned)
-		sync.replication_config = _config({"position": ALWAYS, "hp": ON_CHANGE, "statuses": ALWAYS}, true)
 	else:
 		n = Pickup.new()
 		n.kind = d.type
@@ -497,6 +495,7 @@ func _spawn_player(id: int) -> void:
 ## screen's backdrop, and the next run's.
 func _reset_world() -> void:
 	Sfx.music("")
+	horde.clear()
 	for n in get_children():
 		if n is Node2D and not (n is Arena):
 			n.free()
@@ -538,6 +537,7 @@ func _on_peer_joined(id: int) -> void:
 		if Run.active:  # drop-in: the newcomer starts its run on this map
 			_run_started.rpc_id(id, map_name)
 			_wave_started.rpc_id(id, Run.wave)
+			horde.send_roster(id)
 
 
 func _on_peer_left(id: int) -> void:

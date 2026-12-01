@@ -272,9 +272,9 @@ func _physics_process(delta: float) -> void:
 	_angle = lerp_angle(_angle, heading.angle(), minf(1.0, 12.0 * delta))
 	var t := Arena.clock
 	var near := []  # the enemies within a tentacle's reach: its obstacles
-	for e in get_tree().get_nodes_in_group("enemies"):
-		if e.global_position.distance_to(global_position) < (Tentacle.ROOT + Tentacle.LENGTH) * SIZE + e.radius:
-			near.append([e.global_position, e.radius])
+	for e in Horde.all():
+		if e.position.distance_to(global_position) < (Tentacle.ROOT + Tentacle.LENGTH) * SIZE + e.radius:
+			near.append([e.position, e.radius])
 	_show()
 	mage.step(global_position, _angle, delta, t, Arena.RECT, near, true)
 	if hp < _heard_hp - 0.5:
@@ -384,7 +384,7 @@ func cast(slot: String) -> bool:
 		mult *= Stats.CRIT_MULT
 	if mult != 1.0:
 		s = Spell.scale_damage(s, mult)
-	if crit:  # its hits' numbers show it (Enemy.crit_at)
+	if crit:  # its hits' numbers show it (Horde.Foe.crit_at)
 		s.crit = true
 	mana = maxf(0.0, mana - cost)
 	cooldowns[slot] = s.cooldown * stats.cooldown / stats.cast_rate

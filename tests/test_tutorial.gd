@@ -4,7 +4,7 @@ extends SceneTree
 ## player would (walk, kill, pick up, choose, cast the secondary, dodge),
 ## the run it plays leaves no score, then it marks itself done.
 
-const Zone := preload("res://game/enemy.gd").Zone
+const Zone := Horde.Zone
 
 var failures := 0
 
@@ -43,7 +43,7 @@ func _initialize() -> void:
 	var p: Node2D = main.local_player()
 	check(run.active and run.spells.has("secondary"), "the tutorial run has the ring of fire as its secondary")
 	await _until(func(): return t.step == "move", 30)
-	check(main.get_tree().get_nodes_in_group("enemies").is_empty(), "no wave comes out")
+	check(main.horde.foes.is_empty(), "no wave comes out")
 
 	# Walk.
 	await _until(func():

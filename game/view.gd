@@ -290,7 +290,7 @@ func warm() -> void:
 	var total := looks.size() + 3.0  # a monster each, then a unit per other step
 	for i in looks.size():  # one a frame: the loading screens name it while it builds
 		_warm_at(0, tr("Monsters") + " (%d/%d) · %s" % [i + 1, looks.size(), looks[i].capitalize()], i / total)
-		holder.add_child(Monster3D.make(looks[i], 16.0))
+		holder.add_child(Monster3D.make(looks[i], 16.0) if not Monster3D.crowded(looks[i]) else _stand(looks[i]))
 		await get_tree().process_frame
 	_warm_at(1, tr("Monsters' shots and spells"), looks.size() / total)
 	for fx in MonsterFx.SHOTS:
@@ -307,10 +307,10 @@ func warm() -> void:
 	var beam := MonsterFx.beam(4.0, 0.3)
 	holder.add_child(beam)
 	MonsterFx.set_beam(beam, 0.5, 0.2, 1.0)  # charged, firing
-	var marked := Monster3D.make(looks[0], 16.0)  # every aura and status a monster can wear
+	var marked := _stand(looks[0])  # every aura and status a monster can wear
 	holder.add_child(marked)
 	for fx in ["fire", "drip", "shield", "ghost", "status_burn", "status_poison", "status_freeze", "status_stun"] + MonsterFx.AURAS.keys():
-		MonsterFx.aura(fx, marked)
+		MonsterFx.aura(fx, marked, looks[0], 16.0 * PX, 1.0)
 	await get_tree().process_frame
 	_warm_at(2, tr("Treasures"), (looks.size() + 1) / total)
 	for k in Pickup.GLOW:
@@ -351,6 +351,13 @@ func warm() -> void:
 	_warmed_level = Quality.level
 	_warm_at(WARM_STEPS.size(), "", 1.0)
 	warmed.emit()
+
+
+## A body of `look` standing still, drawn by its crowd (warm).
+static func _stand(look: String) -> MonsterCrowd.Stand:
+	var s := MonsterCrowd.Stand.new()
+	s.look = look
+	return s
 
 
 ## Every material drawn under `root` (overrides, meshes' surfaces, particles').

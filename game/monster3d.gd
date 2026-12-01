@@ -2,12 +2,12 @@ class_name Monster3D
 extends Node3D
 ## A monster's 3D body: a KayKit model (assets/models/kaykit, CC0), rigged and
 ## animated, with its weapons, colors and effects by look (Run.ENEMIES "look":
-## its kind, or kind_variant). Shown by enemy.gd (follows it), its Corpse and
-## BossDeath. Each look is built once (template): its parts and weapons merged
-## into one skinned mesh, its materials shared. A boss duplicates it: its
-## AnimationPlayer is advanced by hand, only while on screen. The others are
-## an instance of their look's MonsterCrowd (one MultiMesh, skinned on the
-## GPU): this node only keeps their move's time, flash and lean.
+## its kind, or kind_variant). Each look is built once (template): its parts
+## and weapons merged into one skinned mesh, its materials shared. A boss's
+## body (the Horde's, BossDeath's) duplicates it: its AnimationPlayer is
+## advanced by hand, only while on screen. The others are instances of their
+## look's MonsterCrowd (one MultiMesh, skinned on the GPU), posed by the Horde
+## (or a Corpse) with the statics here: their moves, lean, tint and effects.
 
 const RunState := preload("res://game/run.gd")
 const SHADER := preload("res://game/monster.gdshader")
@@ -18,7 +18,7 @@ const POP_SAT := 1.35  # saturation of the Argile models' paint (they read dull 
 const BLEND := 0.15  # s of blending between two moves
 const RISE := 0.5  # s: a new monster climbs out of the ground
 const FLASH := 0.12  # s of white when hit
-const RECOIL := 0.28  # m a hit throws the body back (look only: Enemy.knock moves it)
+const RECOIL := 0.28  # m a hit throws the body back (look only: Horde.knock moves it)
 const LEAN := 1.1  # rad it leans back, per m of recoil
 const SQUASH := 0.2  # of its size a hit squashes it (wider, lower)
 ## Meters of footprint radius of each model at scale 1: a monster is scaled so
@@ -47,6 +47,11 @@ const EMBER := Color(1.0, 0.38, 0.14)  # the burning skeletons' bones: glowing c
 const EMBER_GLOW := Color(0.5, 0.1, 0.0)  # their emission: they burn in the dark
 const FIRE_LIGHT := Color(1.0, 0.45, 0.12)  # the light they cast around them, like a lamp
 const STATUS_FX := ["freeze", "stun", "burn", "poison"]  # statuses shown by an effect (MonsterFx.aura)
+const BURN := 1  # status bits (Horde.STATUSES)
+const POISON := 2
+const SLOW := 4
+const FREEZE := 8
+const STUN := 16
 ## look -> how it looks:
 ##   model (assets/models/kaykit/<model>.glb), or argile (ARGILE<argile>.glb,
 ##   on the KayKit medium skeleton, or rig "none": unrigged), hide (its parts left out),
@@ -110,19 +115,8 @@ var _pending := 0.0  # s of animation not advanced yet (off screen)
 var _last_hp := -1.0  # at the last frame: a drop flashes it
 var _scale := 1.0  # scale_for its look and radius
 var _tint := Color(0, 0, 0, 0)  # the flash shader parameter set
-var _statused := false  # had statuses last frame
+var _worn := 0  # the statuses its effects show (bits)
 var _wings := []  # [bone, its rest rotation, its flap axis] of its wings (tools/rig_monster.py extra bones): they flap
-var _basis := Basis()  # of its body: scale, lean and squash
-# a crowd's body (MonsterCrowd): its instance and what it plays
-var _crowd: MonsterCrowd
-var _slot := -1
-var _clip := []  # MonsterCrowd.clips entry playing
-var _t := 0.0  # s into it
-var _speed := 1.0  # its play speed
-var _pace := 1.0  # x the speed (a walk's stride: AnimationPlayer.speed_scale)
-var _from := 0.0  # the row it blends from
-var _blend := 0.0  # 1 .. 0
-var _dissolve := 0.0
 
 
 ## A body for `look`, sized to hit radius `r` (px).
@@ -136,13 +130,6 @@ static func make(look_name: String, r: float) -> Monster3D:
 func _ready() -> void:
 	spec = LOOKS[look]
 	_scale = scale_for(look, radius)
-	_basis = Basis.from_scale(Vector3.ONE * _scale)
-	if not spec.get("eye", false) and not RunState.is_boss(look):
-		_crowd = MonsterCrowd.of(look)
-		_crowd.join(self)
-		play("idle")
-		_effects()
-		return
 	body = _template(look).duplicate()
 	add_child(body)
 	anim = body.get_node_or_null("AnimationPlayer")
@@ -158,27 +145,85 @@ func _ready() -> void:
 	if anim:
 		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		play("idle")
-	_effects()
-
-
-func _effects() -> void:
-	for fx in spec.get("fx", []):
-		effects[fx] = MonsterFx.aura(fx, self)
-	if spec.has("light") or "fire" in spec.get("fx", []):  # whatever burns lights around it
-		MonsterFx.torch(self, spec.get("light", FIRE_LIGHT))
-
-
-func _enter_tree() -> void:
-	if _crowd and _slot < 0:  # back in the tree
-		_crowd.join(self)
+	dress(effects, self, look, radius * View.PX, height())
 
 
 func _exit_tree() -> void:
 	if body:
 		alive -= 1
-	if is_instance_valid(_crowd) and _slot >= 0:
-		_crowd.leave(self)
-	_slot = -1
+
+
+## Whether a look's bodies are its MonsterCrowd's instances (all but the
+## bosses' and the Blight Eye's: a skeleton each, a node).
+static func crowded(look_name: String) -> bool:
+	return LOOKS.has(look_name) and not LOOKS[look_name].get("eye", false) and not RunState.is_boss(look_name)
+
+
+## Whether a look wears effects of its own (auras, flames, a light).
+static func dressed(look_name: String) -> bool:
+	var s: Dictionary = LOOKS.get(look_name, {})
+	return not s.get("fx", []).is_empty() or s.has("light")
+
+
+## A look's own effects (auras, flames, its light) on `holder`, into
+## `effects` (fx name -> node); `w` its footprint radius, `h` its height (m).
+static func dress(effects: Dictionary, holder: Node3D, look_name: String, w: float, h: float) -> void:
+	var s: Dictionary = LOOKS.get(look_name, {})
+	for fx in s.get("fx", []):
+		effects[fx] = MonsterFx.aura(fx, holder, look_name, w, h)
+	if s.has("light") or "fire" in s.get("fx", []):  # whatever burns lights around it
+		MonsterFx.torch(holder, s.get("light", FIRE_LIGHT), h)
+
+
+## Its status effects (an ice shell, stars, flames, poison bubbles) on
+## `holder` for statuses `st` (bits), into `effects`.
+static func wear(effects: Dictionary, holder: Node3D, look_name: String, w: float, h: float, st: int) -> void:
+	for s in STATUS_FX:
+		var on := st & (1 << Horde.STATUSES.find(s)) != 0
+		var key: String = "status_" + s
+		if on and not effects.has(key):
+			effects[key] = MonsterFx.aura(key, holder, look_name, w, h)
+		elif not on and effects.has(key):
+			MonsterFx.stop(effects[key])
+			effects.erase(key)
+
+
+## Its tint for statuses `st` (bits): ice, a daze, flames, poison, frost; white when `hit`.
+static func tint(st: int, hit: bool) -> Color:
+	if hit:
+		return Color(1, 1, 1, 0.85)
+	if st & FREEZE: return Color(0.55, 0.85, 1.0, 0.55)
+	if st & STUN: return Color(1.0, 0.95, 0.5, 0.25)
+	if st & BURN: return Color(1.0, 0.45, 0.1, 0.35)
+	if st & POISON: return Color(0.45, 1.0, 0.2, 0.4)
+	if st & SLOW: return Color(0.6, 0.85, 1.0, 0.3)
+	return Color(0, 0, 0, 0)
+
+
+## Its animation's rate for statuses `st`: frozen and stunned ones stop, slowed ones drag.
+static func rate(st: int) -> float:
+	return 0.0 if st & (FREEZE | STUN) else 0.5 if st & SLOW else 1.0
+
+
+## The move (MOVES) a body of `look` plays: its act (Horde SPELL_ANIM) while
+## `act_t` s of it are left, else walking (running when fast) or idle:
+## [move, s it lasts (0: its own pace), its pace (a walk's stride)].
+static func want(look_name: String, act: String, act_t: float, act_len: float, moving: bool, speed: float, s: float) -> Array:
+	if act_t > 0.0 and act != "":
+		return [act_move(look_name, act), act_len, 1.0]
+	if moving:
+		var run := speed >= RUN_FROM and move_anim(look_name, "run") != ""
+		return ["run" if run else "walk", 0.0, speed * View.PX / ((STRIDE_RUN if run else STRIDE) * s)]
+	return ["idle", 0.0, 1.0]
+
+
+## Its basis (scale `s`) leaning away from its hit's throw `kick` (m) and
+## squashed by `q` (0 .. 1), turned `yaw`.
+static func lean(kick: Vector3, yaw: float, q: float, s: float) -> Basis:
+	var local := kick.rotated(Vector3.UP, -yaw)  # the throw, in its turn
+	var axis := Vector3.UP.cross(local)
+	var tilt := Basis(axis.normalized(), local.length() * LEAN) if axis.length_squared() > 1e-8 else Basis()
+	return tilt * Basis.from_scale(Vector3(1.0 + q * SQUASH, 1.0 - q * SQUASH, 1.0 + q * SQUASH) * s)
 
 
 ## Model scale for `look` covering a hit circle of `r` px.
@@ -208,8 +253,6 @@ static func rig_of(s: Dictionary) -> String:
 
 ## Its height in m once scaled (for effects over its head).
 func height() -> float:
-	if _crowd:
-		return _crowd.top * _scale
 	if not body:
 		return 1.0
 	return (1.0 if spec.get("eye", false) or not mesh else mesh.get_aabb().end.y) * _scale
@@ -218,17 +261,6 @@ func height() -> float:
 ## Plays move `m` (MOVES); `time`: s it lasts (sped up to fit), 0: its own pace.
 func play(m: String, time := 0.0, speed := 1.0) -> void:
 	var a := move_anim(look, m)
-	if _crowd:
-		if not _crowd.clips.has(a):
-			return
-		if _clip:
-			_from = _clip[0] + roundf(_frame())
-			_blend = 1.0
-		move = m
-		_clip = _crowd.clips[a]
-		_t = 0.0
-		_speed = clampf(_clip[2] / time, 0.6, 3.0) if time > 0.0 else speed
-		return
 	if not anim or a == "" or not anim.has_animation(a):
 		return
 	move = m
@@ -236,44 +268,29 @@ func play(m: String, time := 0.0, speed := 1.0) -> void:
 	anim.play(a, BLEND, clampf(len / time, 0.6, 3.0) if time > 0.0 else speed)
 
 
-## Follows enemy `e` (enemy.gd) on the 2D plane: where it is, its heading,
+## Follows enemy `f` (Horde.Foe) on the 2D plane: where it is, its heading,
 ## its moves and statuses.
-func follow(e: Node2D, delta: float) -> void:
+func follow(f: Object, delta: float) -> void:
 	age += delta
 	var lift: float = spec.get("float", 0.0)
-	position = View.at(e.position, lift + (sin(age * 3.0) * 0.1 if lift > 0.0 else 0.0))
-	rotation.y = View.yaw(e._angle) + PI  # the models face +z
+	position = View.at(f.position, lift + (sin(age * 3.0) * 0.1 if lift > 0.0 else 0.0))
+	rotation.y = View.yaw(f.angle) + PI  # the models face +z
 	if age < rise:  # climbs out of the ground
 		position.y -= (1.0 - ease(age / rise, 0.4)) * height()
-	var rate := 1.0  # of its animation: frozen and stunned ones stop, slowed ones drag
-	if e.statuses.has("freeze") or e.statuses.has("stun"):
-		rate = 0.0
-	elif e.statuses.has("slow"):
-		rate = 0.5
-	var pace := 1.0
-	if e._act_time > 0.0 and e._act != "":
-		var m := act_move(look, e._act)
-		if move != m:
-			play(m, e._act_len)
-	elif e._moving:
-		var run: bool = e.speed >= RUN_FROM and move_anim(look, "run") != ""
-		pace = e.speed * View.PX / ((STRIDE_RUN if run else STRIDE) * _scale)
-		if move != ("run" if run else "walk"):
-			play("run" if run else "walk")
-	elif move != "idle" or _ended():
-		play("idle")
-	if move in ["idle", "walk", "run"]:
-		_pace = clampf(pace, 0.5, 2.5)
-		if anim:
-			anim.speed_scale = _pace
-	hurt_flash(e.hp, delta)
+	var st: int = f.bits()
+	var want := want(look, f.act, f.act_time, f.act_len, f.moving, f.speed, _scale)
+	if want[0] != move or want[0] == "idle" and _ended():
+		play(want[0], want[1])
+	if move in ["idle", "walk", "run"] and anim:
+		anim.speed_scale = clampf(want[2], 0.5, 2.5)
+	hurt_flash(f.hp, delta)
 	_kick *= exp(-10.0 * delta)
 	position += _kick
-	statuses(e.statuses)
-	advance(delta * rate)
+	statuses(st)
+	advance(delta * rate(st))
 
 
-## The move (MOVES) of `look` for an enemy act (enemy.gd SPELL_ANIM, _play).
+## The move (MOVES) of `look` for an enemy act (Horde SPELL_ANIM, _play).
 static func act_move(look_name: String, act: String) -> String:
 	match act:
 		"attack":
@@ -301,49 +318,25 @@ func hurt_flash(hp: float, delta: float) -> void:
 	_last_hp = hp
 	if hit > -delta or _kick.length_squared() > 1e-6:  # until it settles back
 		hit -= delta
-		var q := _squash * maxf(hit, 0.0) / FLASH
-		var local := _kick.rotated(Vector3.UP, -rotation.y)  # the throw, in its turn
-		var axis := Vector3.UP.cross(local)
-		var lean := Basis(axis.normalized(), local.length() * LEAN) if axis.length_squared() > 1e-8 else Basis()
-		_basis = lean * Basis.from_scale(Vector3(1.0 + q * SQUASH, 1.0 - q * SQUASH, 1.0 + q * SQUASH) * _scale)
 		if body:
-			body.basis = _basis
+			body.basis = lean(_kick, rotation.y, _squash * maxf(hit, 0.0) / FLASH, _scale)
 
 
-## Its status looks: an ice shell, stars, flames, poison bubbles, a tint.
-func statuses(st: Dictionary) -> void:
-	var tint := Color(0, 0, 0, 0)
-	if st.has("freeze"): tint = Color(0.55, 0.85, 1.0, 0.55)
-	elif st.has("stun"): tint = Color(1.0, 0.95, 0.5, 0.25)
-	elif st.has("burn"): tint = Color(1.0, 0.45, 0.1, 0.35)
-	elif st.has("poison"): tint = Color(0.45, 1.0, 0.2, 0.4)
-	elif st.has("slow"): tint = Color(0.6, 0.85, 1.0, 0.3)
-	if hit > 0.0:
-		tint = Color(1, 1, 1, 0.85)
-	if tint != _tint:
+## Its status looks (bits `st`): an ice shell, stars, flames, poison bubbles, a tint.
+func statuses(st: int) -> void:
+	var t := tint(st, hit > 0.0)
+	if t != _tint:
 		if mesh:
-			mesh.set_instance_shader_parameter("flash", tint)
-		_tint = tint
-	if st.is_empty() and not _statused:
-		return
-	_statused = not st.is_empty()
-	for s in STATUS_FX:
-		var on := st.has(s)
-		var key: String = "status_" + s
-		if on and not effects.has(key):
-			effects[key] = MonsterFx.aura(key, self)
-		elif not on and effects.has(key):
-			MonsterFx.stop(effects[key])
-			effects.erase(key)
+			mesh.set_instance_shader_parameter("flash", t)
+		_tint = t
+	if st != _worn:
+		wear(effects, self, look, radius * View.PX, height(), st)
+		_worn = st
 
 
 ## Advances its animation by `dt` (scaled by its pace), on screen only: off it,
 ## the time waits (a little of it) for when it shows up again.
 func advance(dt: float) -> void:
-	if _crowd:  # the GPU poses it (MonsterCrowd): only its time moves
-		_t += dt * _speed * _pace
-		_blend = maxf(_blend - dt / BLEND, 0.0)
-		return
 	if not anim:
 		return
 	_pending = minf(_pending + dt, 0.25)
@@ -363,31 +356,13 @@ func advance(dt: float) -> void:
 
 ## Burned away from the feet up (0..1), for its death.
 func set_dissolve(k: float) -> void:
-	_dissolve = k
 	if mesh:
 		mesh.set_instance_shader_parameter("dissolve", k)
 
 
 ## A move played to its end (not a loop).
 func _ended() -> bool:
-	if anim:
-		return not anim.is_playing()
-	return _clip and not _clip[3] and _t >= _clip[2]
-
-
-## The frame its move is at (0 .. its frames, a fraction between two).
-func _frame() -> float:
-	if _clip[3]:
-		return fposmod(_t, _clip[2]) / _clip[2] * _clip[1]
-	return minf(_t / _clip[2], 1.0) * _clip[1]
-
-
-## Its crowd instance's custom data (game/crowd.gdshaderinc): its move's first
-## row, the frame in it, the row it blends from, the blend (or minus its dissolve).
-func pose() -> Color:
-	if not _clip:
-		return Color(0, 0, 0, -_dissolve)
-	return Color(_clip[0], _frame(), _from, _blend if _blend > 0.0 else -_dissolve)
+	return anim and not anim.is_playing()
 
 
 # --- templates ----------------------------------------------------------------

@@ -24,27 +24,28 @@ const DIRT := [Color(0.42, 0.33, 0.24, 1.0), Color(0.2, 0.16, 0.12, 0.0)]
 
 static var _time: Tween  # the slowdown under way, if any
 
-var _boss: Node2D  # coming in: quaking while it climbs out
+var _boss: Horde.Foe  # coming in: quaking while it climbs out
 
 
-## A boss `e` (enemy.gd) comes in: it climbs out of the ground slowly, the
+## A boss `e` (Horde.Foe) comes in: it climbs out of the ground slowly, the
 ## earth bursting around it under a quake, the camera turned to it and the
 ## world slowed, its name in large. Its music comes on its own (Sfx).
-static func boss(e: Node2D) -> void:
+## `parent`: the world (main.gd).
+static func boss(e: Horde.Foe, parent: Node) -> void:
 	e.body.rise = RISE
 	e.windup = RISE  # it walks once out (host)
 	var s := Staging.new()
 	s._boss = e
-	e.get_parent().add_child(s)
-	s._title(tr_of(e.data.name), tr_of("Wave %d") % e.get_node("/root/Run").wave, Color(e.data.get("color", "#ffc94a")), HOLD)
+	parent.add_child(s)
+	s._title(tr_of(e.data.name), tr_of("Wave %d") % parent.get_node("/root/Run").wave, Color(e.data.get("color", "#ffc94a")), HOLD)
 	var r: float = e.radius * View.PX
-	MonsterFx.burst(e.get_parent(), View.at(e.position, 0.1), 40, 1.6, r, r * 4.0, DIRT, r * 0.18, 9.0, 50.0)
+	MonsterFx.burst(parent, View.at(e.position, 0.1), 40, 1.6, r, r * 4.0, DIRT, r * 0.18, 9.0, 50.0)
 	var crack := MonsterFx.ground_glow(r * 1.8, Color(e.data.get("color", "#ffc94a")), 2.5)
 	crack.position = View.at(e.position, 0.05)
 	s.add_child(crack)
 	crack.create_tween().tween_property(crack, "scale", Vector3.ZERO, RISE * 2.5).set_ease(Tween.EASE_IN)
 	Arena.flash(e.position, e.radius * 6.0, 1.5, Color(e.data.get("color", "#ffc94a")))
-	Sfx.play("blast", e.global_position)
+	Sfx.play("blast", e.position)
 	View.turn_to(e.position, LOOK, HOLD)
 	slow(SLOW, LOOK + HOLD, LOOK)
 

@@ -11,7 +11,6 @@ extends Control
 signal finished  # done or skipped: ui/ui.gd takes it from there
 
 const UITheme := preload("res://ui/theme.gd")
-const Enemy := preload("res://game/enemy.gd")
 const STEPS := ["move", "cast", "loot", "grimoire", "secondary", "zones", "ready"]
 const DONE_KEY := "tutorial_done"  # Settings "general": seen (done or skipped) on this device
 const WALK := 400.0  # px to walk
@@ -35,7 +34,7 @@ var _last := Vector2.ZERO
 var _foes: Array = []  # this step's enemies
 var _levels := 0  # skills taken when the grimoire step began
 var _secondary := false  # cast in the secondary step
-var _caster: Node2D  # the zones step's fire mage
+var _caster: Horde.Foe  # the zones step's fire mage
 var _zone_in := 0.0
 var _dodged := 0
 var _zones: Array = []  # the fire zones not landed yet
@@ -224,7 +223,7 @@ func _enter(s: String, p: Node2D) -> void:
 
 
 ## A slow skeleton at `at` (the nearest ground it walks).
-func _skeleton(at: Vector2) -> Node2D:
+func _skeleton(at: Vector2) -> Horde.Foe:
 	var stats := Run.enemy_stats("skeleton", 1)
 	stats.speed *= SLOW
 	stats.look = "skeleton"
@@ -269,7 +268,7 @@ func _check(p: Node2D, delta: float) -> bool:
 
 ## A fire zone at `at`, warned by its circle filling up.
 func _zone(at: Vector2) -> void:
-	var z := Enemy.Zone.new()
+	var z := Horde.Zone.new()
 	z.position = at
 	z.radius = ZONE.radius
 	z.delay = ZONE.delay
@@ -278,7 +277,7 @@ func _zone(at: Vector2) -> void:
 	z.fx = "fire_pool"
 	z.linger = 1.0
 	main.add_child(z)
-	_caster._play.rpc("attack", 0.5)
+	_caster.play("attack", 0.5)
 	Sfx.play("shot", _caster.position)
 	_zones.append(z)
 

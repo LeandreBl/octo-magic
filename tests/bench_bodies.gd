@@ -1,10 +1,12 @@
 extends SceneTree
-## Not a test: the monsters' bodies alone (Monster3D, no enemy, no physics):
+## Not a test: the monsters' bodies alone (the Horde's, its physics off):
 ## N of them walking on screen under the run's camera and moonlight, the frame
 ## split (process, renderer cpu/gpu). What drawing a crowd costs, apart from
 ## simulating it (tests/bench_web.gd mobs=N). Needs a display (Xvfb is enough):
 ## godot --path . --rendering-driver vulkan --rendering-method mobile \
 ##   --script tests/bench_bodies.gd -- mobs=1000 seconds=10 kind=skeleton,zombie shadows=0
+
+const RunState := preload("res://game/run.gd")
 
 var o := {"mobs": "1000", "seconds": "10", "kind": "skeleton,zombie,archer,fire_mage,imp,skeletal_knight"}
 
@@ -24,19 +26,18 @@ func _initialize() -> void:
 	moon.shadow_enabled = o.get("shadows", "1") == "1"
 	w.add_child(moon)
 	await process_frame
-	var bodies := []
+	var horde := Horde.new()
+	w.add_child(horde)
+	horde.set_physics_process(false)
 	var kinds: PackedStringArray = o.kind.split(",")
 	var n := int(o.mobs)
 	var side := ceili(sqrt(n))
 	for i in n:  # a square crowd filling the view
-		var m := Monster3D.make(kinds[i % kinds.size()], 14.0)
-		w.add_child(m)
-		m.position = Vector3((i % side) / float(side) - 0.5, 0.0, (i / side) / float(side) - 0.5) * Vector3(26.0, 0.0, 16.0)
-		m.age = 10.0
-		bodies.append(m)
-	await process_frame
-	for m in bodies:
-		m.play("walk")
+		var at := Vector3((i % side) / float(side) - 0.5, 0.0, (i / side) / float(side) - 0.5) * Vector3(26.0, 0.0, 16.0)
+		var stats: Dictionary = RunState.enemy_stats(kinds[i % kinds.size()], 1).merged({"radius": 14.0}, true)
+		horde.spawn(kinds[i % kinds.size()], stats, View.flat(at))
+	horde.moving.fill(1)  # they walk
+	horde.b_age.fill(10.0)  # out of the ground
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	var sums := {}
 	var frames := 0
@@ -44,10 +45,10 @@ func _initialize() -> void:
 	while Time.get_ticks_msec() - t0 < int(o.seconds) * 1000:
 		var dt := 1.0 / 60.0
 		var t := Time.get_ticks_usec()
-		for m in bodies:  # what follow() does each frame, without an enemy
-			m.rotation.y += dt
-			m.hurt_flash(1.0, dt)
-			m.advance(dt)
+		for i in n:
+			horde.angle[i] += dt
+		horde._process(dt)  # what the bodies cost the horde each frame
+		horde.set_process(false)  # (not twice)
 		var body := (Time.get_ticks_usec() - t) / 1000.0
 		await process_frame
 		if Time.get_ticks_msec() - t0 < 2000:

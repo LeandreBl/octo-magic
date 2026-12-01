@@ -118,7 +118,7 @@ func _hop() -> Vector2:
 func _physics_process(delta: float) -> void:
 	if not multiplayer.is_server():
 		return
-	target = preload("res://game/enemy.gd").nearest_player(self, wants)
+	target = Horde.nearest_player(get_tree().get_nodes_in_group("players"), position, wants)
 	if not is_instance_valid(target):
 		return
 	var to := target.position - position

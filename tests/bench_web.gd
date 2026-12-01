@@ -10,15 +10,14 @@ extends SceneTree
 ## set=shadows:0,icons:false: that level's settings overridden (what costs?)
 ## Stress (mobs=N): no waves, N unkillable monsters out at once (kind=skeleton,
 ## or a list cycled: kind=skeleton,zombie), the mage casts only with cast=1.
-## The averages split the frame: process (the monsters' bodies: follow and
-## their AnimationPlayer), physics (enemy.gd: Arena.way, neighbours and apart,
-## Arena.slide), net (multiplayer.poll: the synchronizers) and the renderer's
-## cpu and gpu; then each piece of the physics and the animation timed alone.
+## The averages split the frame: process (the monsters' bodies: the Horde
+## posing its crowds' instances, the bosses' AnimationPlayer), physics
+## (game/horde.gd: Arena.way, the push apart, Arena.slide), net
+## (multiplayer.poll: the synchronizers, the horde's snapshots) and the
+## renderer's cpu and gpu; then each piece of the physics and the animation timed alone.
 ## net=enet (native): a second headless Godot joins over ENet on localhost, as
 ## a coop peer, and prints its own "BENCH client" lines (port=9400).
 ## Reference numbers and how to run it native/web: docs/perf.md.
-
-const Enemy := preload("res://game/enemy.gd")
 
 var times := PackedFloat32Array()
 var o := {"wave": "8", "seconds": "30", "seed": "1", "kind": "skeleton", "port": "9400"}
@@ -90,16 +89,16 @@ func _initialize() -> void:
 			times.append(dt * 1000.0)
 			if dt > 0.05:  # a hitch: what is new on screen then (a shader compiled at its first draw?)
 				print("BENCH hitch %dms at %.1fs enemies=%d spells=%d new nodes=%d" % [dt * 1000.0, (Time.get_ticks_msec() - t0) / 1000.0,
-					get_nodes_in_group("enemies").size(), get_nodes_in_group("spells").size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT) - nodes])
+					Horde.all().size(), get_nodes_in_group("spells").size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT) - nodes])
 		nodes = Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
 		for m in get_nodes_in_group("players"):  # a client's too (the host owns every hp)
 			m.stats.armor = 1.0
 			m.hp = m.stats.hp
 		p.mana = p.stats.mana
 		p.position = Arena.START + Vector2(cos(t * 0.3), sin(t * 0.3)) * 300.0
-		var near: Node2D = null
-		for e in main.get_children() if p.held.primary else []:  # not timed in a stress run (the frame's process)
-			if e.is_in_group("enemies") and (not near or e.position.distance_to(p.position) < near.position.distance_to(p.position)):
+		var near: Horde.Foe = null
+		for e in Horde.all() if p.held.primary else []:  # not timed in a stress run (the frame's process)
+			if not near or e.position.distance_to(p.position) < near.position.distance_to(p.position):
 				near = e
 		if near:
 			p.aim = (near.position - p.position).normalized()
@@ -109,7 +108,7 @@ func _initialize() -> void:
 			var info := func(type: int) -> int: return RenderingServer.viewport_get_render_info(vp, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
 			print("BENCH fps=%d net=%.2fms sent=%dKB/s rcpu=%.1fms rgpu=%.1fms enemies=%d wave=%d process=%.1fms physics=%.1fms draws=%d (seen %d shadows %d 2d %d) objects=%d prims=%dk nodes=%d" % [
 				Engine.get_frames_per_second(), net_ms, sent() / 1024, RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu(),
-				RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()), get_nodes_in_group("enemies").size(), root.get_node("Run").wave,
+				RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()), Horde.all().size(), root.get_node("Run").wave,
 				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
 				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), info.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE),
@@ -176,7 +175,8 @@ func stress(main: Node) -> void:
 ## many calls as one frame makes).
 func report() -> void:
 	var n: float = maxf(sums.get("n", 1.0), 1.0)
-	var enemies := get_nodes_in_group("enemies")
+	var horde := Horde.current
+	var enemies := horde.foes
 	print("BENCH split mobs=%d frame=%.2fms process=%.2fms physics=%.2fms x%.1f steps net=%.2fms rcpu=%.2fms rgpu=%.2fms" % [enemies.size(),
 		sums.frame / n, sums.process / n, sums.physics / n, sums.steps / n, sums.net / n, sums.rcpu / n, sums.rgpu / n])
 	var t := Time.get_ticks_usec()
@@ -184,48 +184,43 @@ func report() -> void:
 	for e in enemies:  # as often as _steer does: every other frame near its mage, every WAY_EVERY far
 		var to: Vector2 = e.target.position - e.position if is_instance_valid(e.target) else Vector2.ZERO
 		Arena.way(e.position, e.position + to, e.radius)
-		calls += 1.0 / (2.0 if to.length() < Enemy.WAY_NEAR else Enemy.WAY_EVERY)
+		calls += 1.0 / (2.0 if to.length() < Horde.WAY_NEAR else Horde.WAY_EVERY)
 	var way := (Time.get_ticks_usec() - t) / 1000.0 * calls / maxf(enemies.size(), 1.0)
-	Arena._near_frame = -1  # bucketed again, as each physics frame does
 	t = Time.get_ticks_usec()
-	for e in enemies:
-		var _push = Arena.apart(e, Arena.neighbours(e)) + 2.0 * Arena.apart(e, get_nodes_in_group("players"))
+	horde._bucket()  # as each physics tick does
+	for i in enemies.size():
+		var _push := horde._apart(i)
 	var apart := (Time.get_ticks_usec() - t) / 1000.0
 	t = Time.get_ticks_usec()
 	for e in enemies:
-		Arena.slide(e.position, Vector2.from_angle(e._angle) * e.speed / 60.0, e.radius)
+		Arena.slide(e.position, Vector2.from_angle(e.angle) * e.speed / 60.0, e.radius)
 	var slide := (Time.get_ticks_usec() - t) / 1000.0
 	t = Time.get_ticks_usec()
 	var shown := 0
 	var cam := root.get_viewport().get_camera_3d()
-	for e in enemies:
-		if e.body.anim:
+	var skels := []
+	for e in enemies:  # the bosses' skeletons (the others: their crowd, on the GPU)
+		if e.body and e.body.anim:
 			e.body.anim.advance(1.0 / 60.0)
 			shown += int(not cam or cam.is_position_in_frustum(e.body.global_position))
+			skels.append_array(e.body.find_children("*", "Skeleton3D", true, false))
 	var anim := (Time.get_ticks_usec() - t) / 1000.0
-	var skels := []
-	for e in enemies:
-		skels.append_array(e.body.find_children("*", "Skeleton3D", true, false))
 	t = Time.get_ticks_usec()
 	for s in skels:  # the bones' poses the advance left dirty, as the frame's end does (the skinning's cpu part)
 		s.force_update_all_bone_transforms()
 	var bones := (Time.get_ticks_usec() - t) / 1000.0
 	t = Time.get_ticks_usec()
-	for e in enemies:  # the whole of it (moves them a step: the bench is over)
-		e._physics_process(1.0 / 60.0)
+	horde._physics_process(1.0 / 60.0)  # the whole of it (moves them a step: the bench is over)
 	var whole := (Time.get_ticks_usec() - t) / 1000.0
 	t = Time.get_ticks_usec()
-	for e in enemies:
-		e._process(1.0 / 60.0)
+	horde._process(1.0 / 60.0)
 	var bodies := (Time.get_ticks_usec() - t) / 1000.0
 	t = Time.get_ticks_usec()
-	for c in MonsterCrowd._all.values():  # the crowds' instances set (the GPU skins them)
+	for c in MonsterCrowd._all.values():  # the crowds' instances to the GPU
 		c._process(1.0 / 60.0)
 	var crowd := (Time.get_ticks_usec() - t) / 1000.0
-	var every: int = mini(1 + Monster3D.alive / Quality.s.crowd, 3)  # Monster3D.advance: a crowd's at a half, a third of the frames
 	print("BENCH physics enemies=%.2fms: way=%.2fms apart=%.2fms slide=%.2fms rest=%.2fms (a physics frame)" % [whole, way, apart, slide, whole - way - apart - slide])
-	print("BENCH anim all=%.2fms bones=%.2fms on_screen=%d every=%d frames -> %.2fms/frame, of the bodies' _process %.2fms, crowds' instances %.2fms" % [anim, bones, shown, every,
-		(anim + bones) * shown / maxf(enemies.size(), 1.0) / every, bodies, crowd])
+	print("BENCH anim bosses=%.2fms bones=%.2fms on_screen=%d, the bodies' _process %.2fms, crowds' upload %.2fms" % [anim, bones, shown, bodies, crowd])
 
 
 ## net=enet's peer: joins the host on localhost, as a coop player, and prints
@@ -246,7 +241,7 @@ func client(main: Node) -> void:
 		if Time.get_ticks_msec() - last >= 1000:
 			last = Time.get_ticks_msec()
 			var n: float = sums.n
-			print("BENCH client enemies=%d frame=%.2fms process=%.2fms physics=%.2fms net=%.2fms recv=%dKB/s" % [get_nodes_in_group("enemies").size(),
+			print("BENCH client enemies=%d frame=%.2fms process=%.2fms physics=%.2fms net=%.2fms recv=%dKB/s" % [Horde.all().size(),
 				sums.frame / n, sums.process / n, sums.physics / n, sums.net / n, peer.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_DATA) / 1024])
 			sums = {}
 		await process_frame
