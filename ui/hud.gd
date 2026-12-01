@@ -2,7 +2,7 @@ extends Control
 ## In-run HUD: pause and score (top left; the wave and gold are in the
 ## pause menu); one gauge (no text) of HP, XP and mana, each as wide as its
 ## max and hollow when empty, with the bosses' health under it, in gothic iron
-## frames with Diablo-like liquids (top center: the
+## frames with Diablo-like liquids, the kills and gold a moment under it at each kill or coin (top center: the
 ## other enemies show none); the spell slots, primary then secondary, with
 ## cooldown (top right: touch a slot to cast it), then the
 ## passive (shield: no number; broken, a bar at its right fills up until it is back).
@@ -30,11 +30,17 @@ const BOSS_WIDTH := 0.6  # the boss bar's width, of the player's gauge
 const SHARE := 1.0 / 3.0  # of the screen width the gauges take at base max HP and mana
 const MAX_SHARE := 0.45  # their cap, however high the max HP and mana go
 const MILESTONE := 5  # every this many waves, a message fades in and out
+const TALLY_HOLD := 2.5  # seconds the kills and gold stay under the gauge after a kill or a coin
 
 var main: Node
 var _hp: ProgressBar
 var _mana: ProgressBar
 var _xp: ProgressBar
+var _tally: HBoxContainer  # the run's kills and gold under the gauge, shown a moment at each kill or coin
+var _tally_kills: Label
+var _tally_gold: Label
+var _tally_seen := Vector2i.ZERO  # Run.kills, Run.gold when last shown
+var _tally_tween: Tween
 var _boss: VBoxContainer  # the bosses' names and health bar, hidden without one
 var _boss_bar: ProgressBar
 var _score: Label
@@ -101,6 +107,17 @@ func _ready() -> void:
 	_xp.fill_mode = ProgressBar.FILL_BOTTOM_TO_TOP  # rises like a liquid
 	_mana = _bar(MANA_COLOR)
 	_gauge(top, [_hp, _xp, _mana])
+	_tally = _box(HBoxContainer.new(), 6)
+	_tally.alignment = BoxContainer.ALIGNMENT_CENTER
+	_tally.modulate.a = 0.0  # hidden, its room kept: the boss bar stays put
+	_tally_kills = UITheme.label("", "", 16, UITheme.TEXT_DIM)
+	_tally.add_child(_tally_kills)
+	_tally.add_child(UITheme.icon_rect(UITheme.icon("gold"), 18))
+	_tally_gold = UITheme.label("", "", 16, UITheme.GOLD)
+	_tally.add_child(_tally_gold)
+	for l in [_tally_kills, _tally_gold]:
+		l.add_theme_color_override("font_shadow_color", UITheme.OUTLINE)
+	top.add_child(_tally)
 	_boss = _box(VBoxContainer.new(), 2)
 	top.add_child(_boss)
 	var b_name := UITheme.label("", "", 20, UITheme.TEXT)
@@ -320,6 +337,7 @@ func _process(_delta: float) -> void:
 		_boss.get_child(0).text = " · ".join(bosses.map(func(e): return tr(e.data.name)))
 		_set_bar(_boss_bar, bosses.reduce(func(a, e): return a + e.hp, 0.0), bosses.reduce(func(a, e): return a + e.max_hp, 0.0))
 	_score.text = "Score %d" % Run.score()
+	_show_tally()
 	_passive.visible = "shield" in p.passives
 	if _passive.visible:  # no key: it applies itself
 		var broken: bool = p.shield_wait > 0.0
@@ -349,6 +367,23 @@ func _process(_delta: float) -> void:
 		var box: StyleBox = _ready_box if can and left <= 0.05 else _busy_box
 		if ui[5].get_theme_stylebox("panel") != box:  # an override set again redoes the panel's theme and layout
 			ui[5].add_theme_stylebox_override("panel", box)
+
+
+## A kill or a coin: the kills and gold show under the gauge, then fade out.
+func _show_tally() -> void:
+	var now := Vector2i(Run.kills, Run.gold)
+	var more := now.x > _tally_seen.x or now.y > _tally_seen.y  # not a new run's reset
+	_tally_seen = now
+	if not more:
+		return
+	_tally_kills.text = tr("%d kills") % now.x
+	_tally_gold.text = str(now.y)
+	if _tally_tween:
+		_tally_tween.kill()
+	_tally.modulate.a = 0.75  # discreet
+	_tally_tween = _tally.create_tween()
+	_tally_tween.tween_interval(TALLY_HOLD)
+	_tally_tween.tween_property(_tally, "modulate:a", 0.0, 0.8)
 
 
 ## The panel of spell slot `slot` (the tutorial lights it up).

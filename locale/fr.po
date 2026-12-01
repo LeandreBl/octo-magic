@@ -611,6 +611,9 @@ msgstr "boss"
 msgid "Score %d"
 msgstr "Score %d"
 
+msgid "%d kills"
+msgstr "%d kills"
+
 msgid "Scrolls found"
 msgstr "Parchemins trouvés"
 
