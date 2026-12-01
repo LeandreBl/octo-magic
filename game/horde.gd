@@ -974,12 +974,12 @@ class Foe extends Object:
 		var color := Color(data.color)
 		match sp.type:
 			"bolt":
-				var v := 310.0 if data.get("shot", "").ends_with("arrow") else 260.0  # archers' arrows fly faster than orbs
+				var v := 400.0 if data.get("shot", "").ends_with("arrow") else 340.0  # archers' arrows fly faster than orbs
 				_shot(lead(to, v).normalized(), v, dmg)
 			"ring":  # shots all around
 				var a := randf() * TAU
 				for k in sp.count:
-					_shot(Vector2.from_angle(a + TAU * k / sp.count), 180.0, dmg)
+					_shot(Vector2.from_angle(a + TAU * k / sp.count), 235.0, dmg)
 			"puddle":  # a poison pool where the mage stands
 				if d > 550.0:
 					return false
@@ -1014,9 +1014,9 @@ class Foe extends Object:
 
 	## A volley of `count` missiles side by side at its mage.
 	func _volley(count: int, dmg: float) -> void:
-		var dir := lead(target.position - position, 300.0).normalized()
+		var dir := lead(target.position - position, 390.0).normalized()
 		for k in count:
-			_shot(dir.rotated((k - (count - 1) / 2.0) * 0.2), 300.0, dmg)
+			_shot(dir.rotated((k - (count - 1) / 2.0) * 0.2), 390.0, dmg)
 
 	## Appears at `at` and bites the mages there.
 	func _bite(at: Vector2, dmg: float) -> void:
