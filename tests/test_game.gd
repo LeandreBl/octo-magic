@@ -594,12 +594,12 @@ func _test_waves() -> void:
 		check(not RunState.ENEMIES[k].has("gunk") or e and e[0] == "poison", "%s gunk is poison" % k)
 	check(RunState.wave_plan(19).size() > RunState.wave_plan(4).size(), "waves grow")
 	var gained := {}  # levels a wave brings -> how many waves bring that many
-	var xp := 0
+	var xp := 0.0
 	var lvl := 1
 	for w in range(1, 31):
 		var before := lvl
 		for k in RunState.wave_plan(w):
-			xp += RunState.enemy_stats(k, w).xp
+			xp += RunState.enemy_stats(k, w).xp * RunState.share(w)  # a kill gives its XP at that chance (main.gd)
 		while xp >= RunState.xp_to_next(lvl):
 			xp -= RunState.xp_to_next(lvl)
 			lvl += 1
@@ -607,7 +607,9 @@ func _test_waves() -> void:
 	check(gained.get(0, 0) >= 3 and gained.get(2, 0) >= 3, "a wave brings no level, one or several: not one each %s" % gained)
 	# Waves spawn out of every mage's view: tests/test_arena.gd (Arena.spawn_point).
 	var sk := func(w): return RunState.enemy_stats("skeleton", w)
-	check(is_equal_approx(sk.call(30).hp, 2.0 * sk.call(1).hp) and is_equal_approx(sk.call(30).damage, 2.0 * sk.call(1).damage), "monsters x2 by wave 30")
+	var thin := func(w): return sqrt(RunState.share(w))  # more of them, each one weaker
+	check(is_equal_approx(sk.call(30).hp / thin.call(30), 2.0 * sk.call(1).hp / thin.call(1)) and is_equal_approx(sk.call(30).damage / thin.call(30), 2.0 * sk.call(1).damage / thin.call(1)), "monsters x2 by wave 30")
+	check(range(50, 60).any(func(w): return RunState.wave_plan(w).size() > 2000) and RunState.share(60) < 0.2, "late horde waves: thousands, each kill worth a share")
 	check(is_equal_approx(sk.call(30).speed, Stats.BASE.speed) and sk.call(15).speed > sk.call(1).speed, "monsters as fast as a mage by wave 30")
 	check(is_equal_approx(sk.call(200).speed, Stats.BASE.speed * RunState.SPEED_MAX) and RunState.enemy_stats("imp", 1).speed == RunState.ENEMIES.imp.speed, "at most SPEED_MAX of it")
 	var lich := func(w): return RunState.enemy_stats("boss", w)

@@ -18,7 +18,7 @@ extends Node2D
 const POLL_SECONDS := 3.0
 const SPAWN_EVERY := 0.5  # s between two monsters of a wave: it trickles in
 const SPAWN_SPAN := 25.0  # s at most for a wave to come out: a horde pours in faster
-const ALIVE_MAX := 220  # no more monsters out while this many are alive
+const ALIVE_MAX := 3000  # no more monsters out while this many are alive (nor while the host's horde is busy: Horde.BUSY)
 const LEVEL_BLAST_RADIUS := 220.0  # px around the mage leveling up
 const LEVEL_BLAST_FORCE := 900.0  # knock speed: about 270 px of slide (enemy knock decays 1500/s)
 const LEVEL_BLAST_TIME := 0.6  # s of game time for the halo's front to reach LEVEL_BLAST_RADIUS
@@ -120,7 +120,7 @@ func _process(delta: float) -> void:
 		return
 	if to_spawn:
 		_spawn_in = maxf(_spawn_in - delta, -0.1)  # held back by ALIVE_MAX: no burst after
-		while to_spawn and _spawn_in <= 0.0 and horde.foes.size() < ALIVE_MAX:
+		while to_spawn and _spawn_in <= 0.0 and horde.foes.size() < ALIVE_MAX and horde.tick_ms < Horde.BUSY:
 			_spawn_in += _spawn_every
 			_spawn_enemy(to_spawn.pop_front())
 	elif horde.foes.is_empty():
@@ -342,18 +342,20 @@ func _on_summoned(kind: String, pos: Vector2, hp: float) -> void:
 
 func _on_killed(e: Horde.Foe) -> void:
 	var luck: float = get_tree().get_nodes_in_group("players").reduce(func(m, p): return maxf(m, p.stats.luck), 1.0)
-	_killed.rpc(e.kind, e.xp, e.look, e.position, e.radius, e.angle, horde.row(e))
 	var loot: bool = e.data.get("loot", false)  # the Archfiend's imps
+	# Bigger waves (Run.more), each kill worth less: a wave's rewards as before, on average.
+	var share := 1.0 if Run.is_boss(e.kind) or loot else Run.share(Run.wave)
+	_killed.rpc(e.kind, e.xp if randf() < share else 0, e.look, e.position, e.radius, e.angle, horde.row(e))
 	if Run.is_boss(e.kind):  # a shower of coins around it, half its gold split among them
 		var g: int = maxi(e.gold / 2, 1)
 		var n := mini(g, BOSS_COINS)
 		for i in n:
 			drop("gold", g / n + int(i < g % n), e.position + Vector2.from_angle(randf() * TAU) * randf_range(10, e.radius + 30))
-	elif randf() < (0.5 if loot else 0.25):  # half the old gold drop rate
+	elif randf() < (0.5 if loot else 0.25) * share:  # half the old gold drop rate
 		drop("gold", e.gold, e.position + Vector2(randf_range(-8, 8), randf_range(-8, 8)))
-	if randf() < (0.075 if loot else 0.02):  # halved
+	if randf() < (0.075 if loot else 0.02) * share:  # halved
 		drop("mana", 1, e.position + Vector2(randf_range(-10, 10), -10))
-	if randf() < (0.025 if loot else 0.0025):  # rarer than the rest, quartered
+	if randf() < (0.025 if loot else 0.0025) * share:  # rarer than the rest, quartered
 		drop("life", 1, e.position + Vector2(randf_range(-10, 10), 10))
 	if loot and randf() < QUAD_CHANCE:
 		drop("quad", 1, e.position + Vector2(randf_range(-12, 12), 16))

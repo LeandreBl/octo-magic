@@ -68,6 +68,7 @@ func _initialize() -> void:
 		Quality.hub.changed.emit()
 	root.get_node("Run").wave = int(o.wave)  # its monsters: tougher, more of them
 	main.to_spawn = root.get_node("Run").wave_plan(int(o.wave))
+	main._spawn_every = minf(main.SPAWN_EVERY, main.SPAWN_SPAN / main.to_spawn.size())  # its pace, as main._next_wave sets it
 	if o.has("mobs"):
 		stress(main)
 	var p: Node2D = main.local_player()

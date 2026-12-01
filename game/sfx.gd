@@ -194,8 +194,8 @@ func _feel_fight() -> void:
 	var ear := View.flat(View.world.ear.global_position) if View.world else Vector2.INF
 	var boss := false
 	_near = 0
-	for e in Horde.all():
-		boss = boss or RunState.is_boss(e.kind)
+	boss = not Horde.bosses().is_empty()
+	for e in Horde.near(ear, HEARING) if ear.is_finite() else []:
 		_near += int(e.position.distance_to(ear) < HEARING)
 	if boss == _boss:
 		return

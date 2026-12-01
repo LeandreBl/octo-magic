@@ -115,16 +115,19 @@ static func _directions(emit: Dictionary, pos: Vector2, aim: Vector2, world: Nod
 
 
 static func nearest_enemy(_world: Node, pos: Vector2, exclude: Dictionary) -> Horde.Foe:
-	var best: Horde.Foe = null
-	var best_d := INF
-	for e in Horde.all():
-		if exclude.has(e.get_instance_id()):
-			continue
-		var d := pos.distance_squared_to(e.position)
-		if d < best_d:
-			best_d = d
-			best = e
-	return best
+	for reach in [160.0, 640.0, INF]:  # the grid around first (homing asks every tick), the whole crowd last
+		var best: Horde.Foe = null
+		var best_d := INF
+		for e in Horde.all() if reach == INF else Horde.near(pos, reach):
+			if exclude.has(e.get_instance_id()):
+				continue
+			var d := pos.distance_squared_to(e.position)
+			if d < best_d:
+				best_d = d
+				best = e
+		if best:
+			return best
+	return null
 
 
 func _ready() -> void:

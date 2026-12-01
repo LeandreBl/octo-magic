@@ -42,6 +42,15 @@ const PREDICT_MAX := 1.5  # s: the farthest ahead they guess
 const WAY_EVERY := 6  # physics frames between two ways of an enemy away from its mage (staggered, _steer)
 const WAY_NEAR := 120.0  # px: closer to its mage, every other frame
 const FLOW_EVERY := 6  # physics frames between two flow fields to the mages (_flow)
+## Past SLICE enemies, each one ticks only one physics frame in k (staggered by
+## id, k x delta: up to SLICE_MAX), its body drawn between its last two ticks;
+## bosses every frame. GDScript runs ~25 us an enemy a tick: thousands would
+## spiral (several ticks a frame, up to 8). SLICE_MAX: the fastest (~290 px/s)
+## still steps about its radius (19 px), one slide (_think).
+const SLICE := 150
+const SLICE_MAX := 4
+const BUSY := 8.0  # ms a tick of the horde: this machine takes no more of them out (main.gd)
+const APART_MAX := 6  # overlaps an enemy gets out of in a tick: a packed crowd's others wait for the next one
 const DOT_EVERY := 0.5  # s between two numbers of its burns and poisons
 const CRIT_WINDOW := 0.25  # s a critical hit marks its hp drop (crit_at)
 const BIG_HIT := 0.3  # of its max hp in one hit: a big one (hit-stop, camera)
@@ -68,6 +77,7 @@ static var current: Horde  # the one in the tree (spells and the HUD read its en
 
 var foes: Array[Foe] = []  # by index
 var _by_id := {}  # id -> Foe
+var _bosses: Array[Foe] = []
 var _next_id := 0
 var _dead: Array[Foe] = []  # killed this frame, gone at its end (_flush)
 # --- per enemy, index i: the simulation (host) ---
@@ -90,7 +100,8 @@ var goal := PackedVector2Array()  # where the last snapshot put it (peers): it g
 var glide := PackedFloat32Array()  # px/s
 # --- its look (every peer) ---
 var angle := PackedFloat32Array()  # its heading: from its moves (or the nearest mage), the same on every peer
-var last := PackedVector2Array()  # where it stood at the last tick
+var last := PackedVector2Array()  # where it stood before its last tick
+var since := PackedFloat32Array()  # s since its last tick: its body drawn from last to pos
 var moving := PackedByteArray()
 var act_t := PackedFloat32Array()  # s left of the special move it plays (Foe.act)
 # --- its body, a crowd's instance (game/crowd.gdshaderinc) ---
@@ -114,6 +125,8 @@ var _cols_n := 0  # cells across the map
 var _rows_n := 0
 var _near_r := 0.0  # the biggest radius among them
 var _stale := true  # moved, added or dropped since: rebuilt at the next near()
+var tick_ms := 0.0  # a physics tick of the horde, smoothed (main.gd spawns no more past BUSY)
+var _k := 1  # this tick's slicing (SLICE): each enemy ticks one frame in _k
 var _flows := {}  # Arena size -> [physics frame walked, its Arena.flow to the mages]
 var _send_t := 0.0  # s since the last snapshot
 var _snaps := 0  # snapshots sent
@@ -121,7 +134,7 @@ var sent_bytes := 0  # snapshot bytes sent (the bench's)
 
 
 func _init() -> void:
-	for c in [pos, hp, radius, speed, knock, cooldown, windup, way, age, st, sent_pos, sent_hp, sent_bits, goal, glide, angle, last, moving, act_t,
+	for c in [pos, hp, radius, speed, knock, cooldown, windup, way, age, st, sent_pos, sent_hp, sent_bits, goal, glide, angle, last, since, moving, act_t,
 			b_age, b_t, b_rate, b_pace, b_from, b_blend, b_flash, b_squash, b_kick, b_hp]:
 		_cols.append([c, 1])
 	_cols.append([power, NS])
@@ -147,6 +160,13 @@ func _notification(what: int) -> void:
 static func all() -> Array[Foe]:
 	if is_instance_valid(current):
 		return current.foes
+	return []
+
+
+## The bosses among them.
+static func bosses() -> Array[Foe]:
+	if is_instance_valid(current):
+		return current._bosses
 	return []
 
 
@@ -209,6 +229,8 @@ func _add(id: int, kind: String, stats: Dictionary, at: Vector2, life: float, fr
 	_stale = true
 	foes.append(f)
 	_by_id[id] = f
+	if f.boss:
+		_bosses.append(f)
 	_next_id = maxi(_next_id, id)
 	pos[i] = at
 	last[i] = at
@@ -303,6 +325,7 @@ func _drop(f: Foe) -> void:
 	foes[i].i = i
 	foes.resize(n)
 	_by_id.erase(f.id)
+	_bosses.erase(f)
 	_stale = true
 	if f.body:
 		f.body.queue_free()
@@ -314,36 +337,46 @@ func _drop(f: Foe) -> void:
 # --- the simulation, one tick for all ----------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
 	var players := get_tree().get_nodes_in_group("players")
+	var up := players.filter(func(p): return p.hp > 0.0)
 	var host := multiplayer.is_server()
 	if host:
 		_bucket()
-	for i in foes.size():
+	var n := foes.size()
+	_k = clampi(ceili(n / float(SLICE)), 1, SLICE_MAX)
+	var tick := Engine.get_physics_frames()
+	for i in n:
 		var f := foes[i]
 		if not host:
 			pos[i] = pos[i].move_toward(goal[i], glide[i] * delta)
+		if _k > 1 and not f.boss and (tick + f.id) % _k:
+			continue
+		var dt := delta if f.boss else delta * _k
 		var step := pos[i] - last[i]
 		last[i] = pos[i]
+		since[i] = 0.0
 		if host:
-			moving[i] = 1 if step.length() > 0.2 else 0
-		var mage := nearest_player(players, pos[i])
+			moving[i] = 1 if step.length() > 0.2 * dt * 60.0 else 0
+		var mage: Node2D = up[0] if up.size() == 1 else nearest_player(up, pos[i])
 		var heading := step if moving[i] or not mage else mage.position - pos[i]
 		if heading.length() > 0.2:
-			angle[i] = lerp_angle(angle[i], heading.angle(), minf(1.0, 10.0 * delta))
-		act_t[i] -= delta
+			angle[i] = lerp_angle(angle[i], heading.angle(), minf(1.0, 10.0 * dt))
+		act_t[i] -= dt
 		if hp[i] < f.heard - 1.0:  # not every tick of burn or poison
 			Sfx.play("hit", pos[i])
 			f.heard = hp[i]
 		f.heard = maxf(f.heard, hp[i])  # healed
-		_feel(f, i, delta, mage)
+		_feel(f, i, dt, mage)
 		if host:
-			_think(f, i, delta, players, mage)
+			_think(f, i, dt, players, up, mage)
 	_stale = true
+	tick_ms = lerpf(tick_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
 
 
 ## The host's part of a tick for enemy `f` (index i): its statuses, its walk
 ## onto its mage (`mage`: the nearest standing), its touch and its spells.
-func _think(f: Foe, i: int, delta: float, players: Array, mage: Node2D) -> void:
+func _think(f: Foe, i: int, delta: float, players: Array, up: Array, mage: Node2D) -> void:
 	age[i] += delta
 	if mage:
 		f.target = mage
@@ -386,16 +419,21 @@ func _think(f: Foe, i: int, delta: float, players: Array, mage: Node2D) -> void:
 	windup[i] -= delta
 	if windup[i] > 0.0:
 		motion = Vector2.ZERO
-	if f.lunge > 0.0:  # its doom: flies onto its mage, wherever it goes
+	var flying := f.lunge > 0.0
+	if flying:  # its doom: flies onto its mage, wherever it goes
 		motion = to / maxf(f.lunge, delta)
 		f.lunge -= delta
 		if f.lunge <= 0.0:
 			f._doom(target, f.lunge_dmg)
 	# fully out of the mages (they are not pushed back), half out of each other enemy
 	var apart := _apart(i)
-	for p in players:
-		apart += 2.0 * _out_of(pos[i], radius[i], p.position, p.radius, i) if p.hp > 0.0 else Vector2.ZERO
-	pos[i] = Arena.slide(pos[i], (motion + knock[i]) * delta + apart, radius[i])
+	for p in up:
+		apart += 2.0 * _out_of(pos[i], radius[i], p.position, p.radius, i)
+	var move := (motion + knock[i]) * delta + apart
+	# Arena.slide pushes out, it does not sweep: steps under its radius (a knock, SLICE); a doom flies over the walls
+	var steps := 1 if flying else maxi(1, ceili(move.length() / r))
+	for k in steps:
+		pos[i] = Arena.slide(pos[i], move / steps, r)
 	knock[i] = knock[i].move_toward(Vector2.ZERO, 1500.0 * delta)
 	cooldown[i] -= delta
 	if fallen:
@@ -445,6 +483,7 @@ func _bucket() -> void:
 ## each overlap, the other one moving the other half on its own turn.
 func _apart(i: int) -> Vector2:
 	var out := Vector2.ZERO
+	var touching := 0
 	var me := pos[i]
 	var r := radius[i]
 	var reach := r + _near_r
@@ -461,6 +500,9 @@ func _apart(i: int) -> Vector2:
 					var min_d := r + radius[j]
 					if d.length_squared() < min_d * min_d:
 						out += (d.normalized() if d else Vector2.from_angle(foes[i].id)) * (min_d - d.length()) * 0.5
+						touching += 1
+						if touching == APART_MAX:
+							return out
 	return out
 
 
@@ -659,6 +701,7 @@ func _process(delta: float) -> void:
 		_send()
 	var vp := get_viewport()
 	var seen := MonsterCrowd.seen(vp.get_camera_3d() if vp else null)
+	var per := _k / float(Engine.physics_ticks_per_second) if multiplayer.is_server() else 0.0  # peers glide on their own
 	for i in foes.size():
 		var f := foes[i]
 		f.voice_in -= delta
@@ -668,15 +711,27 @@ func _process(delta: float) -> void:
 		if f.body:
 			f.body.follow(f, delta)
 		else:
-			_pose(f, i, delta, seen)
+			_pose(f, i, delta, seen, per)
 
 
 ## Port of Monster3D.follow for a crowd's body: where it stands and faces, the
 ## move it plays, its hit flash and lean, its statuses' tint and effects.
-func _pose(f: Foe, i: int, delta: float, seen: Rect2) -> void:
+## `per`: s between two of its ticks (host), its body drawn between them.
+func _pose(f: Foe, i: int, delta: float, seen: Rect2, per := 0.0) -> void:
 	b_age[i] += delta
-	var at := View.at(pos[i], f.lift + (sin(b_age[i] * 3.0) * 0.1 if f.lift > 0.0 else 0.0))
+	var p := pos[i]
+	if per > 0.0:
+		since[i] += delta
+		p = last[i].lerp(p, minf(since[i] / per, 1.0))
+	var at := View.at(p, f.lift + (sin(b_age[i] * 3.0) * 0.1 if f.lift > 0.0 else 0.0))
 	var yaw := View.yaw(angle[i]) + PI  # the models face +z
+	if not f.fx and not seen.has_point(Vector2(at.x, at.z)):  # off screen: its clock runs, nothing more
+		b_t[i] += delta * b_rate[i] * b_pace[i]
+		b_blend[i] = 0.0
+		b_flash[i] = -delta
+		b_kick[i] = Vector3.ZERO
+		b_hp[i] = hp[i]
+		return
 	if b_age[i] < Monster3D.RISE:  # climbs out of the ground
 		at.y -= (1.0 - ease(b_age[i] / Monster3D.RISE, 0.4)) * f.height()
 	var bits_on := st[i]
