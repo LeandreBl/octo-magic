@@ -1230,7 +1230,7 @@ class Zone extends Node2D:
 ## An enemy projectile: flies straight, hurts a mage on touch (on the host;
 ## peers only draw it). Its look: MonsterFx.shot.
 class Shot extends Node2D:
-	const RADIUS := 5.0
+	const RADIUS := 12.0  # px: wider than its look, so it is hard to dodge by a hair
 	var velocity := Vector2.ZERO
 	var damage := 5.0
 	var fx := "bolt"
