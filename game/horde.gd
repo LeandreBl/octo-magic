@@ -50,6 +50,7 @@ const FLOW_EVERY := 6  # physics frames between two flow fields to the mages (_f
 const SLICE := 150
 const SLICE_MAX := 4
 const BUSY := 8.0  # ms a tick of the horde: this machine takes no more of them out (main.gd)
+const FX_MAX := 60  # crowd bodies wearing effects (auras, a burning one's light, statuses' particles): past it, none
 const APART_MAX := 6  # overlaps an enemy gets out of in a tick: a packed crowd's others wait for the next one
 const DOT_EVERY := 0.5  # s between two numbers of its burns and poisons
 const CRIT_WINDOW := 0.25  # s a critical hit marks its hp drop (crit_at)
@@ -78,6 +79,7 @@ static var current: Horde  # the one in the tree (spells and the HUD read its en
 var foes: Array[Foe] = []  # by index
 var _by_id := {}  # id -> Foe
 var _bosses: Array[Foe] = []
+var _fx_n := 0  # crowd bodies with effects (FX_MAX)
 var _next_id := 0
 var _dead: Array[Foe] = []  # killed this frame, gone at its end (_flush)
 # --- per enemy, index i: the simulation (host) ---
@@ -255,9 +257,10 @@ func _add(id: int, kind: String, stats: Dictionary, at: Vector2, life: float, fr
 		_play_clip(f, i, "idle", 0.0)
 		if not fresh:
 			b_age[i] = Monster3D.RISE
-		if Monster3D.dressed(f.look):
+		if Monster3D.dressed(f.look) and _fx_n < FX_MAX:
 			f.fx = Node3D.new()
 			add_child(f.fx)
+			_fx_n += 1
 			Monster3D.dress(f.effects, f.fx, f.look, stats.radius * View.PX, f.height())
 	else:
 		f.body = Monster3D.make(f.look, stats.radius)
@@ -331,6 +334,7 @@ func _drop(f: Foe) -> void:
 		f.body.queue_free()
 	if f.fx:
 		f.fx.queue_free()
+		_fx_n -= 1
 	f.free()
 
 
@@ -751,10 +755,11 @@ func _pose(f: Foe, i: int, delta: float, seen: Rect2, per := 0.0) -> void:
 		basis = Monster3D.lean(b_kick[i], yaw, b_squash[i] * maxf(b_flash[i], 0.0) / Monster3D.FLASH, f.scale)
 	b_kick[i] *= exp(-10.0 * delta)
 	at += b_kick[i]
-	if bits_on != f.worn:
+	if bits_on != f.worn and (f.fx or _fx_n < FX_MAX):  # past FX_MAX, its tint alone shows them
 		if not f.fx:
 			f.fx = Node3D.new()
 			add_child(f.fx)
+			_fx_n += 1
 		Monster3D.wear(f.effects, f.fx, f.look, radius[i] * View.PX, f.height(), bits_on)
 		f.worn = bits_on
 	if f.fx:

@@ -370,7 +370,7 @@ static func wave_plan(w: int) -> Array:
 	if wave_type(w) == "mix":
 		n *= rng.randf_range(0.5, 1.8)  # a big wave or a small one
 	var weights := PackedFloat32Array(pool.map(func(k): return ENEMIES[k].weight * minf(1.0, (w - ENEMIES[k].from + 1) / RAMP)))
-	for i in ceili(n * more(w)):
+	for i in ceili(n * (MORE if wave_type(w) == "boss" else more(w))):  # a boss's escort as before: its summons need room (Horde.CROWD)
 		out.append(pool[rng.rand_weighted(weights)])
 	return out
 

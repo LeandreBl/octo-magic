@@ -125,7 +125,7 @@ static func nearest_enemy(_world: Node, pos: Vector2, exclude: Dictionary) -> Ho
 			if d < best_d:
 				best_d = d
 				best = e
-		if best:
+		if best and best_d <= reach * reach:  # one beyond reach may lose to one just outside the search
 			return best
 	return null
 
