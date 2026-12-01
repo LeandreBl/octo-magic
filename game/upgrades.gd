@@ -39,7 +39,7 @@ const LIST := {
 	"embers": {"name": "Favillae", "desc": "Pila Ignea leaves burning embers: +%d%% of its damage a second", "step": 10, "max": 5, "kind": "spell", "stat": "embers", "pct": true, "spell": "fireball"},
 	"immolation": {"name": "Immolatio", "desc": "Pila Ignea sets its targets on fire (+%d%% of its damage a second)", "step": 20, "max": 5, "kind": "spell", "stat": "immolate", "pct": true, "spell": "fireball"},
 	"explode": {"name": "Displosio", "desc": "Pila Ignea explodes on hit: 30% of its damage to the enemies around", "step": 50, "max": 5, "kind": "spell", "stat": "explode", "spell": "fireball"},
-	"aegis": {"name": "Aegis", "desc": "+%d%% shield HP", "step": 25, "max": 5, "kind": "hero", "stat": "shield%", "pct": true, "augment": "shield", "icon": "up_ward"},
+	"aegis": {"name": "Aegis", "desc": "+%d%% shield HP", "step": 25, "max": 5, "kind": "hero", "stat": "shield%", "pct": true, "augment": "shield", "icon": "shield"},
 	"renewal": {"name": "Renovatio", "desc": "The shield comes back %d%% sooner", "step": -12, "max": 5, "kind": "hero", "stat": "shield_wait%", "pct": true, "augment": "shield", "icon": "up_cooldown"},
 	"ring_might": {"name": "Vis Anuli", "desc": "+%d%% Ring of fire damage", "step": 25, "max": 5, "kind": "spell", "stat": "might%", "pct": true, "augment": "ring_of_fire", "icon": "up_damage"},
 	"ring_volley": {"name": "Plures Flammae", "desc": "The Ring of fire throws +%d fireballs", "step": 2, "max": 5, "kind": "spell", "stat": "volley", "augment": "ring_of_fire", "icon": "up_more_missiles"},

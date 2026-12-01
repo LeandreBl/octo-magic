@@ -130,10 +130,10 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p_panel.add_child(center)
-	_shield_icon = UITheme.icon_rect(UITheme.glyph("shield", UITheme.MANA), 36)
+	_shield_icon = UITheme.icon_rect(UITheme.icon("shield"), 44)
 	center.add_child(_shield_icon)
 	_passive.add_child(p_panel)
-	_shield_wait = _bar(UITheme.MANA, 60)  # the shield glyph's blue
+	_shield_wait = _bar(UITheme.MANA, 60)  # the shield icon's blue
 	_shield_wait.custom_minimum_size.x = 8
 	_shield_wait.fill_mode = ProgressBar.FILL_BOTTOM_TO_TOP
 	_shield_wait.get_theme_stylebox("fill").expand_margin_left = 0

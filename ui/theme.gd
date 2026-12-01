@@ -62,7 +62,6 @@ const GLYPHS := {
 	"play": '<path d="M7 4.5v15l12.5-7.5z" fill="C" stroke="C" stroke-width="2" stroke-linejoin="round"/>',
 	"pause": '<rect x="5.5" y="4" width="4.5" height="16" rx="1.5" fill="C"/><rect x="14" y="4" width="4.5" height="16" rx="1.5" fill="C"/>',
 	"check": '<path d="M4 12.5l5 5L20 6.5" fill="none" stroke="C" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>',
-	"shield": '<path d="M12 2.5l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6z" fill="C"/>',
 	"copy": '<g fill="none" stroke="C" stroke-width="2.4" stroke-linejoin="round"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/></g>',
 	"user": '<circle cx="12" cy="7.5" r="4.5" fill="C"/><path d="M3.5 21.5a8.5 7.5 0 0 1 17 0z" fill="C"/>',
 	"quit": '<path d="M10 3.5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h4M15 7.5l4.5 4.5-4.5 4.5M19 12H9.5" fill="none" stroke="C" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',

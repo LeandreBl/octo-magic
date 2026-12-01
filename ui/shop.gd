@@ -303,7 +303,7 @@ func _bonus_card(grid: Control, id: String) -> void:
 
 
 ## Perks without art of their own borrow a grimoire augment's or a drop's icon.
-const AUGMENT_ICONS := {"shield": "up_ward", "life_up": "up_toughness", "mana_up": "up_reservoir",
+const AUGMENT_ICONS := {"shield": "shield", "life_up": "up_toughness", "mana_up": "up_reservoir",
 	"quick_feet": "up_fleetness", "creativity": "up_insight", "poison_ward": "up_ward", "telekinesis": "up_magnetism",
 	"battle_mage": "up_mana", "scavenger": "drop_mana", "fast_caster": "up_cooldown",
 	"potions": "drop_life", "gold_rush": "up_fortune", "head_start": "drop_grimoire_hero", "weird_eye": "scroll",
@@ -315,7 +315,7 @@ static func _augment_icon(id: String) -> Texture2D:
 		return SpellIcon.of(Profile.equipped_spells().primary)
 	if id in ["ring_of_fire", "blaze_of_glory"]:  # a spell, or a blast of fire: the ring of fire seen
 		return SpellIcon.of(Spell.sanitize(Profile.RING_OF_FIRE))
-	return UITheme.icon(AUGMENT_ICONS[id]) if AUGMENT_ICONS.has(id) else UITheme.glyph("shield", UITheme.MANA, 4)
+	return UITheme.icon(AUGMENT_ICONS[id]) if AUGMENT_ICONS.has(id) else UITheme.icon("shield")
 
 
 ## Owned: a press slots it or takes it out; else buys it.
