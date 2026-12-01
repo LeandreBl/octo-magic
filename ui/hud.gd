@@ -240,6 +240,8 @@ static func _bar(color: Color, height := SLOT) -> ProgressBar:
 	var fill := UITheme.fill(color)
 	fill.border_color = color.lightened(0.25)  # a soft top highlight
 	fill.border_width_top = 2
+	fill.set_corner_radius_all(0)  # square ends: rounded ones peek out of the tuck as dark notches
+	fill.anti_aliasing = false
 	fill.expand_margin_left = TUCK  # under the caps and dividers
 	fill.expand_margin_right = TUCK
 	bar.add_theme_stylebox_override("fill", fill)
