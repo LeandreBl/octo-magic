@@ -934,6 +934,7 @@ func _test_play() -> void:
 	for i in 30:
 		await physics_frame
 	check(player.statuses.has("poison"), "rotting zombie poisons the mage")
+	player.hp = player.stats.hp  # its bites may have left it at 1 hp, which poison never takes
 	var hp := player.hp
 	player.statuses.poison[1] = 5.0
 	player._physics_process(1.0)
