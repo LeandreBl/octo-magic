@@ -15,6 +15,10 @@ if [ -z "$DATABASE_URL" ]; then
   export DATABASE_URL
 fi
 
+# Without it, the Prisma CLI forks a detached update/telemetry check that
+# outlives it: orphaned to PID 1, it stays a zombie once it exits.
+export CHECKPOINT_DISABLE=1
+
 # P3005: a database of the first server (backend/server.js before NestJS),
 # tables there but no migration history. 0_init creates exactly those tables:
 # mark it applied, then go on.
@@ -26,4 +30,6 @@ if ! out=$(npx prisma migrate deploy 2>&1); then
 else
   echo "$out"
 fi
-exec npm run "${START_SCRIPT:-start:prod}"
+# node itself as PID 1, not npm: SIGTERM reaches it directly
+# (enableShutdownHooks in main.ts).
+exec node dist/main
