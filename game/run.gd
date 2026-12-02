@@ -357,7 +357,7 @@ static func wave_plan(w: int) -> Array:
 			n = 6 + w
 		"horde":
 			pool = pool.filter(func(k): return k in SKELETONS)
-			n = 60 + w * 6
+			n = w * 13.5  # x MORE: 162 at wave 8, ~1000 by wave 48 (main.gd ALIVE_MAX)
 		"swarm":
 			pool = [pool[rng.randi() % pool.size()]]
 			n = 10 + w * 3

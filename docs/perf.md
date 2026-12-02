@@ -361,8 +361,9 @@ other benches running on the box): ~1100 out at 12-17 fps, the GPU at
 the wall past ~350 bodies (35 fps), as for the stress run's 200 before.
 
 ## Wave sizes
-Unchanged (`Run.MORE` 1.5: a horde wave ~600 by wave 58); only `ALIVE_MAX`
-rose, 220 -> 1000 (the owner's ceiling), so a big wave is out at once. Tried
+`ALIVE_MAX` 220 -> 1000 (the owner's ceiling); a horde wave grows to it by
+wave ~50 (13.5 a wave x `Run.MORE`: 162 at wave 8, 567 at 28, 972 at 48; was
+60 + 6 a wave, 612 at 58), the other waves unchanged. Tried
 and dropped: waves growing with the wave into thousands (x10 by wave 60, each
 kill worth its share): too many.
 

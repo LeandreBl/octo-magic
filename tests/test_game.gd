@@ -593,6 +593,7 @@ func _test_waves() -> void:
 		check(not e or e[0] in ["poison", "freeze", "stun"], "%s puts a known status" % k)
 		check(not RunState.ENEMIES[k].has("gunk") or e and e[0] == "poison", "%s gunk is poison" % k)
 	check(RunState.wave_plan(19).size() > RunState.wave_plan(4).size(), "waves grow")
+	check(RunState.wave_type(8) == "horde" and RunState.wave_plan(8).size() < 200 and RunState.wave_type(48) == "horde" and absi(RunState.wave_plan(48).size() - 1000) < 50, "a horde: ~160 at wave 8, ~1000 by wave 48")
 	var gained := {}  # levels a wave brings -> how many waves bring that many
 	var xp := 0
 	var lvl := 1
