@@ -61,6 +61,7 @@ services:
 
   server:
     restart: unless-stopped
+    init: true
     build:
       context: .
       dockerfile: backend/Dockerfile
