@@ -334,7 +334,7 @@ frame, and the engine ran up to 8 ticks a frame to catch up (1-4 fps).
   wave of burning skeletons had one light and its particles each: the
   renderer's CPU 26 -> 4 ms at 1100.
 - **Spawns gated by the host's own tick** (`main.gd`): no monster comes out
-  while `Horde.tick_ms` (smoothed) is past `Horde.BUSY` (8 ms) or 3000 are out
+  while `Horde.tick_ms` (smoothed) is past `Horde.BUSY` (8 ms) or 1000 are out
   (`ALIVE_MAX`): a machine holds what it can, the wave pours in as it dies.
 - **`physics/common/max_physics_steps_per_frame=3`** (was 8): an overloaded
   machine slows the game down instead of spiralling to a few fps.
@@ -360,14 +360,11 @@ other benches running on the box): ~1100 out at 12-17 fps, the GPU at
 13-25 ms (3-7 M primitives) and `process` ~40 ms: on this box the renderer is
 the wall past ~350 bodies (35 fps), as for the stress run's 200 before.
 
-## Gameplay (game/run.gd, main.gd)
-Waves grow with the wave: `Run.more(w)` = 1.5 + 0.15 w (x1.65 at wave 1, x6 at
-30, x10.5 at 60; a horde wave 1300 at 28, 2074 at 38, 4162 at 58), a boss's
-escort as before. Each monster is worth `Run.share(w)` = 1.5 / more(w) of
-one before: its XP comes at that chance, its drops (gold, mana, life) are
-that much rarer (grimoires and scrolls are dealt by the wave, whatever its
-size), its health and damage x its square root. A wave brings the same XP and loot on average; its whole health grows
-by the other root (x2 at wave 30), each blow weakens: area spells pay.
+## Wave sizes
+Unchanged (`Run.MORE` 1.5: a horde wave ~600 by wave 58); only `ALIVE_MAX`
+rose, 220 -> 1000 (the owner's ceiling), so a big wave is out at once. Tried
+and dropped: waves growing with the wave into thousands (x10 by wave 60, each
+kill worth its share): too many.
 
 Not done: the per-enemy cost is GDScript's (slide ~8 µs, push apart ~5, way
 ~5 a ticking enemy); more would take native code (a GDExtension, built for

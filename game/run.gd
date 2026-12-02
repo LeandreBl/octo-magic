@@ -314,8 +314,7 @@ static func is_boss(kind: String) -> bool:
 ## Waves a kind takes, from its "from", to reach its full "weight": a strong
 ## kind trickles in, then grows common.
 const RAMP := 8.0
-const MORE := 1.5  # every wave's count at wave 0 (main.gd ALIVE_MAX still caps the ones alive)
-const MORE_WAVE := 0.15  # + this a wave: x6 at wave 30, x10.5 at 60 (thousands in a horde wave)
+const MORE := 1.5  # every wave's count (main.gd ALIVE_MAX still caps the ones alive)
 const TANKY := 26.0  # hp from which a kind makes an "elite" wave
 const SKELETONS := ["skeleton", "skeletal_warrior", "burning_skeleton"]  # a "horde"
 const ZOMBIES := ["zombie", "rotting_zombie"]
@@ -370,21 +369,9 @@ static func wave_plan(w: int) -> Array:
 	if wave_type(w) == "mix":
 		n *= rng.randf_range(0.5, 1.8)  # a big wave or a small one
 	var weights := PackedFloat32Array(pool.map(func(k): return ENEMIES[k].weight * minf(1.0, (w - ENEMIES[k].from + 1) / RAMP)))
-	for i in ceili(n * (MORE if wave_type(w) == "boss" else more(w))):  # a boss's escort as before: its summons need room (Horde.CROWD)
+	for i in ceili(n * MORE):
 		out.append(pool[rng.rand_weighted(weights)])
 	return out
-
-
-## Every wave's count factor at wave `w`: its waves grow into thousands.
-static func more(w: int) -> float:
-	return MORE + w * MORE_WAVE
-
-
-## Of a monster's worth at wave `w`, as many more of them come as more(w) says
-## past MORE: its XP and drops (main.gd), its health and damage as its root
-## (a wave's whole health grows by the other root, its blows weaken).
-static func share(w: int) -> float:
-	return MORE / more(w)
 
 
 ## Wave by which a monster's health and damage have doubled (wave_power), and
@@ -414,8 +401,8 @@ static func enemy_stats(kind: String, w: int) -> Dictionary:
 		s.damage *= pow(p, BOSS_DMG_POW)
 	else:
 		s.speed = clampf(s.speed + (mage - s.speed) * (w - 1) / float(DOUBLE_AT - 1), s.speed, mage * SPEED_MAX)
-		s.hp *= p * sqrt(share(w))
-		s.damage *= p * sqrt(share(w))
+		s.hp *= p
+		s.damage *= p
 	s.gold = s.gold + w / CYCLE
 	var xp: float = s.xp
 	for sp in s.get("spells", []):
