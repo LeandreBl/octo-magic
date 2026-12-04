@@ -324,15 +324,22 @@ func open(name: String) -> void:
 ## The coop lobby: a run there starts on the host's word, the game's data
 ## must be ready first (as Play waits for it).
 func _open_coop() -> void:
+	if await _data_ready():
+		open("multiplayer")
+
+
+## The game's data warmed (View.warm), on the loading screen while it is not;
+## false: another launch is already waiting for it.
+func _data_ready(head := "Preparing the run…") -> bool:
 	if View.world and View.world.progress < 1.0:
 		if _launching:
-			return
+			return false
 		_launching = true
-		var loader := _loader(tr("Preparing the run…"))
+		var loader := _loader(tr(head))
 		await _warm()
 		loader.fade()
 		_launching = false
-	open("multiplayer")
+	return true
 
 
 func open_forge() -> void:
@@ -596,7 +603,7 @@ func _title() -> Control:
 	_title_gold = UITheme.label("", "", 22, UITheme.GOLD)
 	p_row.add_child(_title_gold)
 	corner.add_child(purse)
-	var intro := _button("Intro", play_intro)
+	var intro := _button("Intro", func(): if await _data_ready("Loading…"): play_intro())  # its voices and the graveyard: the data pack
 	intro.icon = UITheme.glyph("play", UITheme.TEXT_DIM)
 	corner.add_child(intro)
 	_title_profile = _button("", func(): open("characters" if Online.logged_in() else "account"))
