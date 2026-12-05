@@ -98,7 +98,8 @@ func _ready() -> void:
 	Run.level_gained.connect(func(): Sfx.play("level_up"))
 	visible = false  # the 2D world only plays: it is seen in 3D (game/view.gd)
 	add_child(View.new())
-	_reset_world()
+	if View.has_data():
+		_reset_world()  # else the mage once its model is there (_build_map)
 	var ui := preload("res://ui/ui.gd").new()
 	ui.name = "UI"
 	ui.main = self
@@ -557,6 +558,8 @@ func _build_map() -> void:
 	_mapping = true
 	if View.world:
 		await View.world.fetch()
+	if multiplayer.is_server() and not local_player():
+		_spawn_player(1)  # the web's launch: its model was in the data pack
 	add_child(Arena.new())
 	if View.world:
 		View.world.warm()

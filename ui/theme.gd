@@ -327,7 +327,17 @@ static func tag(text: String, gold := false) -> PanelContainer:
 ## in a transparent SubViewport of its own world, seen from the front and above,
 ## its tentacles idling (a still frame when not `animate`), dyed in the color
 ## `hat` ("": the default; null: the profile's, followed as it changes).
+## On the web's launch, empty until its model comes with the data pack (View.fetch).
 static func octo(px: int, animate := true, hat: Variant = null) -> TextureRect:
+	if not View.has_data():
+		var empty := icon_rect(null, px)
+		var ref: WeakRef = weakref(empty)  # maybe gone by then (a loading screen faded)
+		View.world.fetched.connect(func():
+			if ref.get_ref():
+				var full := octo(px, animate, hat)
+				full.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				ref.get_ref().add_child(full), CONNECT_ONE_SHOT)
+		return empty
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
 	vp.transparent_bg = true

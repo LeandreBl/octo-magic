@@ -261,7 +261,10 @@ const TITLE_FADE := 0.4  # s the title menu takes to fade in or out over the gra
 ## the scaled UI's units.
 func _process(_delta: float) -> void:
 	var p: Node2D = main.local_player()
-	if current != "title" or not p or not View.world:
+	if current != "title" or not View.world:
+		return
+	_title_stage.visible = p != null  # the web's launch: no mage before the data pack
+	if not p:
 		return
 	var cam := View.world.camera
 	var head := cam.unproject_position(View.at(p.global_position, 2.4)) / root.scale

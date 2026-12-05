@@ -49,6 +49,7 @@ const Pickup := preload("res://game/pickup.gd")
 static var world: View
 signal loading(what: String)  # warm: what is being prepared now (the loading screens show it)
 signal warmed  # warm is done
+signal fetched  # the data pack is mounted (fetch): its models load
 ## warm's steps, in order: the loading screens list them (step: the one under way).
 const WARM_STEPS := ["Monsters", "Monsters' shots and spells", "Treasures", "Spells"]
 var progress := 0.0  # warm: 0 .. 1, 1 once warmed
@@ -397,10 +398,15 @@ static func _save(path: String, data: PackedByteArray) -> bool:
 	return true
 
 
+## The data pack's files are there (always, but on the web before fetch).
+static func has_data() -> bool:
+	return ResourceLoader.exists(DATA_PROBE) or not OS.has_feature("web")
+
+
 ## The data pack fetched and mounted (web), retried until it is; at once when
 ## its files are there (native, the editor, the tests).
 func fetch() -> void:
-	if ResourceLoader.exists(DATA_PROBE) or not OS.has_feature("web"):
+	if has_data():
 		return
 	var url: String = JavaScriptBridge.eval("new URL('%s', location.href).href" % DATA_PACK)
 	var path := "user://" + DATA_PACK
@@ -420,6 +426,7 @@ func fetch() -> void:
 		req.queue_free()
 		if done[0] and ProjectSettings.load_resource_pack(path):
 			_from = DATA_SHARE
+			fetched.emit()
 			return
 		_warm_at(-1, tr("Download failed, trying again…"), 0.0)
 		await get_tree().create_timer(3.0, true, false, true).timeout
